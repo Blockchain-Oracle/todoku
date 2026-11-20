@@ -1,8 +1,24 @@
-import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  bigserial,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
-/**
- * S00 foundation tables. The order engine schema arrives in S02.
- */
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+// ── System ─────────────────────────────────────────────────────────────────────────────────────
 
 /** Liveness rows written by long-running processes (the worker). */
 export const systemHeartbeat = pgTable("system_heartbeat", {
@@ -15,5 +31,250 @@ export const systemHeartbeat = pgTable("system_heartbeat", {
 export const appConfig = pgTable("app_config", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: updatedAt(),
 });
+
+/**
+ * Kill switches, checked by the one order service every surface uses. Keys look like `global`,
+ * `service:ng-power-ikedc`, `kind:electricity`, `provider:vtpass`, `surface:mcp`, `asset:QIE`, `vend_pause`.
+ */
+export const killSwitches = pgTable("kill_switches", {
+  key: text("key").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  reason: text("reason"),
+  /** Set by the system (float breaker, solvency) rather than an operator. */
+  automatic: boolean("automatic").notNull().default(false),
+  updatedAt: updatedAt(),
+});
+
+/** Last known provider balance (the float circuit breaker, D8). */
+export const providerFloat = pgTable("provider_float", {
+  provider: text("provider").primaryKey(),
+  balanceLocal: numeric("balance_local", { precision: 16, scale: 2 }).notNull(),
+  currency: text("currency").notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Local-currency / USD reference rates (D6), one row per refresh. */
+export const rateSnapshots = pgTable(
+  "rate_snapshots",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    currency: text("currency").notNull(),
+    /** Local currency units per 1 USD, before our margin. */
+    localPerUsd: numeric("local_per_usd", { precision: 18, scale: 6 }).notNull(),
+    marginBps: integer("margin_bps").notNull(),
+    source: text("source").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("rate_snapshots_currency_created_idx").on(t.currency, t.createdAt)],
+);
+
+// ── Wallets ────────────────────────────────────────────────────────────────────────────────────
+
+export const wallets = pgTable("wallets", {
+  address: text("address").primaryKey(),
+  qieName: text("qie_name"),
+  isPaidId: boolean("is_paid_id").notNull().default(false),
+  verifiedUntil: timestamp("verified_until", { withTimezone: true }),
+  identityCheckedAt: timestamp("identity_checked_at", { withTimezone: true }),
+  referrer: text("referrer"),
+  firstSeenAt: createdAt(),
+});
+
+// ── Orders ─────────────────────────────────────────────────────────────────────────────────────
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** bytes32 order id used in the escrow (random, never derived from user data). */
+    chainOrderId: text("chain_order_id").notNull(),
+    /** Unguessable slug for the public receipt `/r/<slug>`. */
+    receiptSlug: text("receipt_slug").notNull(),
+    escrowAddress: text("escrow_address").notNull(),
+    payer: text("payer").notNull(),
+    surface: text("surface").notNull(),
+    status: text("status").notNull().default("quoted"),
+
+    country: text("country").notNull(),
+    serviceId: text("service_id").notNull(),
+    kind: text("kind").notNull(),
+    provider: text("provider").notNull(),
+    providerServiceId: text("provider_service_id").notNull(),
+    variationCode: text("variation_code"),
+    variationName: text("variation_name"),
+    subscriptionType: text("subscription_type"),
+    meterType: text("meter_type"),
+    quantity: integer("quantity"),
+
+    /** AES-GCM ciphertext of the recipient (phone, meter, smartcard). */
+    recipientEnc: text("recipient_enc").notNull(),
+    /** HMAC of the recipient, for duplicate and cap checks without decrypting. */
+    recipientHash: text("recipient_hash").notNull(),
+    recipientLast4: text("recipient_last4").notNull(),
+    /** "Adaeze O." style masked holder name from verify-before-pay. */
+    holderMasked: text("holder_masked"),
+    /** Phone VTpass records for the order (SMS); encrypted. */
+    contactPhoneEnc: text("contact_phone_enc"),
+
+    amountLocal: numeric("amount_local", { precision: 14, scale: 2 }).notNull(),
+    currency: text("currency").notNull(),
+    /** Micro-QUSDC (6 decimals) the escrow holds for this order. */
+    amountQusdc: bigint("amount_qusdc", { mode: "bigint" }).notNull(),
+    feeLocal: numeric("fee_local", { precision: 14, scale: 2 }).notNull().default("0"),
+    discountLocal: numeric("discount_local", { precision: 14, scale: 2 }).notNull().default("0"),
+    rateSnapshotId: bigint("rate_snapshot_id", { mode: "number" }),
+    /** Every limit, fee and rate in force when quoted (binding rule 10). */
+    terms: jsonb("terms").notNull(),
+
+    quoteExpiresAt: timestamp("quote_expires_at", { withTimezone: true }).notNull(),
+    quoteSignature: text("quote_signature").notNull(),
+
+    asset: text("asset"),
+    payTxHash: text("pay_tx_hash"),
+    qieSpentWei: numeric("qie_spent_wei", { precision: 38, scale: 0 }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    settledTxHash: text("settled_tx_hash"),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    failureReason: text("failure_reason"),
+
+    batchId: uuid("batch_id"),
+    agentId: text("agent_id"),
+    dropId: text("drop_id"),
+    payLinkId: text("pay_link_id"),
+
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("orders_chain_order_id_uidx").on(t.escrowAddress, t.chainOrderId),
+    uniqueIndex("orders_receipt_slug_uidx").on(t.receiptSlug),
+    index("orders_payer_created_idx").on(t.payer, t.createdAt),
+    index("orders_status_idx").on(t.status),
+    index("orders_recipient_hash_idx").on(t.recipientHash, t.createdAt),
+  ],
+);
+
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    actor: text("actor").notNull(),
+    detail: jsonb("detail"),
+    at: createdAt(),
+  },
+  (t) => [index("order_events_order_idx").on(t.orderId, t.at)],
+);
+
+/** One row per provider purchase attempt. The request id is frozen once dispatched. */
+export const deliveries = pgTable(
+  "deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    provider: text("provider").notNull(),
+    requestId: text("request_id").notNull(),
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
+    lastCode: text("last_code"),
+    innerStatus: text("inner_status"),
+    outcome: text("outcome"),
+    providerTransactionId: text("provider_transaction_id"),
+    /** AES-GCM ciphertext of the token / PIN. */
+    secretEnc: text("secret_enc"),
+    units: text("units"),
+    attempts: integer("attempts").notNull().default(0),
+    nextRequeryAt: timestamp("next_requery_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("deliveries_request_id_uidx").on(t.provider, t.requestId),
+    index("deliveries_order_idx").on(t.orderId),
+  ],
+);
+
+export const refunds = pgTable("refunds", {
+  orderId: uuid("order_id")
+    .primaryKey()
+    .references(() => orders.id),
+  kind: text("kind").notNull(), // auto | reclaim | treasury | pot
+  reason: text("reason"),
+  txHash: text("tx_hash"),
+  createdAt: createdAt(),
+});
+
+// ── Chain ──────────────────────────────────────────────────────────────────────────────────────
+
+export const chainCursors = pgTable("chain_cursors", {
+  key: text("key").primaryKey(),
+  blockNumber: bigint("block_number", { mode: "bigint" }).notNull(),
+  blockHash: text("block_hash"),
+  updatedAt: updatedAt(),
+});
+
+export const chainEvents = pgTable(
+  "chain_events",
+  {
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "bigint" }).notNull(),
+    blockHash: text("block_hash").notNull(),
+    address: text("address").notNull(),
+    eventName: text("event_name").notNull(),
+    args: jsonb("args").notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.txHash, t.logIndex] }), index("chain_events_unprocessed_idx").on(t.processedAt)],
+);
+
+/** Every transaction the backend signs: persisted before broadcast, rebroadcast after a crash. */
+export const chainTxs = pgTable(
+  "chain_txs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lane: text("lane").notNull(), // operator | rewards
+    purpose: text("purpose").notNull(), // release | refund | claim_from_pot | feed_update | pause | cashback | ...
+    refId: text("ref_id").notNull(),
+    signer: text("signer").notNull(),
+    nonce: integer("nonce").notNull(),
+    rawTx: text("raw_tx").notNull(),
+    txHash: text("tx_hash").notNull(),
+    status: text("status").notNull().default("signed"), // signed | broadcast | confirmed | reverted
+    blockNumber: bigint("block_number", { mode: "bigint" }),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("chain_txs_purpose_ref_uidx").on(t.purpose, t.refId),
+    uniqueIndex("chain_txs_signer_nonce_uidx").on(t.signer, t.nonce),
+  ],
+);
+
+// ── Webhooks ───────────────────────────────────────────────────────────────────────────────────
+
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    provider: text("provider").notNull(),
+    bodySha256: text("body_sha256").notNull(),
+    requestId: text("request_id"),
+    body: jsonb("body").notNull(),
+    receivedAt: createdAt(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("webhook_events_body_uidx").on(t.provider, t.bodySha256)],
+);
+
+export const sqlNow = sql`now()`;

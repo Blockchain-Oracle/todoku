@@ -1,3 +1,5 @@
+import { defineChain } from "viem";
+
 /**
  * QIE mainnet (EVM chain 1990) facts and the QIE contracts and APIs Todoku integrates with.
  * Every value is from context/build/qie-integration.md (read live on 2026-11-20).
@@ -65,3 +67,17 @@ export function explorerTxUrl(hash: string): string {
 export function explorerAddressUrl(address: string): string {
   return `${QIE_EXPLORER_URL}/address/${address}`;
 }
+
+
+/** QIE mainnet for viem/wagmi (chain 1990 is not in viem's built-in list). */
+export const qieMainnet = defineChain({
+  id: QIE_CHAIN_ID,
+  name: "QIE Mainnet",
+  nativeCurrency: QIE_NATIVE_CURRENCY,
+  rpcUrls: {
+    default: { http: [...QIE_RPC_URLS] },
+  },
+  blockExplorers: {
+    default: { name: "QIE Explorer", url: QIE_EXPLORER_URL, apiUrl: QIE_EXPLORER_API_URL },
+  },
+});

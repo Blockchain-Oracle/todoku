@@ -13,7 +13,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "contracts:build": "cd contracts && forge build",
-    "contracts:test": "cd contracts && forge test"
+    "contracts:test": "cd contracts && forge test",
+    "contracts:abi": "cd contracts && forge build && cd .. && node scripts/export-abis.mjs"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
@@ -22,6 +23,7 @@
     "pg-boss": "12.38.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "viem": "2.58.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
