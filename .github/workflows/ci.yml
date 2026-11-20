@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test --passWithNoTests
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_APP_ENV: development
+          NEXT_PUBLIC_APP_URL: http://localhost:3010
+      - run: pnpm build:worker
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: forge build and test (includes a QIE mainnet fork test)
+        working-directory: contracts
+        env:
+          QIE_FORK: "true"
+        run: |
+          forge build --sizes
+          forge test -vvv
