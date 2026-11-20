@@ -32,6 +32,11 @@ const serverSchema = z.object({
   REWARDS_KEY: optionalSecret,
   FONBNK_PAYOUT_KEY: optionalSecret,
 
+  // Deployed contracts on QIE mainnet (set after S01 deploys them).
+  ESCROW_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(),
+  ESCROW_DEPLOY_BLOCK: z.coerce.bigint().optional(),
+  NGN_FEED_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(),
+
   // Sessions, encryption, operators.
   SESSION_SECRET: optionalSecret,
   PII_ENC_KEY: optionalSecret,
@@ -65,6 +70,7 @@ const clientSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_TELEGRAM_BOT: z.string().optional(),
   NEXT_PUBLIC_REOWN_PROJECT_ID: z.string().optional(),
+  NEXT_PUBLIC_ESCROW_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(),
 });
 
 export const clientEnv = clientSchema.parse({
@@ -72,4 +78,5 @@ export const clientEnv = clientSchema.parse({
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   NEXT_PUBLIC_TELEGRAM_BOT: process.env.NEXT_PUBLIC_TELEGRAM_BOT,
   NEXT_PUBLIC_REOWN_PROJECT_ID: process.env.NEXT_PUBLIC_REOWN_PROJECT_ID,
+  NEXT_PUBLIC_ESCROW_ADDRESS: process.env.NEXT_PUBLIC_ESCROW_ADDRESS || undefined,
 });

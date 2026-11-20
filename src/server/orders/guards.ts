@@ -1,0 +1,128 @@
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
+
+import { FLOAT, LIMITS } from "@/config/constants";
+import type { ServiceEntry } from "@/config/services";
+import { db } from "@/server/db/client";
+import { killSwitches, orders, providerFloat } from "@/server/db/schema";
+
+import { FLOAT_RESERVING_STATUSES } from "./machine";
+
+/**
+ * The checks every quote passes, whatever surface asked for it (binding rule 2): kill switches, the float
+ * circuit breaker (D8), spending caps (D5) and duplicate guards. Each failure carries a code the UI turns into copy.
+ */
+
+export type GuardCode =
+  | "paused"
+  | "float_low"
+  | "over_order_cap"
+  | "over_daily_cap"
+  | "in_flight"
+  | "possible_duplicate";
+
+export class GuardError extends Error {
+  constructor(
+    readonly code: GuardCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "GuardError";
+  }
+}
+
+/** Keys checked for a quote, most general first. */
+export function killSwitchKeys(service: ServiceEntry, surface: string, asset: string): string[] {
+  return [
+    "global",
+    `surface:${surface}`,
+    `provider:${service.provider}`,
+    `kind:${service.kind}`,
+    `service:${service.id}`,
+    `asset:${asset}`,
+  ];
+}
+
+export async function assertNotPaused(keys: string[]): Promise<void> {
+  const rows = await db()
+    .select({ key: killSwitches.key, reason: killSwitches.reason })
+    .from(killSwitches)
+    .where(and(inArray(killSwitches.key, keys), eq(killSwitches.enabled, true)))
+    .limit(1);
+  if (rows.length) throw new GuardError("paused", rows[0].reason ?? `${rows[0].key} is paused`);
+}
+
+/** Naira (or local currency) already promised to orders that have not finished vending. */
+async function reservedLocal(provider: string): Promise<number> {
+  const [row] = await db()
+    .select({ total: sql<string>`coalesce(sum(${orders.amountLocal}), 0)` })
+    .from(orders)
+    .where(and(eq(orders.provider, provider), inArray(orders.status, [...FLOAT_RESERVING_STATUSES])));
+  return Number(row?.total ?? 0);
+}
+
+/** Refuse to take money the provider float cannot cover (AbaPay's empty float caused 201 refunds). */
+export async function assertFloat(provider: string, amountLocal: number): Promise<void> {
+  const [float] = await db().select().from(providerFloat).where(eq(providerFloat.provider, provider)).limit(1);
+  if (!float) throw new GuardError("float_low", "Provider balance unknown");
+  const available = Number(float.balanceLocal) - (await reservedLocal(provider));
+  const buffer = Math.max(FLOAT.minBufferNgn, amountLocal * FLOAT.bufferShare);
+  if (available < amountLocal + buffer) throw new GuardError("float_low", "Provider balance is too low right now");
+}
+
+export function assertOrderCap(amountMicro: bigint): void {
+  if (amountMicro > BigInt(LIMITS.maxOrderQusdc) * 1_000_000n) {
+    throw new GuardError("over_order_cap", `Orders are limited to ${LIMITS.maxOrderQusdc} QUSDC`);
+  }
+}
+
+/** Rolling 24 h spend, counting orders whose money is or was in the escrow (failed and refunded included). */
+export async function assertDailyCap(payer: string, amountMicro: bigint, verified: boolean): Promise<void> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [row] = await db()
+    .select({ total: sql<string>`coalesce(sum(${orders.amountQusdc}), 0)` })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.payer, payer),
+        gte(orders.createdAt, since),
+        sql`${orders.status} not in ('quoted', 'expired')`,
+      ),
+    );
+  const capQusdc = verified ? LIMITS.dailyPerVerifiedWalletQusdc : LIMITS.dailyPerWalletQusdc;
+  if (BigInt(row?.total ?? "0") + amountMicro > BigInt(capQusdc) * 1_000_000n) {
+    throw new GuardError("over_daily_cap", `Daily limit is ${capQusdc} QUSDC`);
+  }
+}
+
+/**
+ * - An order to the same recipient that is still in flight blocks a new one (VTpass 019 and double vends).
+ * - The same recipient, service and amount paid in the last 24 h needs an explicit "pay again".
+ */
+export async function assertNotDuplicate(input: {
+  recipientHash: string;
+  serviceId: string;
+  amountLocal: number;
+  confirmRepeat: boolean;
+}): Promise<void> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const recent = await db()
+    .select({ status: orders.status, amountLocal: orders.amountLocal })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.recipientHash, input.recipientHash),
+        eq(orders.serviceId, input.serviceId),
+        gte(orders.createdAt, since),
+        sql`${orders.status} not in ('quoted', 'expired', 'awaiting_payment')`,
+      ),
+    );
+  if (recent.some((o) => ["held", "delivering", "needs_review"].includes(o.status))) {
+    throw new GuardError("in_flight", "An order to this recipient is still being delivered");
+  }
+  const sameAmountDelivered = recent.some(
+    (o) => ["delivered", "released"].includes(o.status) && Number(o.amountLocal) === input.amountLocal,
+  );
+  if (sameAmountDelivered && !input.confirmRepeat) {
+    throw new GuardError("possible_duplicate", "The same amount went to this recipient in the last 24 hours");
+  }
+}
