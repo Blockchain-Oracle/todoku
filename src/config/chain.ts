@@ -1,25 +1,81 @@
-import { defineChain } from "viem";
+import { type Chain, defineChain } from "viem";
 
 /**
- * QIE mainnet (EVM chain 1990) facts and the QIE contracts and APIs Todoku integrates with.
- * Every value is from context/build/qie-integration.md (read live on 2026-11-20).
+ * QIE networks and the QIE contracts and APIs Todoku integrates with.
+ * Mainnet values: context/build/qie-integration.md (read live 2026-11-20). Testnet values: context/01-qie-chain/
+ * network-config.md and live probes on 2026-11-20 (rpc4 and rpc5 answered; rpc1, rpc2 and rpc6 timed out).
+ *
+ * Development and staging run on testnet (chain 1983); production and the submission run on mainnet (chain 1990).
+ * QIEDEX and QUSDC are not deployed on testnet, so testnet uses Todoku's own stand-ins (contracts/src/testnet),
+ * whose addresses come from the environment.
  */
 
-export const QIE_CHAIN_ID = 1990 as const;
-export const QIE_CHAIN_ID_HEX = "0x7c6" as const;
-
-export const QIE_RPC_URLS = [
-  "https://rpc5mainnet.qie.digital",
-  "https://rpc1mainnet.qie.digital",
-  "https://rpc2mainnet.qie.digital",
-  "https://rpc3mainnet.qie.digital",
-  "https://rpc4mainnet.qie.digital",
-] as const;
-
-export const QIE_EXPLORER_URL = "https://mainnet.qie.digital" as const;
-export const QIE_EXPLORER_API_URL = "https://mainnet.qie.digital/api" as const;
+export type QieNetwork = "mainnet" | "testnet";
 
 export const QIE_NATIVE_CURRENCY = { name: "QIE", symbol: "QIE", decimals: 18 } as const;
+
+interface NetworkInfo {
+  id: number;
+  idHex: `0x${string}`;
+  name: string;
+  rpcUrls: readonly string[];
+  explorerUrl: string;
+  explorerApiUrl: string;
+}
+
+export const QIE_NETWORKS: Record<QieNetwork, NetworkInfo> = {
+  mainnet: {
+    id: 1990,
+    idHex: "0x7c6",
+    name: "QIE Mainnet",
+    rpcUrls: [
+      "https://rpc5mainnet.qie.digital",
+      "https://rpc1mainnet.qie.digital",
+      "https://rpc2mainnet.qie.digital",
+      "https://rpc3mainnet.qie.digital",
+      "https://rpc4mainnet.qie.digital",
+    ],
+    explorerUrl: "https://mainnet.qie.digital",
+    explorerApiUrl: "https://mainnet.qie.digital/api",
+  },
+  testnet: {
+    id: 1983,
+    idHex: "0x7bf",
+    name: "QIE Testnet",
+    rpcUrls: [
+      "https://rpc4testnet.qie.digital",
+      "https://rpc5testnet.qie.digital",
+      "https://rpc1testnet.qie.digital",
+      "https://rpc2testnet.qie.digital",
+      "https://rpc6testnet.qie.digital",
+    ],
+    explorerUrl: "https://testnet.qie.digital",
+    explorerApiUrl: "https://testnet.qie.digital/api",
+  },
+};
+
+export function parseNetwork(value: string | undefined): QieNetwork {
+  return value === "testnet" ? "testnet" : "mainnet";
+}
+
+function toChain(info: NetworkInfo): Chain {
+  return defineChain({
+    id: info.id,
+    name: info.name,
+    nativeCurrency: QIE_NATIVE_CURRENCY,
+    rpcUrls: { default: { http: [...info.rpcUrls] } },
+    blockExplorers: { default: { name: "QIE Explorer", url: info.explorerUrl, apiUrl: info.explorerApiUrl } },
+    testnet: info.id === 1983,
+  });
+}
+
+/** viem/wagmi chain definitions (neither chain is in viem's built-in list). */
+export const qieMainnet = toChain(QIE_NETWORKS.mainnet);
+export const qieTestnet = toChain(QIE_NETWORKS.testnet);
+
+export function chainFor(network: QieNetwork): Chain {
+  return network === "testnet" ? qieTestnet : qieMainnet;
+}
 
 /** Contracts on QIE mainnet. */
 export const QIE_CONTRACTS = {
@@ -49,7 +105,7 @@ export const QIE_CONTRACTS = {
 } as const satisfies Record<string, `0x${string}`>;
 
 export const QIE_APIS = {
-  /** QIEDEX Swap API: public, keyless, returns quotes and unsigned transactions only. */
+  /** QIEDEX Swap API (mainnet): public, keyless. Also prices testnet, so test amounts look like real ones. */
   qiedex: "https://api.dex.qie.digital",
   /** QIELend API: markets, health. */
   qieLend: "https://api.qielend.qie.digital",
@@ -60,24 +116,10 @@ export const QIE_APIS = {
 /** QIE Wallet announces itself through EIP-6963 with this reverse-DNS id. */
 export const QIE_WALLET_RDNS = "me.qiewallet" as const;
 
-export function explorerTxUrl(hash: string): string {
-  return `${QIE_EXPLORER_URL}/tx/${hash}`;
+export function explorerTxUrl(network: QieNetwork, hash: string): string {
+  return `${QIE_NETWORKS[network].explorerUrl}/tx/${hash}`;
 }
 
-export function explorerAddressUrl(address: string): string {
-  return `${QIE_EXPLORER_URL}/address/${address}`;
+export function explorerAddressUrl(network: QieNetwork, address: string): string {
+  return `${QIE_NETWORKS[network].explorerUrl}/address/${address}`;
 }
-
-
-/** QIE mainnet for viem/wagmi (chain 1990 is not in viem's built-in list). */
-export const qieMainnet = defineChain({
-  id: QIE_CHAIN_ID,
-  name: "QIE Mainnet",
-  nativeCurrency: QIE_NATIVE_CURRENCY,
-  rpcUrls: {
-    default: { http: [...QIE_RPC_URLS] },
-  },
-  blockExplorers: {
-    default: { name: "QIE Explorer", url: QIE_EXPLORER_URL, apiUrl: QIE_EXPLORER_API_URL },
-  },
-});

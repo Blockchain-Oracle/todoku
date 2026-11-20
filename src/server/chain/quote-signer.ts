@@ -1,8 +1,9 @@
 import { type Address, type Hex, hashTypedData } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { QIE_CHAIN_ID } from "@/config/chain";
 import { serverEnv } from "@/config/env";
+
+import { activeChainId } from "./network";
 
 /**
  * EIP-712 quotes the escrow accepts (TodokuEscrow `Quote` / `PotQuote`). The web app holds only this key: it can
@@ -30,7 +31,7 @@ export const potQuoteTypes = {
 } as const;
 
 export function escrowDomain(escrow: Address) {
-  return { name: "TodokuEscrow", version: "1", chainId: QIE_CHAIN_ID, verifyingContract: escrow } as const;
+  return { name: "TodokuEscrow", version: "1", chainId: activeChainId(), verifyingContract: escrow } as const;
 }
 
 export interface QuoteMessage {
