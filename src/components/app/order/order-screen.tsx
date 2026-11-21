@@ -23,6 +23,7 @@ import { useIdentity } from "../identity";
 import { OperatorLogo } from "../pay/operator-logo";
 import { OrderTimeline } from "./order-timeline";
 import { ReceiptTicket } from "./receipt-ticket";
+import { SupportCard } from "./support-card";
 
 /**
  * The order page (C5): follows the order every 2 seconds until nothing more will happen. In progress it shows the
@@ -85,6 +86,8 @@ export function OrderScreen({ id }: { id: string }) {
       {RECLAIMABLE.has(view.status) && view.reclaimableAt ? (
         <ReclaimCard view={view} onDone={() => order.refetch()} />
       ) : null}
+
+      {view.status !== "expired" && view.paidAt ? <SupportCard view={view} /> : null}
 
       {view.status === "expired" ? (
         <Button asChild size="lg" className="w-full">
