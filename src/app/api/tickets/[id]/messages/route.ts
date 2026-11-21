@@ -7,7 +7,11 @@ import { TICKET_LIMITS, TicketError, replyToTicket } from "@/server/support/tick
 /** POST /api/tickets/[id]/messages: a reply from the payer, or from an operator (who may close the ticket). */
 
 const params = z.object({ id: z.string().uuid() });
-const body = z.object({ message: z.string().min(1).max(TICKET_LIMITS.messageMax), close: z.boolean().optional() });
+const body = z.object({
+  message: z.string().min(1).max(TICKET_LIMITS.messageMax),
+  close: z.boolean().optional(),
+  asOperator: z.boolean().optional(),
+});
 const STATUS = { not_found: 404, forbidden: 403, already_open: 409, bad_request: 400 } as const;
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -25,6 +29,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       operator: isOperator(session.address),
       body: b.data.message,
       close: b.data.close,
+      asOperator: b.data.asOperator,
     });
     return Response.json({ ok: true });
   } catch (error) {

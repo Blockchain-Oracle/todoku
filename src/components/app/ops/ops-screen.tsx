@@ -1,0 +1,417 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowUpRight, Loader2, RotateCw, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { formatUnits } from "viem";
+import { useConnection } from "wagmi";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { useWalletSession } from "@/hooks/use-wallet-session";
+import { formatNaira, shortAddress } from "@/lib/format";
+import { explorerUrl, qieSymbol, qusdcSymbol } from "@/lib/network";
+import { cn } from "@/lib/utils";
+import type { OpsOrderRow, OpsOverview } from "@/server/ops/console";
+
+import { useConnectSheet } from "../connect-sheet";
+
+/**
+ * The operator console (C19): money on chain and with the provider, the switches, orders that need a person, and
+ * support. Only wallets listed in OPS_WALLETS, signed in, can load it; every action is recorded on the order.
+ */
+
+const OPS_REFRESH_MS = 15_000;
+const LOW_GAS_QIE = 1;
+
+async function post(url: string, body: unknown): Promise<void> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(json?.error?.message ?? "That didn't work. Try again.");
+  }
+}
+
+export function OpsScreen() {
+  const { status } = useConnection();
+  const { open } = useConnectSheet();
+  const session = useWalletSession();
+
+  const overview = useQuery({
+    queryKey: ["ops"],
+    queryFn: async (): Promise<OpsOverview> => {
+      const response = await fetch("/api/ops/overview", { cache: "no-store" });
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    },
+    enabled: session.isOperator,
+    refetchInterval: OPS_REFRESH_MS,
+  });
+
+  if (status !== "connected") {
+    return (
+      <Gate title="Operator console" body="Connect an operator wallet to continue.">
+        <Button onClick={open}>Connect wallet</Button>
+      </Gate>
+    );
+  }
+  if (session.loading) return <Skeleton className="h-64 w-full rounded-3xl" />;
+  if (!session.signedIn) {
+    return (
+      <Gate title="Operator console" body="Sign in with your wallet. One signature, no fee.">
+        <Button onClick={session.signIn} disabled={session.pending}>
+          {session.pending ? "Confirm in wallet…" : "Sign in"}
+        </Button>
+        {session.error ? <p className="text-sm text-destructive">{session.error}</p> : null}
+      </Gate>
+    );
+  }
+  if (!session.isOperator) {
+    return <Gate title="Not an operator wallet" body="This page is only for the wallets that run Todoku." />;
+  }
+
+  const data = overview.data;
+  return (
+    <div className="space-y-5">
+      <header className="flex items-end justify-between pt-2">
+        <div>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">Operations</h1>
+          <p className="text-sm text-muted-foreground">
+            {data ? `Updated ${new Date(data.at).toLocaleTimeString("en-NG")}` : "Loading…"}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => overview.refetch()} disabled={overview.isFetching}>
+          <RotateCw className={cn("size-3.5", overview.isFetching && "animate-spin")} /> Refresh
+        </Button>
+      </header>
+
+      {!data ? (
+        overview.isError ? (
+          <p className="text-sm text-destructive">Couldn&apos;t load the console. Refresh to try again.</p>
+        ) : (
+          <Skeleton className="h-96 w-full rounded-3xl" />
+        )
+      ) : (
+        <Tabs defaultValue="money">
+          <TabsList className="w-full">
+            <TabsTrigger value="money">Money</TabsTrigger>
+            <TabsTrigger value="review">
+              Review{data.needsReview.length ? ` (${data.needsReview.length})` : ""}
+            </TabsTrigger>
+            <TabsTrigger value="support">Support{data.tickets.length ? ` (${data.tickets.length})` : ""}</TabsTrigger>
+            <TabsTrigger value="switches">Switches</TabsTrigger>
+          </TabsList>
+          <TabsContent value="money" className="space-y-3 pt-3">
+            <Money data={data} />
+          </TabsContent>
+          <TabsContent value="review" className="space-y-3 pt-3">
+            <Review data={data} />
+          </TabsContent>
+          <TabsContent value="support" className="space-y-3 pt-3">
+            <Support data={data} />
+          </TabsContent>
+          <TabsContent value="switches" className="pt-3">
+            <Switches data={data} />
+          </TabsContent>
+        </Tabs>
+      )}
+    </div>
+  );
+}
+
+function Gate({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+  return (
+    <section className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-wash px-6 py-10 text-center">
+      <ShieldAlert className="size-6 text-forest dark:text-lime" />
+      <p className="font-display text-2xl font-bold">{title}</p>
+      <p className="text-sm text-muted-foreground">{body}</p>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "warn" | "ok" }) {
+  return (
+    <div className={cn("rounded-2xl border p-4", tone === "warn" ? "border-warning bg-warning/40" : "border-border")}>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="amount mt-1 font-display text-2xl font-bold tracking-tight">{value}</p>
+      {note ? <p className="mt-0.5 text-xs text-muted-foreground">{note}</p> : null}
+    </div>
+  );
+}
+
+const micro = (v: string) => Number(formatUnits(BigInt(v), 6)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+function Money({ data }: { data: OpsOverview }) {
+  const { escrow, treasury, operator } = data.balances;
+  const solvent = escrow ? BigInt(escrow.balanceMicro) >= BigInt(escrow.liabilitiesMicro) : null;
+  const gas = operator ? Number(formatUnits(BigInt(operator.qieWei), 18)) : null;
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        {escrow ? (
+          <Stat
+            label="Escrow holds"
+            value={`${micro(escrow.balanceMicro)} ${qusdcSymbol}`}
+            note={`Owes ${micro(escrow.liabilitiesMicro)} · ${solvent ? "covered" : "SHORT"}`}
+            tone={solvent ? "ok" : "warn"}
+          />
+        ) : null}
+        {treasury ? <Stat label="Treasury" value={`${micro(treasury.qusdcMicro)} ${qusdcSymbol}`} note={shortAddress(treasury.address)} /> : null}
+        {operator ? (
+          <Stat
+            label="Operator gas"
+            value={`${gas?.toLocaleString("en-US", { maximumFractionDigits: 3 })} ${qieSymbol}`}
+            note={shortAddress(operator.address)}
+            tone={gas !== null && gas < LOW_GAS_QIE ? "warn" : undefined}
+          />
+        ) : null}
+        {data.float.map((f) => {
+          const available = f.balanceLocal - f.reservedLocal;
+          return (
+            <Stat
+              key={f.provider}
+              label={`${f.provider} float`}
+              value={formatNaira(available)}
+              note={`${formatNaira(f.balanceLocal)} balance · ${formatNaira(f.reservedLocal)} promised`}
+            />
+          );
+        })}
+      </div>
+      {data.float.length === 0 ? (
+        <p className="rounded-2xl bg-warning p-3 text-sm text-warning-foreground">
+          No provider balance yet: quotes are refused until the float job reads one (VTpass keys needed).
+        </p>
+      ) : null}
+      <section className="rounded-2xl border border-border p-4">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">Last 24 hours</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {Object.entries(data.last24h).length === 0 ? (
+            <span className="text-sm text-muted-foreground">No paid orders yet.</span>
+          ) : (
+            Object.entries(data.last24h).map(([status, n]) => (
+              <span key={status} className="rounded-full bg-muted px-3 py-1 text-sm font-semibold">
+                {status.replaceAll("_", " ")} · {n}
+              </span>
+            ))
+          )}
+        </div>
+      </section>
+      {escrow ? (
+        <a
+          href={`${explorerUrl}/address/${escrow.address}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          Escrow on the explorer <ArrowUpRight className="size-3.5" />
+        </a>
+      ) : null}
+    </>
+  );
+}
+
+function Review({ data }: { data: OpsOverview }) {
+  return (
+    <>
+      <h2 className="font-semibold">Waiting for a person</h2>
+      {data.needsReview.length === 0 ? (
+        <p className="rounded-2xl bg-wash p-4 text-sm text-muted-foreground">Nothing needs review. Every order is moving on its own.</p>
+      ) : (
+        data.needsReview.map((o) => <ReviewRow key={o.id} order={o} />)
+      )}
+      <h2 className="pt-2 font-semibold">Late outcomes (72 h)</h2>
+      {data.late.length === 0 ? (
+        <p className="rounded-2xl bg-wash p-4 text-sm text-muted-foreground">No late deliveries or reversals.</p>
+      ) : (
+        data.late.map((o) => <OrderLine key={o.id} order={o} />)
+      )}
+    </>
+  );
+}
+
+function OrderLine({ order }: { order: OpsOrderRow }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3 text-sm">
+      <div className="min-w-0">
+        <p className="truncate font-semibold">
+          {order.service} · {formatNaira(order.amountLocal)} · •••• {order.recipientLast4}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          {order.status.replaceAll("_", " ")}
+          {order.delivery ? ` · ${order.delivery.requestId} · tries ${order.delivery.attempts}` : ""}
+          {order.delivery?.lastCode ? ` · code ${order.delivery.lastCode}` : ""}
+        </p>
+      </div>
+      <Link href={`/app/orders/${order.id}`} className="shrink-0 font-semibold underline-offset-4 hover:underline">
+        Open
+      </Link>
+    </div>
+  );
+}
+
+function ReviewRow({ order }: { order: OpsOrderRow }) {
+  const queryClient = useQueryClient();
+  const [evidence, setEvidence] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const act = async (action: "requery" | "refund" | "mark_delivered") => {
+    setBusy(action);
+    setError(null);
+    try {
+      await post(`/api/ops/orders/${order.id}`, { action, evidence: evidence || undefined });
+      await queryClient.invalidateQueries({ queryKey: ["ops"] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-border p-3">
+      <OrderLine order={order} />
+      <Input
+        value={evidence}
+        onChange={(e) => setEvidence(e.target.value)}
+        placeholder="Evidence (provider transaction id, what support said)"
+        className="rounded-full"
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => act("requery")} disabled={busy !== null}>
+          {busy === "requery" ? <Loader2 className="size-3.5 animate-spin" /> : null} Ask provider again
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => act("refund")} disabled={busy !== null}>
+          {busy === "refund" ? <Loader2 className="size-3.5 animate-spin" /> : null} Refund payer
+        </Button>
+        <Button size="sm" onClick={() => act("mark_delivered")} disabled={busy !== null || !evidence.trim()}>
+          {busy === "mark_delivered" ? <Loader2 className="size-3.5 animate-spin" /> : null} Mark delivered
+        </Button>
+      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
+const REASON_LABEL: Record<string, string> = {
+  not_received: "Didn't arrive",
+  wrong_amount: "Wrong amount or plan",
+  wrong_number: "Wrong number",
+  other: "Something else",
+};
+
+function Support({ data }: { data: OpsOverview }) {
+  if (data.tickets.length === 0) {
+    return <p className="rounded-2xl bg-wash p-4 text-sm text-muted-foreground">No open reports.</p>;
+  }
+  return data.tickets.map((t) => <TicketCard key={t.id} ticket={t} />);
+}
+
+function TicketCard({ ticket }: { ticket: OpsOverview["tickets"][number] }) {
+  const queryClient = useQueryClient();
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (close: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/api/tickets/${ticket.id}/messages`, { message: reply, close, asOperator: true });
+      setReply("");
+      await queryClient.invalidateQueries({ queryKey: ["ops"] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="space-y-3 rounded-2xl border border-border p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold">
+            {REASON_LABEL[ticket.reason] ?? ticket.reason} · {ticket.service} {formatNaira(ticket.amountLocal)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Order {ticket.orderStatus.replaceAll("_", " ")} · {ticket.status === "open" ? "waiting on us" : "answered"}
+          </p>
+        </div>
+        <Link href={`/app/orders/${ticket.orderId}`} className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline">
+          Order
+        </Link>
+      </div>
+      <ul className="space-y-1.5 text-sm">
+        {ticket.messages.map((m, i) => (
+          <li key={i} className={cn("rounded-xl px-3 py-2", m.author === "ops" ? "bg-wash" : "bg-muted")}>
+            <span className="font-semibold">{m.author === "ops" ? "Todoku" : "Payer"}: </span>
+            <span className="whitespace-pre-wrap">{m.body}</span>
+          </li>
+        ))}
+      </ul>
+      {ticket.reason === "wrong_number" ? (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          Wrong-number top-ups can&apos;t be pulled back; ask the network, and don&apos;t promise a refund.
+        </p>
+      ) : null}
+      <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to the payer" rows={2} className="rounded-2xl" />
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => send(false)} disabled={busy || !reply.trim()}>
+          Reply
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => send(true)} disabled={busy || !reply.trim()}>
+          Reply and close
+        </Button>
+      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </article>
+  );
+}
+
+function Switches({ data }: { data: OpsOverview }) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const toggle = async (key: string, enabled: boolean) => {
+    setBusy(key);
+    try {
+      await post("/api/ops/switches", { key, enabled });
+      await queryClient.invalidateQueries({ queryKey: ["ops"] });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <ul className="divide-y divide-border rounded-2xl border border-border">
+      {data.switches.map((s) => (
+        <li key={s.key} className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="font-semibold">{s.label}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {s.enabled ? `Paused${s.automatic ? " automatically" : ""}${s.reason ? `: ${s.reason}` : ""}` : "Running"}
+            </p>
+          </div>
+          <Switch
+            checked={!s.enabled}
+            disabled={busy === s.key}
+            onCheckedChange={(running) => toggle(s.key, !running)}
+            aria-label={`${s.label}: ${s.enabled ? "paused" : "running"}`}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}

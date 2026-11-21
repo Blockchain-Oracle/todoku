@@ -52,7 +52,7 @@ export async function assertNotPaused(keys: string[]): Promise<void> {
 }
 
 /** Naira (or local currency) already promised to orders that have not finished vending. */
-async function reservedLocal(provider: string): Promise<number> {
+export async function reservedLocal(provider: string): Promise<number> {
   const [row] = await db()
     .select({ total: sql<string>`coalesce(sum(${orders.amountLocal}), 0)` })
     .from(orders)

@@ -123,6 +123,8 @@ export async function replyToTicket(input: {
   operator: boolean;
   body: string;
   close?: boolean;
+  /** Replies sent from the operator console speak for Todoku, even if the operator also paid the order. */
+  asOperator?: boolean;
 }): Promise<void> {
   const body = input.body.trim();
   if (!body || body.length > TICKET_LIMITS.messageMax) throw new TicketError("bad_request", "Write a short message");
@@ -131,7 +133,7 @@ export async function replyToTicket(input: {
   const isPayer = ticket.wallet === input.wallet.toLowerCase();
   if (!isPayer && !input.operator) throw new TicketError("forbidden", "Only the wallet that paid can reply");
 
-  const author = input.operator && !isPayer ? "ops" : "user";
+  const author = input.operator && (input.asOperator || !isPayer) ? "ops" : "user";
   await db().transaction(async (tx) => {
     await tx
       .insert(ticketMessages)

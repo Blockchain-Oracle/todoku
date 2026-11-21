@@ -56,3 +56,11 @@ export function isOperator(address: string | null | undefined): boolean {
     .map((a) => a.toLowerCase());
   return list.includes(getAddress(address).toLowerCase());
 }
+
+/** The signed-in operator's wallet, or a ready 401/403 response for the route to return. */
+export async function requireOperator(): Promise<{ address: Address } | { response: Response }> {
+  const address = await sessionAddress();
+  if (!address) return { response: Response.json({ error: { code: "signed_out" } }, { status: 401 }) };
+  if (!isOperator(address)) return { response: Response.json({ error: { code: "forbidden" } }, { status: 403 }) };
+  return { address };
+}
