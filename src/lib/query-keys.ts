@@ -1,5 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 
+import { POLLING } from "@/config/constants";
+import type { PlanView } from "@/lib/plans";
+import type { OrderView } from "@/server/orders/view";
+
 /**
  * Query keys and fetchers in one place (plan: lib/query-keys.ts via queryOptions). Stale times follow the plan:
  * identity 10 min, prices 30 s. Wallet balances are wagmi queries, invalidated after each transaction.
@@ -33,6 +37,22 @@ export const identityQuery = (address: string | undefined) =>
     queryFn: () => getJson<IdentityResponse>(`/api/identity/${address}`),
     enabled: Boolean(address),
     staleTime: 10 * 60_000,
+  });
+
+export const plansQuery = (serviceId: string | null) =>
+  queryOptions({
+    queryKey: ["plans", serviceId],
+    queryFn: () => getJson<{ serviceId: string; plans: PlanView[] }>(`/api/plans?service=${serviceId}`),
+    enabled: Boolean(serviceId),
+    staleTime: 10 * 60_000,
+  });
+
+/** The order page's poll: every 2 s until the order reaches a state where nothing more normally happens. */
+export const orderQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["order", id],
+    queryFn: () => getJson<OrderView>(`/api/orders/${id}`),
+    refetchInterval: (query) => (query.state.data?.terminal ? false : POLLING.orderStatusMs),
   });
 
 export const pricesQuery = () =>

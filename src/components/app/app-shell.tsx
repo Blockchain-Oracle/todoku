@@ -4,7 +4,7 @@ import { Home, Plus, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { useConnection, useSwitchChain } from "wagmi";
 
 import { Button } from "@/components/ui/button";
@@ -28,21 +28,27 @@ function isActive(pathname: string, href: string) {
   return href === "/app" ? pathname === "/app" : pathname.startsWith(href);
 }
 
+function isFocused(pathname: string) {
+  return pathname.startsWith("/app/pay/") || pathname.startsWith("/app/orders/");
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ConnectSheetProvider>
       <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
         <Header />
         <NetworkBanner />
-        <main className="flex-1 px-4 pb-28 pt-2 md:pb-12">{children}</main>
-        <BottomNav />
+        <main className="flex-1 px-4 pb-4 pt-2 md:pb-12">{children}</main>
+        {/* The URL is only known at request time on dynamic pages; the nav streams in after the frame. */}
+        <Suspense fallback={<BottomNavFrame pathname={null} />}>
+          <BottomNav />
+        </Suspense>
       </div>
     </ConnectSheetProvider>
   );
 }
 
 function Header() {
-  const pathname = usePathname();
   return (
     <header className="sticky top-0 z-30 flex items-center gap-3 bg-background/85 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur-md">
       <Link href="/app" className="flex items-center gap-2">
@@ -51,23 +57,37 @@ function Header() {
           <span className="rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-warning-foreground">Testnet</span>
         ) : null}
       </Link>
-      <nav className="ml-4 hidden items-center gap-1 md:flex">
-        {TABS.map((tab) => (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
-              isActive(pathname, tab.href) ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
+      <Suspense fallback={<DesktopNavFrame pathname={null} />}>
+        <DesktopNav />
+      </Suspense>
       <div className="ml-auto">
         <WalletButton />
       </div>
     </header>
+  );
+}
+
+function DesktopNav() {
+  return <DesktopNavFrame pathname={usePathname()} />;
+}
+
+function DesktopNavFrame({ pathname }: { pathname: string | null }) {
+  return (
+    <nav className="ml-4 hidden items-center gap-1 md:flex">
+      {TABS.map((tab) => (
+        <Link
+          key={tab.href}
+          href={tab.href}
+          className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+            pathname && isActive(pathname, tab.href)
+              ? "bg-secondary text-secondary-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -116,33 +136,45 @@ function NetworkBanner() {
 
 function BottomNav() {
   const pathname = usePathname();
+  // Checkout and order screens hide the tab bar: the Pay button owns the bottom, the order page has its own close.
+  if (isFocused(pathname)) return null;
+  return <BottomNavFrame pathname={pathname} />;
+}
+
+function BottomNavFrame({ pathname }: { pathname: string | null }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-      <ul className="mx-auto flex max-w-2xl justify-around px-2 py-1.5">
-        {TABS.map((tab) => {
-          const active = isActive(pathname, tab.href);
-          const Icon = tab.icon;
-          return (
-            <li key={tab.href} className="flex-1">
-              <Link
-                href={tab.href}
-                aria-current={active ? "page" : undefined}
-                className="relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-xs font-semibold"
-              >
-                {active ? (
-                  <motion.span
-                    layoutId="tab-active"
-                    className="absolute inset-0 rounded-2xl bg-secondary"
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
-                  />
-                ) : null}
-                <Icon className={`relative size-5 ${active ? "text-secondary-foreground" : "text-muted-foreground"}`} />
-                <span className={`relative ${active ? "text-secondary-foreground" : "text-muted-foreground"}`}>{tab.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      {/* Room under the page for the fixed bar, so the last card isn't hidden behind it. */}
+      <div aria-hidden className="h-24 md:hidden" />
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+        <ul className="mx-auto flex max-w-2xl justify-around px-2 py-1.5">
+          {TABS.map((tab) => {
+            const active = pathname !== null && isActive(pathname, tab.href);
+            const Icon = tab.icon;
+            return (
+              <li key={tab.href} className="flex-1">
+                <Link
+                  href={tab.href}
+                  aria-current={active ? "page" : undefined}
+                  className="relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-xs font-semibold"
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="tab-active"
+                      className="absolute inset-0 rounded-2xl bg-secondary"
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+                    />
+                  ) : null}
+                  <Icon className={`relative size-5 ${active ? "text-secondary-foreground" : "text-muted-foreground"}`} />
+                  <span className={`relative ${active ? "text-secondary-foreground" : "text-muted-foreground"}`}>
+                    {tab.label}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

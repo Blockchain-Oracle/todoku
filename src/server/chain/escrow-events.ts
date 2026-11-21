@@ -7,7 +7,7 @@ import { enqueueVend } from "@/server/jobs/queues";
 import { type OrderStatus, canTransition } from "@/server/orders/machine";
 import { type OrderPatch, type Tx, transitionOrder } from "@/server/orders/transition";
 
-import { todokuEscrowAbi as escrowAbi } from "./abi/escrow";
+import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "./client";
 
 /**

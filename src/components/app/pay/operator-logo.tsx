@@ -1,0 +1,25 @@
+/* eslint-disable @next/next/no-img-element -- small local logos, already sized */
+import { cn } from "@/lib/utils";
+
+/** An operator's or biller's logo (VTpass catalogue images in /public/logos), or a monogram when there is none. */
+export function OperatorLogo({
+  name,
+  logo,
+  className = "size-10",
+}: {
+  name: string;
+  logo: string | null;
+  className?: string;
+}) {
+  if (logo) {
+    return <img src={`/logos/${logo}`} alt="" className={cn("shrink-0 rounded-full bg-white object-cover", className)} />;
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn("grid shrink-0 place-items-center rounded-full bg-wash font-semibold text-forest", className)}
+    >
+      {name.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}

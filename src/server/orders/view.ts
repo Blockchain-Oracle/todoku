@@ -3,7 +3,7 @@ import { type Address, getAddress } from "viem";
 
 import { explorerTxUrl } from "@/config/chain";
 import { serviceById } from "@/config/services";
-import { todokuEscrowAbi as escrowAbi } from "@/server/chain/abi/escrow";
+import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
 import { activeNetwork } from "@/server/chain/network";
 import { db } from "@/server/db/client";
@@ -36,7 +36,11 @@ export interface OrderView {
   receiptSlug: string;
   status: OrderStatus;
   terminal: boolean;
-  service: { id: string; kind: string; name: string };
+  service: { id: string; kind: string; name: string; logo: string | null };
+  /** What the escrow knows the order by, and the wallet that paid: the reclaim button needs both. */
+  chainOrderId: string;
+  escrow: string;
+  payer: string;
   recipientLast4: string;
   holderMasked: string | null;
   planName: string | null;
@@ -82,7 +86,15 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     receiptSlug: order.receiptSlug,
     status,
     terminal: TERMINAL_STATUSES.has(status),
-    service: { id: order.serviceId, kind: order.kind, name: service?.name ?? order.serviceId },
+    service: {
+      id: order.serviceId,
+      kind: order.kind,
+      name: service?.name ?? order.serviceId,
+      logo: service?.logo ?? null,
+    },
+    chainOrderId: order.chainOrderId,
+    escrow: getAddress(order.escrowAddress),
+    payer: getAddress(order.payer),
     recipientLast4: order.recipientLast4,
     holderMasked: order.holderMasked,
     planName: order.variationName,

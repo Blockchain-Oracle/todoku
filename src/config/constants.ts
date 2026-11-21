@@ -118,6 +118,16 @@ export const WORKER = {
   heartbeatStaleSeconds: 180,
 } as const;
 
+// ── Pay screens (S04) ────────────────────────────────────────────────────────────────────────────
+export const PAY = {
+  /** Quick amounts on the airtime keypad, in naira (preset chips, Refero flow 11104). */
+  airtimePresetsNgn: [100, 200, 500, 1_000, 2_000] as const,
+  /** A Nigerian mobile number has 11 digits in local form (0803 123 4567). */
+  ngPhoneDigits: 11,
+  /** Re-price this many seconds before a quote expires, so the Pay button never signs a dead quote. */
+  requoteBeforeExpirySeconds: 5,
+} as const;
+
 // ── Client polling ───────────────────────────────────────────────────────────────────────────────
 export const POLLING = {
   /** Order status poll while not terminal. */

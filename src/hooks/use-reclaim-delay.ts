@@ -2,7 +2,7 @@
 
 import { useReadContract } from "wagmi";
 
-import { todokuEscrowAbi } from "@/server/chain/abi/escrow";
+import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { appChain, escrowAddress } from "@/lib/network";
 
 /** How long until a payer may take their money back themselves, read from the escrow (24 h live, 10 min on test). */

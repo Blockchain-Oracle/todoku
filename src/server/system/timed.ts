@@ -3,7 +3,7 @@ import { getAddress } from "viem";
 
 import { QUOTE, SWEEP } from "@/config/constants";
 import { serverEnv } from "@/config/env";
-import { todokuEscrowAbi as escrowAbi } from "@/server/chain/abi/escrow";
+import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
 import { db } from "@/server/db/client";
 import { deliveries, killSwitches, orders, providerFloat } from "@/server/db/schema";

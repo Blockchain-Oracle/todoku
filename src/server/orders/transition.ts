@@ -61,4 +61,10 @@ export async function orderById(orderId: string): Promise<OrderRow | null> {
   return row ?? null;
 }
 
+/** The order behind a public receipt link (`/r/<slug>`); the slug is random and separate from the order id. */
+export async function orderByReceiptSlug(slug: string): Promise<OrderRow | null> {
+  const [row] = await db().select().from(orders).where(eq(orders.receiptSlug, slug)).limit(1);
+  return row ?? null;
+}
+
 export type { Tx };

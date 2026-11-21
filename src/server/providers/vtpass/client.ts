@@ -28,33 +28,32 @@ export interface VtpassResponse {
   error?: string;
 }
 
-function credentials() {
-  const env = serverEnv();
-  if (!env.VTPASS_API_KEY || !env.VTPASS_PUBLIC_KEY || !env.VTPASS_SECRET_KEY) {
-    throw new VtpassNotConfiguredError();
-  }
-  return {
-    baseUrl: BASE_URLS[env.VTPASS_ENV],
-    apiKey: env.VTPASS_API_KEY,
-    publicKey: env.VTPASS_PUBLIC_KEY,
-    secretKey: env.VTPASS_SECRET_KEY,
-  };
-}
-
 export function isVtpassConfigured(): boolean {
   const env = serverEnv();
   return Boolean(env.VTPASS_API_KEY && env.VTPASS_PUBLIC_KEY && env.VTPASS_SECRET_KEY);
 }
 
-async function request(method: "GET" | "POST", path: string, payload?: Record<string, unknown>): Promise<VtpassResponse> {
-  const { baseUrl, apiKey, publicKey, secretKey } = credentials();
-  const url = new URL(path, baseUrl);
-  const headers: Record<string, string> = { "api-key": apiKey, accept: "application/json" };
+/**
+ * `catalog` requests (service lists, plan lists) also answer without keys (checked on sandbox and live,
+ * 2026-11-21), so plan pickers work before the VTpass account exists. Everything else needs the keys.
+ */
+async function request(
+  method: "GET" | "POST",
+  path: string,
+  payload?: Record<string, unknown>,
+  { catalog = false }: { catalog?: boolean } = {},
+): Promise<VtpassResponse> {
+  const env = serverEnv();
+  const configured = isVtpassConfigured();
+  if (!configured && !catalog) throw new VtpassNotConfiguredError();
+  const url = new URL(path, BASE_URLS[env.VTPASS_ENV]);
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (configured) headers["api-key"] = env.VTPASS_API_KEY!;
   if (method === "GET") {
-    headers["public-key"] = publicKey;
+    if (configured) headers["public-key"] = env.VTPASS_PUBLIC_KEY!;
     for (const [key, value] of Object.entries(payload ?? {})) url.searchParams.set(key, String(value));
   } else {
-    headers["secret-key"] = secretKey;
+    if (configured) headers["secret-key"] = env.VTPASS_SECRET_KEY!;
     headers["content-type"] = "application/json";
   }
 
@@ -92,9 +91,10 @@ export interface PayParams {
 }
 
 export const vtpass = {
-  serviceCategories: () => request("GET", "service-categories"),
-  services: (identifier: string) => request("GET", "services", { identifier }),
-  variations: (serviceId: string) => request("GET", "service-variations", { serviceID: serviceId }),
+  serviceCategories: () => request("GET", "service-categories", undefined, { catalog: true }),
+  services: (identifier: string) => request("GET", "services", { identifier }, { catalog: true }),
+  variations: (serviceId: string) =>
+    request("GET", "service-variations", { serviceID: serviceId }, { catalog: true }),
   balance: () => request("GET", "balance"),
 
   verify: (serviceId: string, billersCode: string, type?: string) =>

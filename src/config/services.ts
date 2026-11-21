@@ -2,6 +2,8 @@
  * The bill catalogue: what Todoku sells, through which provider, and the provider's commission (our margin).
  * VTpass serviceIDs and commission rates: context/build/rails-integration.md §1.5 and §1.9 (read 2026-11-20).
  * Live plan lists (data bundles, TV bouquets, exam PIN types) come from the provider at runtime.
+ * Logos and airtime minimums: VTpass's public catalogue (`services?identifier=airtime|data|tv-subscription|
+ * electricity-bill`, read 2026-11-21), the same product images VTpass shows its resellers.
  */
 
 export type ServiceKind = "airtime" | "data" | "electricity" | "tv" | "exam";
@@ -34,22 +36,32 @@ export interface ServiceEntry {
   verifiable: boolean;
   /** True when the price comes from a plan (variation) instead of a free amount. */
   planBased: boolean;
+  /** Smallest free amount the provider accepts, in local currency (VTpass `minimium_amount`). */
+  minLocal?: number;
 }
 
-const airtime = (id: string, serviceId: string, name: string, logo: string | null, commission: number): ServiceEntry => ({
+const airtime = (
+  id: string,
+  serviceId: string,
+  name: string,
+  logo: string | null,
+  commission: number,
+  minLocal?: number,
+): ServiceEntry => ({
   id: `ng-airtime-${id}`,
   kind: "airtime",
   country: "NG",
   provider: "vtpass",
   providerServiceId: serviceId,
   name,
-  shortName: name,
+  shortName: name === "T2 (9mobile)" ? "T2" : name,
   logo,
   commission,
   recipient: "phone",
   requiresSecret: false,
   verifiable: false,
   planBased: false,
+  minLocal,
 });
 
 const data = (id: string, serviceId: string, name: string, logo: string | null, commission: number): ServiceEntry => ({
@@ -74,7 +86,7 @@ const disco = (
   providerServiceId: serviceId,
   name,
   shortName,
-  logo: null,
+  logo: `disco/${id}.png`,
   commission,
   commissionCap,
   recipient: "meter",
@@ -100,15 +112,15 @@ const tv = (id: string, serviceId: string, name: string, logo: string | null, co
 });
 
 export const SERVICES: readonly ServiceEntry[] = [
-  airtime("mtn", "mtn", "MTN", "mtn.svg", 0.03),
-  airtime("airtel", "airtel", "Airtel", "airtel.svg", 0.034),
-  airtime("glo", "glo", "Glo", null, 0.04),
-  airtime("9mobile", "etisalat", "9mobile", null, 0.04),
+  airtime("mtn", "mtn", "MTN", "mtn.png", 0.03, 10),
+  airtime("airtel", "airtel", "Airtel", "airtel.png", 0.034, 50),
+  airtime("glo", "glo", "Glo", "glo.png", 0.04, 10),
+  airtime("9mobile", "etisalat", "T2 (9mobile)", "9mobile.png", 0.04, 5),
 
-  data("mtn", "mtn-data", "MTN", "mtn.svg", 0.03),
-  data("airtel", "airtel-data", "Airtel", "airtel.svg", 0.034),
-  data("glo", "glo-data", "Glo", null, 0.04),
-  data("9mobile", "etisalat-data", "9mobile", null, 0.04),
+  data("mtn", "mtn-data", "MTN", "mtn.png", 0.03),
+  data("airtel", "airtel-data", "Airtel", "airtel.png", 0.034),
+  data("glo", "glo-data", "Glo", "glo.png", 0.04),
+  data("9mobile", "etisalat-data", "T2 (9mobile)", "9mobile.png", 0.04),
 
   disco("ikedc", "ikeja-electric", "Ikeja Electric", "IKEDC", 0.01, 1_500),
   disco("ekedc", "eko-electric", "Eko Electric", "EKEDC", 0.01),
@@ -123,9 +135,9 @@ export const SERVICES: readonly ServiceEntry[] = [
   disco("aba", "aba-electric", "Aba Power", "ABA", 0.017),
   disco("yedc", "yola-electric", "Yola Electric", "YEDC", 0.012),
 
-  tv("dstv", "dstv", "DStv", "dstv.svg", 0.015),
-  tv("gotv", "gotv", "GOtv", "gotv.svg", 0.015),
-  tv("startimes", "startimes", "StarTimes", null, 0.02),
+  tv("dstv", "dstv", "DStv", "dstv.png", 0.015),
+  tv("gotv", "gotv", "GOtv", "gotv.png", 0.015),
+  tv("startimes", "startimes", "StarTimes", "startimes.png", 0.02),
   tv("showmax", "showmax", "Showmax", null, 0),
 
   {

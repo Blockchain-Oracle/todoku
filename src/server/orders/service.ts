@@ -140,6 +140,9 @@ export async function createQuote(req: QuoteRequest): Promise<QuoteResult> {
     if (!Number.isFinite(amountLocal) || amountLocal <= 0) throw new QuoteError("bad_request", "Enter an amount");
   }
   amountLocal = Math.round(amountLocal * 100) / 100;
+  if (!service.planBased && service.minLocal && amountLocal < service.minLocal) {
+    throw new QuoteError("below_minimum", `The minimum for ${service.name} is ${service.minLocal}`);
+  }
 
   // ── Verify before pay (add-on 1) ────────────────────────────────────────────────────────────────
   let holderMasked: string | null = null;

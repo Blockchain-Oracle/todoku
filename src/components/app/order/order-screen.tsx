@@ -1,0 +1,229 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, Hourglass, RotateCw, Share2, Undo2, X } from "lucide-react";
+import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import { encodeFunctionData, type Hex } from "viem";
+import { useConnection } from "wagmi";
+
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useNow } from "@/hooks/use-now";
+import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
+import { todokuEscrowAbi } from "@/lib/abi/escrow";
+import { formatNaira, shortAddress } from "@/lib/format";
+import { qieSymbol, qusdcSymbol } from "@/lib/network";
+import { orderTimeline, orderTitle, statusLabel, type Tone } from "@/lib/order-copy";
+import { orderQuery } from "@/lib/query-keys";
+import { cn } from "@/lib/utils";
+import type { OrderView } from "@/server/orders/view";
+
+import { useIdentity } from "../identity";
+import { OperatorLogo } from "../pay/operator-logo";
+import { OrderTimeline } from "./order-timeline";
+import { ReceiptTicket } from "./receipt-ticket";
+
+/**
+ * The order page (C5): follows the order every 2 seconds until nothing more will happen. In progress it shows the
+ * amount and the live timeline; once finished, the receipt ticket with share and buy-again. "Delivered" is only
+ * ever shown when the server says so, never optimistically.
+ */
+
+const FINISHED = new Set(["delivered", "released", "refunded", "reclaimed", "delivered_after_refund"]);
+const RECLAIMABLE = new Set(["held", "delivering", "needs_review", "failed"]);
+const clock = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit" });
+
+export function OrderScreen({ id }: { id: string }) {
+  const order = useQuery(orderQuery(id));
+
+  if (order.isPending) {
+    return (
+      <div className="space-y-4 pt-2">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <Skeleton className="h-56 w-full rounded-3xl" />
+        <Skeleton className="h-40 w-full rounded-3xl" />
+      </div>
+    );
+  }
+  if (order.isError || !order.data) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <p className="font-display text-2xl font-bold">Order not found</p>
+        <p className="text-sm text-muted-foreground">Check the link, or start a new one from home.</p>
+        <Button asChild variant="outline">
+          <Link href="/app">Go home</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const view = order.data;
+  const finished = FINISHED.has(view.status);
+
+  return (
+    <div className="space-y-5 pb-4">
+      <div className="flex items-center justify-between pt-1">
+        <Button asChild variant="ghost" size="icon" aria-label="Close" className="-ml-2">
+          <Link href="/app">
+            <X className="size-5" />
+          </Link>
+        </Button>
+        {!view.terminal ? (
+          <p className="text-xs text-muted-foreground">You can leave this page; we finish it for you.</p>
+        ) : null}
+      </div>
+
+      {finished ? <FinishedTop view={view} /> : <ProgressTop view={view} />}
+
+      <section aria-label="Updates" className="rounded-3xl border border-border p-5">
+        <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Updates</h2>
+        <OrderTimeline steps={orderTimeline(view)} />
+      </section>
+
+      {RECLAIMABLE.has(view.status) && view.reclaimableAt ? (
+        <ReclaimCard view={view} onDone={() => order.refetch()} />
+      ) : null}
+
+      {view.status === "expired" ? (
+        <Button asChild size="lg" className="w-full">
+          <Link href={`/app/pay/${view.service.kind}`}>
+            <RotateCw className="size-4" /> Try again
+          </Link>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+const PILL: Record<Tone, string> = {
+  neutral: "bg-muted text-foreground",
+  progress: "bg-muted text-foreground",
+  success: "bg-success text-success-foreground",
+  warning: "bg-warning text-warning-foreground",
+  muted: "bg-muted text-muted-foreground",
+};
+
+function ProgressTop({ view }: { view: OrderView }) {
+  const { label, tone } = statusLabel(view.status);
+  return (
+    <section className="flex flex-col items-center gap-2 rounded-[28px] bg-wash px-5 py-7 text-center">
+      <OperatorLogo name={view.service.name} logo={view.service.logo} className="size-14" />
+      <p className="amount mt-1 font-display text-5xl font-extrabold tracking-tight">{formatNaira(view.amountLocal)}</p>
+      <p className="text-sm text-muted-foreground">
+        {orderTitle(view)}
+        {view.planName ? ` · ${view.planName}` : ""} to •••• {view.recipientLast4}
+      </p>
+      <span className={cn("mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", PILL[tone])}>
+        {tone === "progress" ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}
+        {label}
+      </span>
+    </section>
+  );
+}
+
+function FinishedTop({ view }: { view: OrderView }) {
+  const identity = useIdentity(view.payer);
+  const payerName = identity.data?.qieName ?? shortAddress(view.payer);
+  return (
+    <div className="space-y-3">
+      <ReceiptTicket view={view} payerName={payerName} qieSymbol={qieSymbol} qusdcSymbol={qusdcSymbol} />
+      <div className="grid grid-cols-2 gap-2">
+        <ShareButton view={view} />
+        <Button asChild variant="secondary" size="lg">
+          <Link href={`/app/pay/${view.service.kind}`}>
+            <RotateCw className="size-4" /> Buy again
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const subscribeNothing = () => () => {};
+
+function ShareButton({ view }: { view: OrderView }) {
+  const [copied, setCopied] = useState(false);
+  // The share sheet exists on phones and some desktops; read it only in the browser.
+  const canShare = useSyncExternalStore(subscribeNothing, () => "share" in navigator, () => false);
+  const share = async () => {
+    const url = `${window.location.origin}/r/${view.receiptSlug}`;
+    const title = `${orderTitle(view)}: ${statusLabel(view.status).label}`;
+    if (canShare) {
+      try {
+        await navigator.share({ title, text: `${title}, ${formatNaira(view.amountLocal)}. Paid with QIE on Todoku.`, url });
+        return;
+      } catch {
+        // Closed the share sheet: fall through to copying the link.
+      }
+    }
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <Button size="lg" onClick={share}>
+      {copied ? <Check className="size-4" /> : canShare ? <Share2 className="size-4" /> : <Copy className="size-4" />}
+      {copied ? "Link copied" : "Share receipt"}
+    </Button>
+  );
+}
+
+/**
+ * The escrow's promise, made usable (D2): after the reclaim delay the payer takes the money back with one
+ * transaction, without us. Before then, the card says when that becomes possible.
+ */
+function ReclaimCard({ view, onDone }: { view: OrderView; onDone: () => void }) {
+  const { address } = useConnection();
+  const flow = useTxFlow();
+  const queryClient = useQueryClient();
+  const now = useNow(15_000);
+  const at = new Date(view.reclaimableAt!).getTime();
+  const open = now > 0 && now >= at;
+  const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
+  const slow = view.status === "needs_review" || view.status === "failed";
+
+  if (!open && !slow) return null;
+
+  const reclaim = async () => {
+    const data = encodeFunctionData({
+      abi: todokuEscrowAbi,
+      functionName: "reclaim",
+      args: [view.chainOrderId as Hex],
+    });
+    const hash = await flow.send({ to: view.escrow as Hex, data });
+    if (hash) {
+      onDone();
+      void queryClient.invalidateQueries({ queryKey: ["readContract"] });
+    }
+  };
+
+  return (
+    <section className="rounded-3xl bg-wash p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
+          {open ? <Undo2 className="size-5" /> : <Hourglass className="size-5" />}
+        </span>
+        <div className="space-y-1">
+          <p className="font-semibold">{open ? "Take your money back yourself" : "Your money is safe in the escrow"}</p>
+          <p className="text-sm text-muted-foreground">
+            {open
+              ? "The escrow lets the wallet that paid take it back now, without waiting for us."
+              : `If this isn't settled by ${clock.format(new Date(at))}, you can take it back yourself here.`}
+          </p>
+        </div>
+      </div>
+      {open ? (
+        <div className="mt-4">
+          <Button className="w-full" size="lg" onClick={reclaim} disabled={!isPayer || flow.busy}>
+            {stepLabel(flow.step, `Take back ${formatNaira(view.amountLocal)}`)}
+          </Button>
+          {!isPayer ? (
+            <p className="mt-2 text-center text-xs text-muted-foreground">Connect the wallet that paid to do this.</p>
+          ) : null}
+          {flow.error ? <p className="mt-2 text-center text-sm text-destructive">{flow.error}</p> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}

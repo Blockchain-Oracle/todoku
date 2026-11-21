@@ -9,7 +9,7 @@ import { chainTxs } from "@/server/db/schema";
 import type { OperatorJob } from "@/server/jobs/queues";
 import { orderById } from "@/server/orders/transition";
 
-import { todokuEscrowAbi as escrowAbi } from "./abi/escrow";
+import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "./client";
 import { decodeEscrowLogs, processPendingEvents, storeEvents } from "./escrow-events";
 import { activeChainId } from "./network";
