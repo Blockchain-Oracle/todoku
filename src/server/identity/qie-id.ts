@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Address } from "viem";
 
 import { QIE_APIS } from "@/config/chain";
+import { serverEnv } from "@/config/env";
 import { db } from "@/server/db/client";
 import { wallets } from "@/server/db/schema";
 
@@ -32,9 +33,10 @@ async function getJson(path: string): Promise<{ status: number; body: unknown }>
 }
 
 async function fetchIdentity(address: Address): Promise<Identity> {
+  const kycMode = serverEnv().QIE_ID_KYC_MODE === "sandbox" ? "?mode=sandbox" : "";
   const [resolution, verified] = await Promise.all([
     getJson(`/resolution/${address}`),
-    getJson(`/verified/${address}`),
+    getJson(`/verified/${address}${kycMode}`),
   ]);
   const domains =
     ((resolution.body as { data?: { domains?: Array<{ domainName?: string; domainType?: string }> } } | null)?.data

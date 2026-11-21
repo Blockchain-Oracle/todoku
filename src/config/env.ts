@@ -20,6 +20,11 @@ const serverSchema = z.object({
   QIE_NETWORK: z.enum(["mainnet", "testnet"]).default("mainnet"),
   /** Optional single RPC override (local development chain, or a private node). */
   QIE_RPC_URL: z.string().url().optional(),
+  /**
+   * Which KYC records QIE ID's public `verified` check reads. "sandbox" is QIE's test mode (`?mode=sandbox`);
+   * production reads real KYC. Kept on production until QIE says how a test wallet becomes verified in sandbox.
+   */
+  QIE_ID_KYC_MODE: z.enum(["production", "sandbox"]).default("production"),
 
   // Bill providers (required from S02 / S14; optional until their stage ships).
   VTPASS_ENV: z.enum(["sandbox", "live"]).default("sandbox"),
