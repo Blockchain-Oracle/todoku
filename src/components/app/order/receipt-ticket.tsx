@@ -3,8 +3,7 @@ import { ArrowUpRight, Check, Clock, RotateCcw } from "lucide-react";
 import { formatUnits } from "viem";
 
 import { formatNaira } from "@/lib/format";
-import { describePlan, validityLabel } from "@/lib/plans";
-import { orderTitle, statusLabel } from "@/lib/order-copy";
+import { SETTLEMENT_LABEL, orderTitle, planLabel, settlement, statusLabel } from "@/lib/order-copy";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
 
@@ -125,21 +124,14 @@ export function ReceiptTicket({
           </p>
           <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
             {view.tx.pay ? <TxLink href={view.tx.pay} label="Payment" /> : null}
-            {view.tx.settle ? (
-              <TxLink href={view.tx.settle} label={view.status === "released" ? "Release" : view.status === "reclaimed" ? "Reclaim" : "Refund"} />
+            {view.tx.settle && settlement(view) ? (
+              <TxLink href={view.tx.settle} label={SETTLEMENT_LABEL[settlement(view)!]} />
             ) : null}
           </div>
         </div>
       </div>
     </article>
   );
-}
-
-/** "75MB · 1 day" from the provider's long plan name, or the name itself when it has neither. */
-function planLabel(name: string): string {
-  const plan = describePlan({ code: "", name, amount: 0 });
-  const parts = [plan.size, validityLabel(plan.validityDays)].filter(Boolean);
-  return parts.length ? parts.join(" · ") : name;
 }
 
 function TxLink({ href, label }: { href: string; label: string }) {

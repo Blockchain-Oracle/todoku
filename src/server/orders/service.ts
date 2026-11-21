@@ -11,7 +11,9 @@ import { signQuote } from "@/server/chain/quote-signer";
 import { db } from "@/server/db/client";
 import { orderEvents, orders } from "@/server/db/schema";
 import { identityFor } from "@/server/identity/qie-id";
+import { isNgPhoneService, normalizeNgPhone, isValidNgPhone } from "@/lib/phone";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
+import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { type RateCurrency, currentRate, localToMicroQusdc } from "@/server/rates";
 
 import {
@@ -120,9 +122,23 @@ export async function createQuote(req: QuoteRequest): Promise<QuoteResult> {
   if (!service) throw new QuoteError("unknown_service", "Unknown service");
 
   await assertNotPaused(killSwitchKeys(service, req.surface, req.asset));
+  // Never take money for something we can't send. Development keeps quoting so the refund path can be walked.
+  if (service.provider === "vtpass" && !isVtpassConfigured() && env.APP_ENV !== "development") {
+    throw new QuoteError("not_configured", "This service isn't open yet");
+  }
 
   // ── What exactly is being bought ────────────────────────────────────────────────────────────────
-  const recipient = service.recipient === "none" ? "" : digitsOnly(req.recipient ?? "");
+  // One canonical form per recipient, whatever the surface sent (+234…, spaces, dashes), so the repeat and in-flight
+  // checks see the same number every time.
+  const recipient =
+    service.recipient === "none"
+      ? ""
+      : isNgPhoneService(service)
+        ? normalizeNgPhone(req.recipient ?? "")
+        : digitsOnly(req.recipient ?? "");
+  if (isNgPhoneService(service) && !isValidNgPhone(recipient, { sandbox: env.VTPASS_ENV === "sandbox" })) {
+    throw new QuoteError("bad_request", "Enter a valid Nigerian mobile number");
+  }
   if (service.recipient !== "none" && recipient.length < 6) {
     throw new QuoteError("bad_request", "Enter a valid number");
   }

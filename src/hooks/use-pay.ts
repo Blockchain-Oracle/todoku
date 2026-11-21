@@ -2,21 +2,22 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { type Address, type Hex, encodeFunctionData, erc20Abi } from "viem";
-import { usePublicClient } from "wagmi";
 
+import { PAY } from "@/config/constants";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
-import { appChain, qusdcAddress } from "@/lib/network";
+import { qusdcAddress } from "@/lib/network";
 import type { QuoteResult } from "@/server/orders/service";
 
 import { useTxFlow } from "./use-tx-flow";
 
 /**
  * Pays a signed quote into the escrow. QIE: one `payWithQIE` with the quote's QIE ceiling (the escrow swaps on
- * QIEDEX and returns whatever is left). QUSDC: an exact-amount approval when the allowance is short, then
- * `payWithQUSDC`. The hash goes to the server the moment the wallet returns it and the order page opens; the
- * page then follows the order from the chain.
+ * QIEDEX and returns whatever is left). QUSDC: `approve` is its own step before the price is fetched again
+ * (an approval can take longer than a quote lives), then `payWithQUSDC`. The order page opens the moment the
+ * wallet returns the hash; the hash is posted alongside, and the indexer finds the payment anyway if that post
+ * is lost.
  */
 
 export type Quote = QuoteResult;
@@ -33,55 +34,74 @@ function quoteArgs(quote: Quote) {
   ] as const;
 }
 
-async function postTxHash(orderId: string, txHash: Hex): Promise<void> {
-  // Best effort: the indexer finds the payment on its own if this request is lost.
-  await fetch(`/api/orders/${orderId}/tx`, {
+function postTxHash(orderId: string, txHash: Hex): void {
+  void fetch(`/api/orders/${orderId}/tx`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ txHash }),
+    keepalive: true,
   }).catch(() => undefined);
+}
+
+/** The allowance to ask for: the order plus a small buffer, so a re-priced quote still fits. */
+export function approvalAmount(amountMicro: bigint): bigint {
+  return (amountMicro * BigInt(10_000 + PAY.approveBufferBps) + 9_999n) / 10_000n;
 }
 
 export function usePay() {
   const { send, step, error, busy, reset } = useTxFlow();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const client = usePublicClient({ chainId: appChain.id });
+  // One payment at a time, even if Pay is tapped twice before the button disables.
+  const inFlight = useRef(false);
 
   const pay = useCallback(
     async (quote: Quote): Promise<boolean> => {
-      const onHash = async (hash: Hex) => {
-        await postTxHash(quote.orderId, hash);
-        router.push(`/app/orders/${quote.orderId}`);
-      };
-
-      if (quote.asset === "QIE") {
-        const data = encodeFunctionData({ abi: todokuEscrowAbi, functionName: "payWithQIE", args: quoteArgs(quote) });
-        const hash = await send({ to: quote.escrow, data, value: BigInt(quote.maxQieWei ?? "0") }, { onHash });
+      if (inFlight.current) return false;
+      inFlight.current = true;
+      try {
+        const onHash = (hash: Hex) => {
+          postTxHash(quote.orderId, hash);
+          // This price is spent; never show it again.
+          queryClient.removeQueries({ queryKey: ["quote"] });
+          router.push(`/app/orders/${quote.orderId}`);
+        };
+        const data =
+          quote.asset === "QIE"
+            ? encodeFunctionData({ abi: todokuEscrowAbi, functionName: "payWithQIE", args: quoteArgs(quote) })
+            : encodeFunctionData({ abi: todokuEscrowAbi, functionName: "payWithQUSDC", args: quoteArgs(quote) });
+        const value = quote.asset === "QIE" ? BigInt(quote.maxQieWei ?? "0") : undefined;
+        const hash = await send({ to: quote.escrow, data, value }, { onHash });
         void queryClient.invalidateQueries({ queryKey: ["balance"] });
+        void queryClient.invalidateQueries({ queryKey: ["readContract"] });
         return hash !== null;
+      } finally {
+        inFlight.current = false;
       }
-
-      if (!qusdcAddress || !client) return false;
-      const amount = BigInt(quote.amountQusdc);
-      const allowance = await client.readContract({
-        address: qusdcAddress,
-        abi: erc20Abi,
-        functionName: "allowance",
-        args: [quote.payer as Address, quote.escrow],
-      });
-      if (allowance < amount) {
-        const approve = encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [quote.escrow, amount] });
-        const approved = await send({ to: qusdcAddress, data: approve });
-        if (!approved) return false;
-      }
-      const data = encodeFunctionData({ abi: todokuEscrowAbi, functionName: "payWithQUSDC", args: quoteArgs(quote) });
-      const hash = await send({ to: quote.escrow, data }, { onHash });
-      void queryClient.invalidateQueries({ queryKey: ["readContract"] });
-      return hash !== null;
     },
-    [client, queryClient, router, send],
+    [queryClient, router, send],
   );
 
-  return { pay, step, error, busy, reset };
+  /** Lets the escrow take QUSDC for this order (and a little more, for a re-priced quote). */
+  const approve = useCallback(
+    async (spender: Address, amountMicro: bigint): Promise<boolean> => {
+      if (!qusdcAddress || inFlight.current) return false;
+      inFlight.current = true;
+      try {
+        const data = encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [spender, approvalAmount(amountMicro)],
+        });
+        const hash = await send({ to: qusdcAddress, data });
+        void queryClient.invalidateQueries({ queryKey: ["readContract"] });
+        return hash !== null;
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    [queryClient, send],
+  );
+
+  return { pay, approve, step, error, busy, reset };
 }

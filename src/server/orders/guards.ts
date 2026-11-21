@@ -56,7 +56,14 @@ async function reservedLocal(provider: string): Promise<number> {
   const [row] = await db()
     .select({ total: sql<string>`coalesce(sum(${orders.amountLocal}), 0)` })
     .from(orders)
-    .where(and(eq(orders.provider, provider), inArray(orders.status, [...FLOAT_RESERVING_STATUSES])));
+    .where(
+      and(
+        eq(orders.provider, provider),
+        inArray(orders.status, [...FLOAT_RESERVING_STATUSES]),
+        // An unpaid quote holds float only while it can still be paid; expired ones wait for the sweeper.
+        sql`(${orders.status} <> 'quoted' or ${orders.quoteExpiresAt} > now())`,
+      ),
+    );
   return Number(row?.total ?? 0);
 }
 
@@ -113,10 +120,11 @@ export async function assertNotDuplicate(input: {
         eq(orders.recipientHash, input.recipientHash),
         eq(orders.serviceId, input.serviceId),
         gte(orders.createdAt, since),
-        sql`${orders.status} not in ('quoted', 'expired', 'awaiting_payment')`,
+        sql`${orders.status} not in ('quoted', 'expired')`,
       ),
     );
-  if (recent.some((o) => ["held", "delivering", "needs_review"].includes(o.status))) {
+  // awaiting_payment counts: a payment already sent for this recipient must not be followed by a second one.
+  if (recent.some((o) => ["awaiting_payment", "held", "delivering", "needs_review"].includes(o.status))) {
     throw new GuardError("in_flight", "An order to this recipient is still being delivered");
   }
   const sameAmountDelivered = recent.some(

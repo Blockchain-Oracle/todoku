@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { type NgNetwork, SERVICES, type ServiceEntry } from "@/config/services";
 import { formatNgPhone, isValidNgPhone, normalizeNgPhone } from "@/lib/phone";
+import { isTestnet } from "@/lib/network";
 import { cn } from "@/lib/utils";
 
 import { OperatorLogo } from "./operator-logo";
@@ -39,7 +40,7 @@ export function PhoneStep({
   onNetwork: (network: NgNetwork) => void;
   onContinue: () => void;
 }) {
-  const valid = isValidNgPhone(phone);
+  const valid = isValidNgPhone(phone, { sandbox: isTestnet });
   const service = serviceFor(kind, network);
   const showUnknown = phone.length >= 4 && !detected && !network;
 

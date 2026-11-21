@@ -18,8 +18,10 @@ import { appChain } from "@/lib/network";
 export type TxStep = "idle" | "checking" | "wallet" | "confirming" | "done" | "error";
 
 /** The escrow's custom errors, in words (TodokuEscrow.sol). */
+export const QUOTE_EXPIRED_COPY = "The price expired before you paid. Get a new price and try again.";
+
 const ESCROW_ERRORS: [string, string][] = [
-  ["QuoteExpired", "The price expired before you paid. Get a new price and try again."],
+  ["QuoteExpired", QUOTE_EXPIRED_COPY],
   ["OrderExists", "This order was already paid."],
   ["WrongPayer", "Pay from the wallet that asked for the price."],
   ["AmountOutOfRange", "That amount is over the limit for one order."],
@@ -71,6 +73,7 @@ export function useTxFlow() {
       options: { onHash?: (hash: Hex) => void | Promise<void> } = {},
     ): Promise<Hex | null> => {
       setError(null);
+      let sent: Hex | null = null;
       try {
         if (!client || !address) throw new Error("Wallet not connected");
         setStep("checking");
@@ -81,6 +84,7 @@ export function useTxFlow() {
           chainId: appChain.id,
           gas: (estimate * GAS_PERCENT) / 100n,
         });
+        sent = hash;
         setStep("confirming");
         await options.onHash?.(hash);
         const receipt = await client.waitForTransactionReceipt({ hash, pollingInterval: CHAIN.receiptPollMs });
@@ -88,7 +92,12 @@ export function useTxFlow() {
         setStep("done");
         return hash;
       } catch (e) {
-        setError(txErrorCopy(e));
+        // Once the wallet has sent it, it may still land: never tell people nothing was taken.
+        setError(
+          sent && !String((e as Error)?.message).includes("reverted")
+            ? "Sent to QIE but not confirmed yet. Check your wallet's activity before trying again."
+            : txErrorCopy(e),
+        );
         setStep("error");
         return null;
       }

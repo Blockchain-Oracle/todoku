@@ -126,6 +126,22 @@ export const PAY = {
   ngPhoneDigits: 11,
   /** Re-price this many seconds before a quote expires, so the Pay button never signs a dead quote. */
   requoteBeforeExpirySeconds: 5,
+  /** QUSDC approvals cover this much more than the order, so a re-priced quote still fits (basis points). */
+  approveBufferBps: 300,
+  /**
+   * VTpass sandbox simulation numbers (rails-integration.md §1.8): pending, unexpected response, no response,
+   * timeout. Accepted only on test deployments.
+   */
+  vtpassSandboxNumbers: ["201000000000", "500000000000", "400000000000", "300000000000"] as const,
+} as const;
+
+// ── Wallet sign-in (SIWE, EIP-4361) ──────────────────────────────────────────────────────────────
+export const SESSION = {
+  cookieName: "todoku_session",
+  /** How long a signed-in session lasts before the wallet signs again. */
+  ttlSeconds: 7 * 24 * 60 * 60,
+  /** A sign-in message older than this is refused, even with a valid signature. */
+  messageMaxAgeSeconds: 10 * 60,
 } as const;
 
 // ── Client polling ───────────────────────────────────────────────────────────────────────────────

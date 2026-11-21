@@ -14,7 +14,7 @@ import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { formatNaira, shortAddress } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
-import { orderTimeline, orderTitle, statusLabel, type Tone } from "@/lib/order-copy";
+import { orderTimeline, orderTitle, planLabel, statusLabel, type Tone } from "@/lib/order-copy";
 import { orderQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
@@ -30,7 +30,8 @@ import { ReceiptTicket } from "./receipt-ticket";
  * ever shown when the server says so, never optimistically.
  */
 
-const FINISHED = new Set(["delivered", "released", "refunded", "reclaimed", "delivered_after_refund"]);
+// "delivered" isn't here: it can still turn into a refund until the release lands (seconds later).
+const FINISHED = new Set(["released", "refunded", "reclaimed", "delivered_after_refund"]);
 const RECLAIMABLE = new Set(["held", "delivering", "needs_review", "failed"]);
 const clock = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit" });
 
@@ -112,7 +113,7 @@ function ProgressTop({ view }: { view: OrderView }) {
       <p className="amount mt-1 font-display text-5xl font-extrabold tracking-tight">{formatNaira(view.amountLocal)}</p>
       <p className="text-sm text-muted-foreground">
         {orderTitle(view)}
-        {view.planName ? ` · ${view.planName}` : ""} to •••• {view.recipientLast4}
+        {view.planName ? ` · ${planLabel(view.planName)}` : ""} to •••• {view.recipientLast4}
       </p>
       <span className={cn("mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", PILL[tone])}>
         {tone === "progress" ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}

@@ -1,4 +1,5 @@
 import { qusdcSymbol } from "@/lib/network";
+import { describePlan, validityLabel } from "@/lib/plans";
 import type { OrderView } from "@/server/orders/view";
 
 /**
@@ -83,6 +84,25 @@ export interface TimelineStep {
 }
 
 const DELIVERED = new Set(["delivered", "released", "delivered_after_refund"]);
+
+/** How the money left the escrow, for orders that reached a settlement: what the settle transaction did. */
+export function settlement(view: Pick<OrderView, "status" | "events">): "release" | "refund" | "reclaim" | null {
+  switch (view.status) {
+    case "released":
+    case "reversed":
+      return "release";
+    case "refunded":
+      return "refund";
+    case "reclaimed":
+      return "reclaim";
+    case "delivered_after_refund":
+      return view.events.some((e) => e.status === "reclaimed") ? "reclaim" : "refund";
+    default:
+      return null;
+  }
+}
+
+export const SETTLEMENT_LABEL = { release: "Release", refund: "Refund", reclaim: "Reclaim" } as const;
 const FAILED = new Set(["failed", "refunded", "reversed"]);
 
 /**
@@ -125,7 +145,18 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
   }
 
   let settle: TimelineStep;
-  if (s === "released" || s === "delivered_after_refund") {
+  if (s === "delivered_after_refund") {
+    const how = settlement(view);
+    settle = {
+      title: how === "reclaim" ? "You took your money back" : "Refunded to your wallet",
+      description: "It arrived after the refund. Both are yours to keep.",
+      at: view.settledAt,
+      href: view.tx.settle,
+      hrefLabel: how === "reclaim" ? "Reclaim" : "Refund",
+      state: "done",
+      good: true,
+    };
+  } else if (s === "released") {
     settle = { title: "Done", description: "The payment was released on QIE.", at: view.settledAt, href: view.tx.settle, hrefLabel: "Release", state: "done" };
   } else if (s === "delivered") {
     settle = { title: "Releasing the payment", state: "active" };
@@ -140,4 +171,11 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
   }
 
   return [paid, deliver, settle];
+}
+
+/** "75MB · 1 day" from the provider's long plan name, or the name itself when it has neither. */
+export function planLabel(name: string): string {
+  const plan = describePlan({ code: "", name, amount: 0 });
+  const parts = [plan.size, validityLabel(plan.validityDays)].filter(Boolean);
+  return parts.length ? parts.join(" · ") : name;
 }

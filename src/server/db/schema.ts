@@ -278,3 +278,44 @@ export const webhookEvents = pgTable(
 );
 
 export const sqlNow = sql`now()`;
+
+// ── Support (C8) ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * "Report a problem" on an order. Only the wallet that paid can open one (signed in), and the thread shows on the
+ * order page; operators answer from /ops.
+ */
+export const tickets = pgTable(
+  "tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    /** The payer, lowercase. */
+    wallet: text("wallet").notNull(),
+    /** not_received | wrong_amount | wrong_number | other */
+    reason: text("reason").notNull(),
+    /** open (waiting on us) | answered (waiting on the payer) | closed */
+    status: text("status").notNull().default("open"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("tickets_order_idx").on(t.orderId), index("tickets_status_idx").on(t.status, t.updatedAt)],
+);
+
+export const ticketMessages = pgTable(
+  "ticket_messages",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => tickets.id),
+    /** user | ops */
+    author: text("author").notNull(),
+    authorWallet: text("author_wallet").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ticket_messages_ticket_idx").on(t.ticketId, t.createdAt)],
+);

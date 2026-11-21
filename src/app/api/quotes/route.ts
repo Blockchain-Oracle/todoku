@@ -48,7 +48,8 @@ export async function POST(request: Request): Promise<Response> {
   }
   try {
     const quote = await createQuote({ ...parsed.data, surface: "web" });
-    return Response.json({ quote });
+    // The server's clock rides along, so the countdown is right even when the phone's clock is off.
+    return Response.json({ quote, serverNow: Math.floor(Date.now() / 1000) });
   } catch (error) {
     if (error instanceof QuoteError || error instanceof GuardError) {
       return Response.json(

@@ -4,17 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Clock, Fuel, Loader2, RotateCw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useConnection } from "wagmi";
+import { erc20Abi } from "viem";
+import { useConnection, useReadContract } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PAY } from "@/config/constants";
+import { PAY, QUOTE } from "@/config/constants";
 import type { ServiceEntry } from "@/config/services";
-import { type Quote, usePay } from "@/hooks/use-pay";
+import { type Quote, approvalAmount, usePay } from "@/hooks/use-pay";
 import { useNow } from "@/hooks/use-now";
-import { stepLabel } from "@/hooks/use-tx-flow";
+import { QUOTE_EXPIRED_COPY, stepLabel } from "@/hooks/use-tx-flow";
 import { formatNaira, formatToken } from "@/lib/format";
-import { qieSymbol, qusdcSymbol } from "@/lib/network";
+import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
 import { formatNgPhone } from "@/lib/phone";
 import type { PlanView } from "@/lib/plans";
 import { validityLabel } from "@/lib/plans";
@@ -46,7 +47,13 @@ class QuoteFailure extends Error {
   }
 }
 
-async function requestQuote(body: Record<string, unknown>): Promise<Quote> {
+interface QuoteWithClock {
+  quote: Quote;
+  /** Server clock minus this device's clock, in ms, so the countdown is right on phones with a wrong clock. */
+  skewMs: number;
+}
+
+async function requestQuote(body: Record<string, unknown>): Promise<QuoteWithClock> {
   const response = await fetch("/api/quotes", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -54,12 +61,13 @@ async function requestQuote(body: Record<string, unknown>): Promise<Quote> {
   });
   const json = (await response.json().catch(() => null)) as {
     quote?: Quote;
+    serverNow?: number;
     error?: { code: string; message: string };
   } | null;
   if (!response.ok || !json?.quote) {
     throw new QuoteFailure(json?.error?.code ?? "unexpected", json?.error?.message ?? "Something went wrong");
   }
-  return json.quote;
+  return { quote: json.quote, skewMs: json.serverNow ? json.serverNow * 1000 - Date.now() : 0 };
 }
 
 export function ReviewSheet({
@@ -69,20 +77,25 @@ export function ReviewSheet({
   request: ReviewRequest | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const payment = usePay();
   return (
-    <ResponsiveSheet open={request !== null} onOpenChange={onOpenChange} title="Review">
-      {request ? <ReviewBody request={request} /> : null}
+    <ResponsiveSheet
+      open={request !== null}
+      // While the wallet is asking, closing the sheet would not cancel the request; keep it open.
+      onOpenChange={(open) => (open || !payment.busy ? onOpenChange(open) : undefined)}
+      title="Review"
+    >
+      {request ? <ReviewBody request={request} payment={payment} /> : null}
     </ResponsiveSheet>
   );
 }
 
-function ReviewBody({ request }: { request: ReviewRequest }) {
+function ReviewBody({ request, payment }: { request: ReviewRequest; payment: ReturnType<typeof usePay> }) {
   const { address } = useConnection();
   const balances = useBalances();
   const [asset, setAsset] = useState<"QIE" | "QUSDC">("QIE");
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const payment = usePay();
   const now = useNow(1_000);
 
   const { service, phone, plan } = request;
@@ -101,13 +114,28 @@ function ReviewBody({ request }: { request: ReviewRequest }) {
     enabled: Boolean(address),
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
-    gcTime: 0,
+    // Kept as long as the price lives, so switching QIE ↔ QUSDC and back reuses it instead of re-pricing.
+    gcTime: QUOTE.ttlSeconds * 1000,
     refetchOnWindowFocus: false,
   });
 
-  const q = quote.data;
-  const secondsLeft = q && now > 0 ? Math.max(0, q.expiry - Math.floor(now / 1000)) : null;
-  const expired = secondsLeft !== null && secondsLeft <= PAY.requoteBeforeExpirySeconds;
+  const q = quote.data?.quote;
+  const skew = quote.data?.skewMs ?? 0;
+  const secondsLeft = q && now > 0 ? Math.max(0, q.expiry - Math.floor((now + skew) / 1000)) : null;
+  const expired =
+    (secondsLeft !== null && secondsLeft <= PAY.requoteBeforeExpirySeconds) || payment.error === QUOTE_EXPIRED_COPY;
+
+  // QUSDC needs the escrow's allowance first; that's its own step, then the price is fetched again.
+  const allowance = useReadContract({
+    address: qusdcAddress ?? undefined,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: address && q ? [address, q.escrow] : undefined,
+    chainId: appChain.id,
+    query: { enabled: asset === "QUSDC" && Boolean(address && q && qusdcAddress) },
+  });
+  const needsApproval =
+    asset === "QUSDC" && q !== undefined && typeof allowance.data === "bigint" && allowance.data < BigInt(q.amountQusdc);
   const failure = quote.error instanceof QuoteFailure ? quote.error : null;
 
   const need = q ? (asset === "QIE" ? BigInt(q.maxQieWei ?? "0") : BigInt(q.amountQusdc)) : 0n;
@@ -221,7 +249,7 @@ function ReviewBody({ request }: { request: ReviewRequest }) {
       {/* What could stop it */}
       {failure?.code === "possible_duplicate" ? (
         <Notice tone="warning" icon={AlertTriangle} title="You just bought this">
-          <p>The same top-up for this number was paid a few minutes ago. Pay again only if you meant to.</p>
+          <p>The same amount went to this number in the last 24 hours. Pay again only if you meant to.</p>
           <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setConfirmRepeat(true)}>
             Pay again anyway
           </Button>
@@ -262,9 +290,37 @@ function ReviewBody({ request }: { request: ReviewRequest }) {
       {payment.error ? <p className="px-1 text-sm text-destructive">{payment.error}</p> : null}
 
       {expired ? (
-        <Button size="lg" variant="outline" className="w-full" onClick={() => setAttempt((n) => n + 1)}>
+        <Button
+          size="lg"
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            payment.reset();
+            setAttempt((n) => n + 1);
+          }}
+        >
           <RotateCw className="size-4" /> Get a new price
         </Button>
+      ) : needsApproval && q ? (
+        <div className="space-y-2">
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={payment.busy || short || noGas}
+            onClick={async () => {
+              if (await payment.approve(q.escrow, BigInt(q.amountQusdc))) {
+                await allowance.refetch();
+                setAttempt((n) => n + 1);
+              }
+            }}
+          >
+            {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
+            {stepLabel(payment.step, `Allow ${formatToken(approvalAmount(BigInt(q.amountQusdc)), 6, 4)} ${qusdcSymbol}`)}
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            Step 1 of 2: let the escrow take this order&apos;s {qusdcSymbol}. Then you pay.
+          </p>
+        </div>
       ) : (
         <Button
           size="lg"
