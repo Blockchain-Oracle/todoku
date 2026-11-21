@@ -1,0 +1,108 @@
+import { asc, eq } from "drizzle-orm";
+import { type Address, getAddress } from "viem";
+
+import { explorerTxUrl } from "@/config/chain";
+import { serviceById } from "@/config/services";
+import { todokuEscrowAbi as escrowAbi } from "@/server/chain/abi/escrow";
+import { publicClient } from "@/server/chain/client";
+import { activeNetwork } from "@/server/chain/network";
+import { db } from "@/server/db/client";
+import { deliveries, orderEvents } from "@/server/db/schema";
+
+import { ESCROWED_STATUSES, type OrderStatus, TERMINAL_STATUSES } from "./machine";
+import type { OrderRow } from "./transition";
+
+/**
+ * What the order page and its 2-second poll see. Never the recipient in full, never the token or PIN
+ * (bearer secrets: those come only through the signed-in receipt in S07).
+ */
+
+const reclaimDelays = new Map<string, number>();
+
+async function reclaimDelaySeconds(escrow: Address): Promise<number | null> {
+  const cached = reclaimDelays.get(escrow);
+  if (cached !== undefined) return cached;
+  try {
+    const delay = await publicClient().readContract({ address: escrow, abi: escrowAbi, functionName: "RECLAIM_DELAY" });
+    reclaimDelays.set(escrow, Number(delay));
+    return Number(delay);
+  } catch {
+    return null;
+  }
+}
+
+export interface OrderView {
+  id: string;
+  receiptSlug: string;
+  status: OrderStatus;
+  terminal: boolean;
+  service: { id: string; kind: string; name: string };
+  recipientLast4: string;
+  holderMasked: string | null;
+  planName: string | null;
+  amountLocal: number;
+  currency: string;
+  amountQusdc: string;
+  asset: string | null;
+  qieSpentWei: string | null;
+  quoteExpiresAt: string;
+  paidAt: string | null;
+  deliveredAt: string | null;
+  settledAt: string | null;
+  /** When the payer may take the money back themselves, while the escrow still holds it. */
+  reclaimableAt: string | null;
+  failureReason: string | null;
+  hasToken: boolean;
+  units: string | null;
+  tx: { pay: string | null; settle: string | null };
+  events: { status: string; at: string }[];
+}
+
+export async function orderView(order: OrderRow): Promise<OrderView> {
+  const [events, [delivery]] = await Promise.all([
+    db()
+      .select({ status: orderEvents.toStatus, at: orderEvents.at })
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, order.id))
+      .orderBy(asc(orderEvents.at), asc(orderEvents.id)),
+    db().select().from(deliveries).where(eq(deliveries.orderId, order.id)).limit(1),
+  ]);
+
+  const status = order.status as OrderStatus;
+  const network = activeNetwork();
+  let reclaimableAt: string | null = null;
+  if (order.paidAt && ESCROWED_STATUSES.has(status)) {
+    const delay = await reclaimDelaySeconds(getAddress(order.escrowAddress));
+    if (delay !== null) reclaimableAt = new Date(order.paidAt.getTime() + delay * 1000).toISOString();
+  }
+  const service = serviceById(order.serviceId);
+
+  return {
+    id: order.id,
+    receiptSlug: order.receiptSlug,
+    status,
+    terminal: TERMINAL_STATUSES.has(status),
+    service: { id: order.serviceId, kind: order.kind, name: service?.name ?? order.serviceId },
+    recipientLast4: order.recipientLast4,
+    holderMasked: order.holderMasked,
+    planName: order.variationName,
+    amountLocal: Number(order.amountLocal),
+    currency: order.currency,
+    amountQusdc: order.amountQusdc.toString(),
+    asset: order.asset,
+    qieSpentWei: order.qieSpentWei,
+    quoteExpiresAt: order.quoteExpiresAt.toISOString(),
+    paidAt: order.paidAt?.toISOString() ?? null,
+    deliveredAt: order.deliveredAt?.toISOString() ?? null,
+    settledAt: order.settledAt?.toISOString() ?? null,
+    reclaimableAt,
+    failureReason: order.failureReason,
+    hasToken: Boolean(delivery?.secretEnc),
+    units: delivery?.units ?? null,
+    tx: {
+      pay: order.payTxHash ? explorerTxUrl(network, order.payTxHash) : null,
+      settle: order.settledTxHash ? explorerTxUrl(network, order.settledTxHash) : null,
+    },
+    events: events.map((e) => ({ status: e.status, at: e.at.toISOString() })),
+  };
+}

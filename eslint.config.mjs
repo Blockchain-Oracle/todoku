@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The bundled worker (scripts/build-worker.mjs) and Foundry output.
+    "dist/**",
+    "contracts/out/**",
+    "contracts/cache/**",
+    "contracts/lib/**",
   ]),
 ]);
 

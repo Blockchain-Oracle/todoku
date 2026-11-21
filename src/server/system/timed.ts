@@ -1,0 +1,138 @@
+import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
+import { getAddress } from "viem";
+
+import { QUOTE, SWEEP } from "@/config/constants";
+import { serverEnv } from "@/config/env";
+import { todokuEscrowAbi as escrowAbi } from "@/server/chain/abi/escrow";
+import { publicClient } from "@/server/chain/client";
+import { db } from "@/server/db/client";
+import { deliveries, killSwitches, orders, providerFloat } from "@/server/db/schema";
+import { overdueDeliveries, refundReasonForFailure } from "@/server/delivery";
+import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
+import { ESCROWED_STATUSES } from "@/server/orders/machine";
+import { transitionOrder } from "@/server/orders/transition";
+import { isVtpassConfigured, parseBalance, vtpass } from "@/server/providers/vtpass/client";
+import { refreshRate } from "@/server/rates";
+
+/** The worker's timed jobs (pg-boss schedules). Each is safe to run twice or late. */
+
+/** Unpaid quotes past their expiry (plus grace) stop reserving float and caps. A late payment still lands (held). */
+export async function expireQuotes(): Promise<number> {
+  const cutoff = new Date(Date.now() - QUOTE.expiryGraceSeconds * 1000);
+  const stale = await db()
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(inArray(orders.status, ["quoted", "awaiting_payment"]), lt(orders.quoteExpiresAt, cutoff)))
+    .limit(500);
+  let expired = 0;
+  for (const { id } of stale) {
+    const moved = await transitionOrder({ orderId: id, from: ["quoted", "awaiting_payment"], to: "expired", actor: "system" });
+    if (moved) expired++;
+  }
+  return expired;
+}
+
+/**
+ * The safety net behind every follow-up job: whatever a crash or a failed send left behind gets its job again.
+ * This is what lets a worker be killed mid-order and still finish it after a restart.
+ */
+export async function sweep(): Promise<Record<string, number>> {
+  const heldCutoff = new Date(Date.now() - SWEEP.heldWithoutDeliverySeconds * 1000);
+  const settleCutoff = new Date(Date.now() - SWEEP.unsettledSeconds * 1000);
+  const requeryCutoff = new Date(Date.now() - SWEEP.overdueRequerySeconds * 1000);
+
+  const held = await db()
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "held"),
+        lt(orders.updatedAt, heldCutoff),
+        notExists(
+          db()
+            .select({ one: sql`1` })
+            .from(deliveries)
+            .where(and(eq(deliveries.orderId, orders.id), sql`${deliveries.dispatchedAt} is not null`)),
+        ),
+      ),
+    )
+    .limit(200);
+  for (const { id } of held) await enqueueVend(id);
+
+  const unsettled = await db()
+    .select({ id: orders.id, status: orders.status, failureReason: orders.failureReason })
+    .from(orders)
+    .where(and(inArray(orders.status, ["delivered", "failed"]), lt(orders.updatedAt, settleCutoff)))
+    .limit(200);
+  for (const o of unsettled) {
+    if (o.status === "delivered") await enqueueOperator({ action: "release", orderId: o.id });
+    else await enqueueOperator({ action: "refund", orderId: o.id, reason: refundReasonForFailure(o.failureReason) });
+  }
+
+  const overdue = await overdueDeliveries(requeryCutoff);
+  for (const d of overdue) await enqueueRequery(d.id);
+
+  return { held: held.length, unsettled: unsettled.length, requery: overdue.length };
+}
+
+export async function refreshRates(): Promise<void> {
+  // Naira first; Kenya/Ghana/South Africa join when the Fonbnk route is switched on (S14).
+  await refreshRate("NGN");
+}
+
+/** The provider balance behind the float breaker (D8). Also closes an automatic breaker once money is back. */
+export async function refreshFloat(): Promise<number | null> {
+  if (!isVtpassConfigured()) return null;
+  const response = await vtpass.balance();
+  const balance = parseBalance(response.body);
+  if (balance === null) return null;
+  await db()
+    .insert(providerFloat)
+    .values({ provider: "vtpass", balanceLocal: balance.toFixed(2), currency: "NGN" })
+    .onConflictDoUpdate({
+      target: providerFloat.provider,
+      set: { balanceLocal: balance.toFixed(2), checkedAt: new Date() },
+    });
+  if (balance > 0) {
+    await db()
+      .update(killSwitches)
+      .set({ enabled: false, reason: null, updatedAt: new Date() })
+      .where(and(eq(killSwitches.key, "provider:vtpass"), eq(killSwitches.automatic, true), eq(killSwitches.enabled, true)));
+  }
+  return balance;
+}
+
+/**
+ * Solvency: the escrow's QUSDC balance must cover everything it owes. If it ever does not (for example QUSDC's
+ * admin burning balances, see the Trust docs), every new quote stops at once and operators are alerted.
+ */
+export async function checkSolvency(): Promise<{ balance: bigint; liabilities: bigint; dbHeld: bigint } | null> {
+  const env = serverEnv();
+  if (!env.ESCROW_ADDRESS) return null;
+  const escrow = getAddress(env.ESCROW_ADDRESS);
+  const [balance, liabilities] = await publicClient().readContract({
+    address: escrow,
+    abi: escrowAbi,
+    functionName: "solvency",
+  });
+
+  const [row] = await db()
+    .select({ total: sql<string>`coalesce(sum(${orders.amountQusdc}), 0)::text` })
+    .from(orders)
+    .where(and(eq(orders.escrowAddress, escrow.toLowerCase()), inArray(orders.status, [...ESCROWED_STATUSES])));
+  const dbHeld = BigInt(row?.total ?? "0");
+
+  if (balance < liabilities) {
+    const reason = "Escrow balance is below what it owes";
+    await db()
+      .insert(killSwitches)
+      .values({ key: "global", enabled: true, automatic: true, reason })
+      .onConflictDoUpdate({ target: killSwitches.key, set: { enabled: true, automatic: true, reason, updatedAt: new Date() } });
+    console.error(`[solvency] INSOLVENT: balance ${balance} < liabilities ${liabilities}; all quotes paused`);
+  }
+  if (dbHeld !== liabilities) {
+    // Normal for a few seconds while the indexer catches up; persistent drift is an ops alert.
+    console.warn(`[solvency] chain liabilities ${liabilities} vs orders held in the database ${dbHeld}`);
+  }
+  return { balance, liabilities, dbHeld };
+}

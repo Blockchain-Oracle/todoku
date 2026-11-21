@@ -59,6 +59,33 @@ export const DELIVERY = {
   lateOutcomeAuditHours: 72,
 } as const;
 
+/**
+ * Refund reason codes written on chain with `refund(orderId, reason)` (events carry codes, never details).
+ * The receipt and the docs map each code to plain words.
+ */
+export const REFUND_REASON = {
+  /** The provider said the purchase failed or was not processed. */
+  providerFailed: 1,
+  /** The provider reversed the purchase back to our wallet. */
+  providerReversed: 2,
+  /** The provider has no record of the purchase after its day ended. */
+  notDelivered: 3,
+  /** We could not send the purchase (provider unavailable, paused, float empty, not configured). */
+  providerUnavailable: 4,
+  /** Refunded by an operator from the needs-review queue. */
+  operator: 5,
+} as const;
+
+// ── Background work: when the sweep treats an order as stuck ─────────────────────────────────────
+export const SWEEP = {
+  /** Held this long with no delivery → send the vend job again. */
+  heldWithoutDeliverySeconds: 60,
+  /** Delivered / failed this long without a settlement transaction → send release / refund again. */
+  unsettledSeconds: 90,
+  /** A requery this overdue → send it again. */
+  overdueRequerySeconds: 60,
+} as const;
+
 // ── Float circuit breaker (D8) ───────────────────────────────────────────────────────────────────
 export const FLOAT = {
   /** Keep at least this much naira free above the order. */

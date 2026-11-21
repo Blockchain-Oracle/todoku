@@ -1,0 +1,61 @@
+import type { PgBoss } from "pg-boss";
+
+import { runOperatorJob } from "@/server/chain/operator";
+import { requery, vend } from "@/server/delivery";
+import { type OperatorJob, QUEUES, type RequeryJob, type VendJob, ensureQueues } from "@/server/jobs/queues";
+import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "@/server/system/timed";
+
+/**
+ * Worker queues: concurrency per the plan (vend 4, requery 4, operator 1) and the timed jobs.
+ * Every handler is idempotent; pg-boss may run a job again after a crash or an expiry.
+ */
+
+const EVERY_MINUTE = "* * * * *";
+
+function logged<T>(name: string, fn: (data: T) => Promise<unknown>) {
+  return async (jobs: { data: T }[]) => {
+    for (const job of jobs) {
+      try {
+        const result = await fn(job.data);
+        if (result && typeof result === "object" && Object.values(result).some((v) => v)) {
+          console.log(`[${name}]`, JSON.stringify(result, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+        }
+      } catch (error) {
+        console.error(`[${name}] failed`, error instanceof Error ? error.message : error);
+        throw error;
+      }
+    }
+  };
+}
+
+export async function registerJobs(boss: PgBoss): Promise<void> {
+  await ensureQueues(boss);
+
+  await boss.work<VendJob>(
+    QUEUES.vend,
+    { localConcurrency: 4, batchSize: 1, pollingIntervalSeconds: 1 },
+    logged(QUEUES.vend, (d: VendJob) => vend(d.orderId).then((r) => ({ order: d.orderId, result: r }))),
+  );
+  await boss.work<RequeryJob>(
+    QUEUES.requery,
+    { localConcurrency: 4, batchSize: 1, pollingIntervalSeconds: 1 },
+    logged(QUEUES.requery, (d: RequeryJob) => requery(d.deliveryId).then((o) => o && { delivery: d.deliveryId, outcome: o.kind })),
+  );
+  await boss.work<OperatorJob>(
+    QUEUES.operator,
+    { localConcurrency: 1, batchSize: 1, pollingIntervalSeconds: 1 },
+    logged(QUEUES.operator, (d: OperatorJob) => runOperatorJob(d).then((r) => ({ ...d, result: r }))),
+  );
+
+  await boss.work(QUEUES.expireQuotes, logged(QUEUES.expireQuotes, () => expireQuotes().then((n) => ({ expired: n }))));
+  await boss.work(QUEUES.sweep, logged(QUEUES.sweep, () => sweep()));
+  await boss.work(QUEUES.rates, logged(QUEUES.rates, () => refreshRates()));
+  await boss.work(QUEUES.float, logged(QUEUES.float, () => refreshFloat().then(() => null)));
+  await boss.work(QUEUES.solvency, logged(QUEUES.solvency, () => checkSolvency().then(() => null)));
+
+  for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency]) {
+    await boss.schedule(name, EVERY_MINUTE);
+  }
+  // Recover anything a previous run left behind straight away, not a minute from now.
+  await boss.send(QUEUES.sweep, {});
+}

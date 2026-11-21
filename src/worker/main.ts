@@ -5,12 +5,16 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { WORKER } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { db, pool } from "@/server/db/client";
+import { startIndexer } from "@/server/chain/indexer";
 import { createBoss } from "@/server/jobs/boss";
+import { setWorkerBoss } from "@/server/jobs/queues";
 import { WORKER_PROCESS, writeHeartbeat } from "@/server/system/heartbeat";
 
+import { registerJobs } from "./jobs";
+
 /**
- * The worker process: migrate → start pg-boss → register handlers → heartbeat.
- * Later stages add the indexer loop, the delivery and settlement queues and the Telegram runner here.
+ * The worker process: migrate → start pg-boss → register queues and timed jobs → escrow indexer → heartbeat.
+ * Later stages add the rewards lane and the Telegram runner here.
  */
 async function main(): Promise<void> {
   const env = serverEnv();
@@ -22,7 +26,14 @@ async function main(): Promise<void> {
 
   const boss = createBoss("worker");
   await boss.start();
-  console.log("[worker] pg-boss started");
+  setWorkerBoss(boss);
+  await registerJobs(boss);
+  console.log("[worker] pg-boss started, jobs registered");
+
+  const indexerAbort = new AbortController();
+  const indexer = env.ESCROW_ADDRESS ? startIndexer(indexerAbort.signal) : Promise.resolve();
+  if (env.ESCROW_ADDRESS) console.log(`[worker] indexing escrow ${env.ESCROW_ADDRESS} on ${env.QIE_NETWORK}`);
+  else console.warn("[worker] ESCROW_ADDRESS is not set: the indexer is off");
 
   const beat = () =>
     writeHeartbeat(db(), WORKER_PROCESS, { env: env.APP_ENV, pid: process.pid }).catch((error) => {
@@ -37,7 +48,9 @@ async function main(): Promise<void> {
     stopping = true;
     console.log(`[worker] ${signal} received, stopping`);
     clearInterval(heartbeatTimer);
+    indexerAbort.abort();
     await boss.stop({ graceful: true, timeout: 30_000 });
+    await indexer;
     await pool().end();
     console.log("[worker] stopped");
     process.exit(0);

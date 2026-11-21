@@ -1,0 +1,47 @@
+import { connection } from "next/server";
+import type { Hex } from "viem";
+import { z } from "zod";
+
+import { ingestTransaction } from "@/server/chain/escrow-events";
+import { orderById, transitionOrder } from "@/server/orders/transition";
+import { orderView } from "@/server/orders/view";
+
+/**
+ * POST /api/orders/[id]/tx: the fast path. The client posts its payment's hash the moment the wallet returns it;
+ * we mark the order as awaiting payment and, once the receipt exists, apply its escrow events right away instead
+ * of waiting for the indexer's next tick. The indexer still sees the same events later; they apply only once.
+ * The hash is never trusted on its own: only events read from the chain move money states.
+ */
+
+const params = z.object({ id: z.string().uuid() });
+const body = z.object({ txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
+
+export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
+  await connection();
+  const p = params.safeParse(await ctx.params);
+  if (!p.success) return Response.json({ error: "not_found" }, { status: 404 });
+  const b = body.safeParse(await request.json().catch(() => null));
+  if (!b.success) return Response.json({ error: "bad_request" }, { status: 400 });
+
+  const order = await orderById(p.data.id);
+  if (!order) return Response.json({ error: "not_found" }, { status: 404 });
+
+  const txHash = b.data.txHash.toLowerCase() as Hex;
+  if (order.status === "quoted") {
+    await transitionOrder({
+      orderId: order.id,
+      from: ["quoted"],
+      to: "awaiting_payment",
+      actor: "client",
+      detail: { txHash },
+    });
+  }
+
+  let result: Awaited<ReturnType<typeof ingestTransaction>> = "pending";
+  if (["quoted", "awaiting_payment", "expired"].includes(order.status)) {
+    result = await ingestTransaction(txHash, order.escrowAddress).catch(() => "pending" as const);
+  }
+
+  const latest = (await orderById(order.id)) ?? order;
+  return Response.json({ result, order: await orderView(latest) }, { status: result === "pending" ? 202 : 200 });
+}
