@@ -4,3 +4,6 @@ allowBuilds:
   unrs-resolver: false
 minimumReleaseAgeExclude:
   - viem@2.58.2
+overrides:
+  # One query-core for wagmi and React Query, and one that has passed pnpm's release-age delay.
+  '@tanstack/query-core': 5.107.1

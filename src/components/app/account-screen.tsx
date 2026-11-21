@@ -1,0 +1,163 @@
+"use client";
+
+import { BadgeCheck, ExternalLink, Gem, Laptop, LogOut, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useSyncExternalStore } from "react";
+import { useConnection, useDisconnect } from "wagmi";
+
+import { LIMITS } from "@/config/constants";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { appChain, explorerUrl } from "@/lib/network";
+
+import { useConnectSheet } from "./connect-sheet";
+import { AddressAvatar, IdentityBadges, useIdentity } from "./identity";
+
+const QIE_ID_URL = "https://id.qie.digital/";
+const QIE_ID_VERIFY_URL = "https://id.qie.digital/verify";
+
+export function AccountScreen() {
+  const { address, status, connector } = useConnection();
+  const { open } = useConnectSheet();
+
+  return (
+    <div className="space-y-5">
+      <h1 className="pt-2 font-display text-3xl font-extrabold tracking-tight">Account</h1>
+      {status === "connected" && address ? (
+        <>
+          <WalletCard address={address} walletName={connector?.name ?? "Wallet"} />
+          <QieIdCard address={address} />
+        </>
+      ) : (
+        <section className="rounded-3xl bg-wash p-5">
+          <p className="font-semibold">No wallet connected</p>
+          <Button className="mt-4" onClick={open}>
+            Connect wallet
+          </Button>
+        </section>
+      )}
+      <ThemeCard />
+    </div>
+  );
+}
+
+function WalletCard({ address, walletName }: { address: `0x${string}`; walletName: string }) {
+  const { disconnect } = useDisconnect();
+  const { data } = useIdentity(address);
+  return (
+    <section className="rounded-3xl bg-wash p-5">
+      <div className="flex items-center gap-3">
+        <AddressAvatar address={address} className="size-12" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 truncate text-lg font-semibold">
+            {data?.qieName ?? "No .qie name"} <IdentityBadges address={address} size="md" />
+          </p>
+          <p className="truncate font-mono text-xs text-muted-foreground">{address}</p>
+        </div>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <div className="rounded-2xl bg-background p-3">
+          <dt className="text-muted-foreground">Wallet</dt>
+          <dd className="font-semibold">{walletName}</dd>
+        </div>
+        <div className="rounded-2xl bg-background p-3">
+          <dt className="text-muted-foreground">Network</dt>
+          <dd className="font-semibold">{appChain.name}</dd>
+        </div>
+      </dl>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm">
+          <a href={`${explorerUrl}/address/${address}`} target="_blank" rel="noreferrer">
+            View on explorer <ExternalLink className="size-3.5" />
+          </a>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => disconnect()}>
+          <LogOut className="size-3.5" /> Disconnect
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** What QIE ID changes in Todoku, in plain words: limits now; cashback multipliers arrive with Rewards. */
+function QieIdCard({ address }: { address: `0x${string}` }) {
+  const { data, isLoading } = useIdentity(address);
+  if (isLoading || !data) return <Skeleton className="h-40 w-full rounded-3xl" />;
+
+  return (
+    <section className="space-y-3 rounded-3xl border border-border p-5">
+      <div className="flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
+        <img src="/logos/qie-id.png" alt="" className="size-10 rounded-full object-cover" />
+        <div>
+          <h2 className="font-semibold">QIE ID</h2>
+          <p className="text-sm text-muted-foreground">Your name and badges on QIE.</p>
+        </div>
+      </div>
+      <ul className="space-y-2 text-sm">
+        <li className="flex items-center gap-2">
+          <Gem className="size-4 text-forest dark:text-lime" />
+          <span className="flex-1">{data.isPaidId ? `Paid name: ${data.qieName}` : "No paid .qie name yet"}</span>
+          {!data.isPaidId ? (
+            <a href={QIE_ID_URL} target="_blank" rel="noreferrer" className="font-semibold underline-offset-4 hover:underline">
+              Get one
+            </a>
+          ) : null}
+        </li>
+        <li className="flex items-center gap-2">
+          <BadgeCheck className="size-4 text-success-ink" />
+          <span className="flex-1">
+            {data.verified
+              ? `Verified: spend up to ${LIMITS.dailyPerVerifiedWalletQusdc} QUSDC a day`
+              : `Not verified: up to ${LIMITS.dailyPerWalletQusdc} QUSDC a day (${LIMITS.dailyPerVerifiedWalletQusdc} when verified)`}
+          </span>
+          {!data.verified ? (
+            <a href={QIE_ID_VERIFY_URL} target="_blank" rel="noreferrer" className="font-semibold underline-offset-4 hover:underline">
+              Verify
+            </a>
+          ) : null}
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+const THEMES = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "Auto", icon: Laptop },
+] as const;
+
+function ThemeCard() {
+  const { theme, setTheme } = useTheme();
+  // The chosen theme is only known in the browser; render the control after hydration.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  return (
+    <section className="flex items-center justify-between rounded-3xl border border-border p-4">
+      <span className="font-semibold">Appearance</span>
+      <div role="radiogroup" aria-label="Appearance" className="flex rounded-full bg-muted p-1">
+        {THEMES.map(({ value, label, icon: Icon }) => {
+          const active = mounted && theme === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => setTheme(value)}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+                active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+              }`}
+            >
+              <Icon className="size-3.5" /> {label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

@@ -81,6 +81,8 @@ const clientSchema = z.object({
   NEXT_PUBLIC_ESCROW_ADDRESS: address.optional(),
   NEXT_PUBLIC_QUSDC_ADDRESS: address.optional(),
   NEXT_PUBLIC_QIE_NETWORK: z.enum(["mainnet", "testnet"]).default("mainnet"),
+  /** Optional single RPC for the browser (local development chain only). */
+  NEXT_PUBLIC_QIE_RPC_URL: z.string().url().optional(),
 });
 
 export const clientEnv = clientSchema.parse({
@@ -91,4 +93,5 @@ export const clientEnv = clientSchema.parse({
   NEXT_PUBLIC_ESCROW_ADDRESS: process.env.NEXT_PUBLIC_ESCROW_ADDRESS || undefined,
   NEXT_PUBLIC_QUSDC_ADDRESS: process.env.NEXT_PUBLIC_QUSDC_ADDRESS || undefined,
   NEXT_PUBLIC_QIE_NETWORK: process.env.NEXT_PUBLIC_QIE_NETWORK || undefined,
+  NEXT_PUBLIC_QIE_RPC_URL: process.env.NEXT_PUBLIC_QIE_RPC_URL || undefined,
 });
