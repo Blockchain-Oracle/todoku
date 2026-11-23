@@ -3,6 +3,7 @@
 import { ArrowRight, Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -11,7 +12,8 @@ import { Wordmark } from "./wordmark";
 
 /**
  * The public site's navigation: a full-width bar at the top that tightens into a floating pill once you scroll
- * (Nubo's pill, Payrun's links). The app is one tap away at every scroll position. No wallet code here.
+ * (Nubo's pill, Payrun's links). The app is one tap away at every scroll position. No wallet code here. On the
+ * landing page the hero carries its own nav, so this one waits off-screen until the hero has scrolled away.
  */
 
 const LINKS = [
@@ -22,23 +24,37 @@ const LINKS = [
 ] as const;
 
 export function SiteNav() {
+  const landing = usePathname() === "/";
   const [scrolled, setScrolled] = useState(false);
+  const [past, setPast] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      setPast(window.scrollY > window.innerHeight * 0.82);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const hidden = landing && !past;
   return (
-    <header className="sticky top-0 z-40 px-3 pt-[max(env(safe-area-inset-top),0.6rem)]">
+    <header
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
+      className={cn(
+        "top-0 z-40 px-3 pt-[max(env(safe-area-inset-top),0.6rem)] transition-[opacity,translate] duration-300",
+        landing ? "fixed inset-x-0" : "sticky",
+        hidden && "pointer-events-none -translate-y-4 opacity-0",
+      )}
+    >
       <nav
         aria-label="Main"
         className={cn(
           "mx-auto flex items-center gap-2 transition-[max-width,background-color,box-shadow,padding] duration-300",
-          scrolled
+          scrolled || landing
             ? "max-w-3xl rounded-full border border-border bg-card/90 py-1.5 pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgb(22_22_23/0.25)] backdrop-blur-md"
             : "max-w-6xl py-2.5 pl-1 pr-0",
         )}

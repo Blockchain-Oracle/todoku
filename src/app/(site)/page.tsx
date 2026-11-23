@@ -1,16 +1,15 @@
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { BILLER_COUNT, Billers } from "@/components/landing/billers";
+import { Billers } from "@/components/landing/billers";
 import { EscrowFlow } from "@/components/landing/escrow-flow";
 import { Proof } from "@/components/landing/proof";
-import { HeroDemo, type HeroNumbers } from "@/components/landing/hero-demo";
+import { Hero } from "@/components/landing/hero";
 import { LiveStrip } from "@/components/landing/live-strip";
 import { BuiltOnQie, Closing, Faq, HowSteps, QieBack, SectionHead, Shops } from "@/components/landing/sections";
-import { DEMO_LINE, SCORECARD } from "@/config/constants";
+import { SCORECARD } from "@/config/constants";
 import { activeNetwork } from "@/server/chain/network";
 import { escrowSnapshot, recentOutcomes } from "@/server/landing";
 import { currentRate } from "@/server/rates";
@@ -33,9 +32,7 @@ export const metadata: Metadata = {
 // stand down (the phone plays without numbers, the strip stays away, the record points to the scorecard) rather
 // than taking the whole page with them.
 
-const NO_NUMBERS: HeroNumbers = { deliverSeconds: null, refundSeconds: null, deliveredRate: null, qiePerNaira: null };
-
-async function LiveHeroDemo() {
+async function LiveHero() {
   await connection();
   const [s, rate, qie] = await Promise.all([
     scorecard().catch(() => null),
@@ -43,14 +40,24 @@ async function LiveHeroDemo() {
     qiePerUsd().catch(() => null),
   ]);
   return (
-    <HeroDemo
-      numbers={{
+    <Hero
+      facts={{
+        // qiePerUsd is QIE for one dollar, so one QIE is localPerUsd / qie naira.
+        nairaPerQie: rate && qie ? rate.localPerUsd / qie : null,
         deliverSeconds: s?.times.deliverP50 ?? null,
         refundSeconds: s?.times.refundP50 ?? null,
         deliveredRate: s?.totals.deliveredRate ?? null,
-        qiePerNaira: rate && qie ? qie / rate.localPerUsd : null,
       }}
     />
+  );
+}
+
+/** Holds the hero's place (same panel, same height) for the moment its numbers take to read. */
+function HeroFrame() {
+  return (
+    <div aria-hidden className="h-dvh min-h-[620px] p-2 lg:p-2.5">
+      <div className="h-full rounded-[15px] bg-[var(--hero-night)]" />
+    </div>
   );
 }
 
@@ -92,59 +99,14 @@ async function Record() {
 export default function Landing() {
   return (
     <>
-      {/* Hero: the line and the actions on the left; on the right the product itself, paying one bill end to end
-          (AppDebut's phone, Stash's glow, Tipline's halftone). The live feed runs under it. */}
-      <section className="mx-auto w-full max-w-6xl px-5 pb-12 pt-8 sm:pt-12">
-        <div className="grid items-center gap-12 lg:grid-cols-[1.12fr_0.88fr] lg:gap-4">
-          <div className="space-y-7 lg:py-6">
-            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1.5 pr-3 text-sm font-medium">
-              <span className="grid size-5 place-items-center rounded-full bg-primary font-mono text-[10px] text-primary-foreground">届</span>
-              Arrives, or comes back.
-            </p>
-            <h1 className="text-balance font-display text-[2.9rem] font-semibold leading-[0.94] tracking-[-0.05em] sm:text-[4rem] xl:text-[4.3rem]">
-              Airtime, power and TV, paid in QIE.
-              <span className="block text-second">Delivered, or refunded.</span>
-            </h1>
-            <p className="max-w-[30rem] text-pretty text-lg leading-relaxed text-muted-foreground">
-              Pay from your own QIE wallet or through a local shop. An escrow on QIE holds each payment until the bill lands,
-              and refunds it if it doesn&apos;t.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/app"
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-primary pl-6 pr-5 font-semibold text-primary-foreground transition-transform hover:scale-[1.02] active:scale-[0.98]"
-              >
-                Pay a bill <ArrowRight className="size-4" />
-              </Link>
-              <Link
-                href="/app/try"
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-foreground/20 px-5 font-semibold transition-colors hover:bg-card"
-              >
-                Gift ₦{DEMO_LINE.amountLocal} and watch it land
-              </Link>
-            </div>
-            <dl className="grid max-w-md grid-cols-3 gap-4 border-t border-border pt-5">
-              {[
-                ["Billers", String(BILLER_COUNT)],
-                ["Sign-up", "None"],
-                ["Our fee", "₦0"],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">{k}</dt>
-                  <dd className="font-display text-2xl font-semibold tracking-[-0.04em]">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <Suspense fallback={<HeroDemo numbers={NO_NUMBERS} />}>
-            <LiveHeroDemo />
-          </Suspense>
-        </div>
-        <div className="mt-12">
-          <Suspense fallback={null}>
-            <LiveFeed />
-          </Suspense>
-        </div>
+      {/* Hero: 21st.dev clevision/fluxpay, retuned to Payday Paper; then the live feed from the escrow. */}
+      <Suspense fallback={<HeroFrame />}>
+        <LiveHero />
+      </Suspense>
+      <section aria-label="Live on QIE" className="mx-auto w-full max-w-6xl px-5 pb-12 pt-8">
+        <Suspense fallback={null}>
+          <LiveFeed />
+        </Suspense>
       </section>
 
       {/* Billers */}

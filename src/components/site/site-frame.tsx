@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { SiteNav } from "./site-nav";
 import { Wordmark } from "./wordmark";
@@ -41,7 +41,9 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
 export function SiteFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteNav />
+      <Suspense fallback={null}>
+        <SiteNav />
+      </Suspense>
       <main className="flex-1">{children}</main>
       <footer className="mt-16 border-t border-border">
         <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">

@@ -79,6 +79,8 @@
  * The older names (forest, lime, wash, ink) are kept and mapped onto these roles.
  */
 :root {
+  /* The landing hero's panel (FluxPay): ink on paper; a touch lighter than the page in dark mode so it still reads. */
+  --hero-night: #161617;
   --background: #f2efe9;
   --foreground: #161617;
   --card: #ffffff;
@@ -142,6 +144,7 @@
 }
 
 .dark {
+  --hero-night: #1f1c19;
   --background: #141413;
   --foreground: #f2efe9;
   --card: #1c1c1a;
