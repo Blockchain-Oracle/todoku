@@ -20,13 +20,13 @@ export function PayHeader({ title, onBack, aside }: { title: string; onBack: () 
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="-ml-2 grid size-10 place-items-center rounded-full transition-colors hover:bg-muted"
+        className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted"
       >
         <ArrowLeft className="size-5" />
       </button>
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">{title}</h1>
+      <h1 className="ml-1 font-display text-[1.85rem] font-semibold leading-none tracking-[-0.045em]">{title}</h1>
       {sale ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-ink-foreground">
+        <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
           <Store className="size-3.5" /> Sale
         </span>
       ) : null}

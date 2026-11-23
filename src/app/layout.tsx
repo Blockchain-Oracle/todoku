@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Funnel_Display, Funnel_Sans, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -8,10 +8,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import "./globals.css";
 
-/** Geist for interface text, Geist Mono for ids and hashes, Bricolage Grotesque only for big numbers and headings. */
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+/**
+ * Payday Paper type (context/build/ui-revamp.md): Funnel Sans for everything you read and tap, Funnel Display for
+ * headings and money, Geist Mono for ids, times, hashes and labels.
+ */
+const funnelSans = Funnel_Sans({ variable: "--font-funnel-sans", subsets: ["latin"] });
+const funnelDisplay = Funnel_Display({ variable: "--font-funnel-display", subsets: ["latin"], weight: ["500", "600", "700"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: { default: "Todoku", template: "%s · Todoku" },
@@ -24,8 +27,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: light)", color: "#f2efe9" },
+    { media: "(prefers-color-scheme: dark)", color: "#141413" },
   ],
 };
 
@@ -34,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}
+      className={`${funnelSans.variable} ${funnelDisplay.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-dvh flex flex-col">
         <ThemeProvider>

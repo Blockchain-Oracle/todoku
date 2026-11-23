@@ -17,6 +17,7 @@ export const PILL: Record<Tone, string> = {
   neutral: "bg-muted text-foreground",
   progress: "bg-muted text-foreground",
   success: "bg-success text-success-foreground",
+  refund: "bg-refund-surface text-refund",
   warning: "bg-warning text-warning-foreground",
   muted: "bg-muted text-muted-foreground",
 };

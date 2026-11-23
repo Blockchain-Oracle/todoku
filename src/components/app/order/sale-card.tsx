@@ -59,7 +59,7 @@ export function SaleCard({ view }: { view: OrderView }) {
   };
 
   return (
-    <section aria-label="Your sale" className="space-y-3 rounded-3xl border border-border p-4">
+    <section aria-label="Your sale" className="space-y-3 rounded-[28px] border border-border bg-card p-4">
       <div className="flex items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
           <Store className="size-4" />

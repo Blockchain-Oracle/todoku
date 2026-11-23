@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, Clock, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
+import { AlertTriangle, ChevronDown, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { erc20Abi } from "viem";
@@ -81,6 +81,15 @@ const RECIPIENT_WORD: Record<ServiceEntry["recipient"], string> = {
   smartcard: "card",
   jamb_profile: "profile",
   none: "PIN",
+};
+
+/** The face-value line of the pay statement: what is being bought. */
+const LINE_LABEL: Record<ServiceEntry["kind"], string> = {
+  airtime: "Airtime",
+  data: "Data",
+  electricity: "Electricity",
+  tv: "TV",
+  exam: "PINs",
 };
 
 class QuoteFailure extends Error {
@@ -243,60 +252,52 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
 
   return (
     <div className="space-y-3 pb-2">
-      {/* Who and what */}
-      <section className="flex items-center gap-3 rounded-2xl bg-wash p-3">
-        {bulk ? (
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
-            <Layers className="size-5" />
-          </span>
-        ) : (
-          <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="amount truncate font-semibold">
-            {who?.title ?? (demoLine ? "Todoku demo line" : formatNgPhone(phone ?? ""))}
-          </p>
-          <p className="truncate text-sm text-muted-foreground">
-            {who?.subtitle ??
-              (plan
-                ? `${service.shortName} data · ${[plan.size, validityLabel(plan.validityDays)].filter(Boolean).join(", ") || plan.name}`
-                : demoLine
-                  ? `${service.name} airtime gift · •••• ${demoLine.last4}`
-                  : `${service.name} airtime`)}
-          </p>
-        </div>
-      </section>
-
-      {/* How much */}
-      <section className="rounded-2xl border border-border p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted-foreground">You pay</p>
-            <p className="amount font-display text-4xl font-extrabold tracking-tight">{nairaText}</p>
+      {/* The pay statement (Airbnb's itemised total, Refero 84ff1a9a; Wise's review, 2ffb15d4): who and what, each
+          line of the price, then what leaves the wallet, large. */}
+      <section className="overflow-hidden rounded-[26px] border border-border bg-card">
+        <div className="flex items-center gap-3 p-4">
+          {bulk ? (
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+              <Layers className="size-5" />
+            </span>
+          ) : (
+            <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="amount truncate font-semibold tracking-[-0.01em]">
+              {who?.title ?? (demoLine ? "Todoku demo line" : formatNgPhone(phone ?? ""))}
+            </p>
+            <p className="truncate text-sm text-muted-foreground">
+              {who?.subtitle ??
+                (plan
+                  ? `${service.shortName} data · ${[plan.size, validityLabel(plan.validityDays)].filter(Boolean).join(", ") || plan.name}`
+                  : demoLine
+                    ? `${service.name} airtime gift · •••• ${demoLine.last4}`
+                    : `${service.name} airtime`)}
+            </p>
           </div>
           {secondsLeft !== null ? (
             <span
               className={cn(
-                "amount mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
-                expired ? "bg-warning text-warning-foreground" : "bg-muted text-muted-foreground",
+                "amount inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px]",
+                expired ? "bg-warning text-warning-foreground" : "bg-background text-muted-foreground",
               )}
             >
-              <Clock className="size-3.5" />
-              {expired ? "Price expired" : `Price held 0:${String(secondsLeft).padStart(2, "0")}`}
+              {expired ? null : <span className="size-1.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
+              {expired ? "Price expired" : `Held 0:${String(secondsLeft).padStart(2, "0")}`}
             </span>
           ) : null}
         </div>
-        <dl className="mt-3 space-y-1.5 text-sm">
+
+        <dl className="space-y-2 border-t border-dashed border-border px-4 py-3.5 text-sm">
+          <Row label={bulk ? "Bills" : (LINE_LABEL[service.kind] ?? "Bill")} value={formatNaira(face)} />
           {q?.agent ? (
-            <>
-              <Row label="Customer gets" value={formatNaira(face)} />
-              <Row
-                label="Agent price"
-                value={<span className="text-success-ink">−{formatNaira(discount, { kobo: true })}</span>}
-              />
-            </>
+            <Row
+              label="Agent price"
+              value={<span className="text-success-ink">−{formatNaira(discount, { kobo: true })}</span>}
+            />
           ) : (
-            <Row label="Fee" value="Free" />
+            <Row label="Our fee" value="₦0" />
           )}
           {q?.viaShop ? (
             <Row
@@ -309,37 +310,50 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
               }
             />
           ) : null}
-          {q?.cashback ? <Row label="QIE back after delivery" value={<CashbackValue cashback={q.cashback} />} /> : null}
-          {q ? (
-            asset === "QIE" ? (
-              <>
-                <Row
-                  label={`In ${qieSymbol}`}
-                  value={`≈ ${formatToken(BigInt(q.expectedQieWei ?? "0"), 18, 3)} (at most ${formatToken(BigInt(q.maxQieWei ?? "0"), 18, 3)})`}
-                />
-                <Row
-                  label="Swap"
-                  value={
-                    <span className="inline-flex items-center gap-1.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
-                      <img src="/logos/qiedex.png" alt="" className="size-4 rounded-full" />
-                      QIEDEX · {(q.swapCostPct ?? 0).toFixed(2)}%
-                    </span>
-                  }
-                />
-              </>
-            ) : (
-              <Row label={`In ${qusdcSymbol}`} value={formatToken(BigInt(q.amountQusdc), 6, 4)} />
-            )
-          ) : quote.isPending && address ? (
-            <Skeleton className="h-5 w-2/3" />
+          {q && asset === "QIE" ? (
+            <Row
+              label="Swap"
+              value={
+                <span className="inline-flex items-center gap-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
+                  <img src="/logos/qiedex.png" alt="" className="size-4 rounded-full bg-white" />
+                  QIEDEX · {(q.swapCostPct ?? 0).toFixed(2)}%
+                </span>
+              }
+            />
           ) : null}
+          {q?.cashback ? <Row label="QIE back after delivery" value={<CashbackValue cashback={q.cashback} />} /> : null}
+          {!q && quote.isPending && address ? <Skeleton className="h-5 w-2/3" /> : null}
         </dl>
+
+        <div className="flex items-end justify-between gap-3 border-t border-border bg-background/60 px-4 py-4">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">You pay</p>
+            <p className="amount font-display text-[2.6rem] font-semibold leading-none tracking-[-0.05em]">{nairaText}</p>
+          </div>
+          {q ? (
+            <p className="amount pb-1 text-right text-xs text-muted-foreground">
+              {asset === "QIE" ? (
+                <>
+                  <span className="block text-sm font-semibold text-foreground">
+                    ≈ {formatToken(BigInt(q.expectedQieWei ?? "0"), 18, 3)} {qieSymbol}
+                  </span>
+                  at most {formatToken(BigInt(q.maxQieWei ?? "0"), 18, 3)}
+                </>
+              ) : (
+                <span className="block text-sm font-semibold text-foreground">
+                  {formatToken(BigInt(q.amountQusdc), 6, 4)} {qusdcSymbol}
+                </span>
+              )}
+            </p>
+          ) : null}
+        </div>
       </section>
 
       {bulk && q && "lineDetails" in q ? <BulkLines lines={(q as BulkQuote).lineDetails} /> : null}
 
       {/* Pay with */}
+      <p className="px-1 pt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Pay with</p>
       <div role="radiogroup" aria-label="Pay with" className="grid grid-cols-2 gap-2">
         {(["QIE", "QUSDC"] as const).map((option) => {
           const active = asset === option;
@@ -357,15 +371,15 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
                 payment.reset();
               }}
               className={cn(
-                "flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-colors",
-                active ? "border-foreground" : "border-border hover:bg-muted",
+                "flex items-center gap-2.5 rounded-[20px] border p-3 text-left transition-colors",
+                active ? "border-foreground bg-card ring-1 ring-foreground" : "border-border hover:bg-muted",
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
               <img
                 src={option === "QIE" ? "/logos/qie-mark.png" : "/logos/qusdc.png"}
                 alt=""
-                className="size-8 rounded-full"
+                className="size-8 rounded-full bg-white object-contain"
               />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold">{option === "QIE" ? qieSymbol : qusdcSymbol}</span>
@@ -449,18 +463,21 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           <Input
             value={customer}
             onChange={(event) => setCustomer(event.target.value.slice(0, AGENT.customerLabelMax))}
-            placeholder="Name or note, e.g. Mama Ngozi"
+            placeholder="A name or a note"
             autoComplete="off"
             disabled={payment.busy}
           />
         </label>
       ) : null}
 
-      <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
-        <ShieldCheck className="size-4 shrink-0 text-success-ink" />
-        {sale
-          ? "If it doesn't arrive, your money comes back on its own, so you can refund your customer."
-          : "If it doesn't arrive, your money comes back on its own."}
+      <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-ink" />
+        <span>
+          Held in the escrow on QIE until it arrives.{" "}
+          {sale
+            ? "If it doesn't, your money comes back on its own, so you can refund your customer."
+            : "If it doesn't, it comes back to you on its own."}
+        </span>
       </p>
 
       {payment.error ? <p className="px-1 text-sm text-destructive">{payment.error}</p> : null}
@@ -550,7 +567,7 @@ type BulkQuote = Quote & { lineDetails: BulkQuoteResult["lineDetails"] };
 function BulkLines({ lines }: { lines: BulkQuoteResult["lineDetails"] }) {
   const [open, setOpen] = useState(lines.length <= 3);
   return (
-    <section className="rounded-2xl border border-border">
+    <section className="rounded-[20px] border border-border bg-card">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -620,7 +637,7 @@ function Notice({
     <section
       role="alert"
       className={cn(
-        "flex gap-3 rounded-2xl p-3 text-sm",
+        "flex gap-3 rounded-[20px] p-3.5 text-sm",
         tone === "warning" ? "bg-warning text-warning-foreground" : "bg-danger-surface text-destructive",
       )}
     >

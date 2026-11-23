@@ -50,7 +50,10 @@ export function OrderTimeline({ steps }: { steps: TimelineStep[] }) {
                 ) : (
                   <StepperIndicator
                     className={cn(
-                      step.good && "data-[state=completed]:bg-success data-[state=completed]:text-success-foreground",
+                      step.good &&
+                        (step.refund
+                          ? "data-[state=completed]:bg-refund-surface data-[state=completed]:text-refund"
+                          : "data-[state=completed]:bg-success data-[state=completed]:text-success-foreground"),
                     )}
                   />
                 )}

@@ -26,9 +26,9 @@ export const metadata: Metadata = {
 
 export default function ScorecardPage() {
   return (
-    <div className="space-y-8">
+    <div className="mx-auto w-full max-w-5xl space-y-8 px-5 pb-8 pt-6">
       <header className="max-w-2xl space-y-3">
-        <h1 className="font-display text-4xl font-extrabold tracking-tight md:text-5xl">Scorecard</h1>
+        <h1 className="font-display text-4xl font-semibold tracking-[-0.04em] md:text-5xl">Scorecard</h1>
         <p className="text-lg text-muted-foreground">
           Every order paid on Todoku in the last {SCORECARD.trendDays} days: delivered, or the money back. Counted from our
           records and checked against the escrow contract on QIE.
@@ -76,12 +76,12 @@ async function ScorecardBody() {
         />
       </section>
 
-      <section className="rounded-3xl border border-border p-5">
+      <section className="rounded-[28px] border border-border bg-card p-5">
         <h2 className="mb-4 font-semibold">Last {s.windowDays} days</h2>
         <TrendChart points={s.trend} />
       </section>
 
-      <section className="rounded-3xl border border-border">
+      <section className="rounded-[28px] border border-border bg-card">
         <h2 className="px-5 pt-5 font-semibold">By service</h2>
         {s.services.length === 0 ? (
           <p className="px-5 pb-5 pt-1 text-sm text-muted-foreground">No orders in this window yet.</p>
@@ -160,7 +160,7 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
   return (
     <div className="rounded-3xl bg-wash p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 font-display text-3xl font-extrabold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-1 font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em] tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </div>
   );
@@ -182,7 +182,7 @@ function Proof({ s }: { s: Scorecard }) {
   const r = s.reconciliation;
   return (
     <section className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-3xl border border-border p-5">
+      <div className="rounded-[28px] border border-border bg-card p-5">
         <h2 className="font-semibold">Checked against the escrow</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           The escrow contract emits an event every time it releases, refunds or returns money. Our records must match them.
@@ -219,11 +219,11 @@ function Proof({ s }: { s: Scorecard }) {
           </a>
         ) : null}
       </div>
-      <div className="rounded-3xl border border-border p-5">
+      <div className="rounded-[28px] border border-border bg-card p-5">
         <h2 className="font-semibold">Naira rate on QIE</h2>
         {s.feed ? (
           <>
-            <p className="mt-1 font-display text-3xl font-extrabold tracking-tight tabular-nums">
+            <p className="mt-1 font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em] tabular-nums">
               {formatNaira(s.feed.ngnPerUsd)} <span className="text-base font-semibold text-muted-foreground">per $1</span>
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -255,7 +255,7 @@ function TryIt() {
       className="flex items-center gap-4 rounded-3xl border border-border p-5 transition-colors hover:bg-muted"
     >
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-wash">
-        <Gift className="size-5 text-forest dark:text-lime" />
+        <Gift className="size-5 text-success-ink" />
       </span>
       <span className="flex-1">
         <span className="block font-semibold">Try it yourself, from anywhere</span>

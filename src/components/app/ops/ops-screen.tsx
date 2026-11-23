@@ -84,7 +84,7 @@ export function OpsScreen() {
     <div className="space-y-5">
       <header className="flex items-end justify-between pt-2">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight">Operations</h1>
+          <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Operations</h1>
           <p className="text-sm text-muted-foreground">
             {data ? `Updated ${new Date(data.at).toLocaleTimeString("en-NG")}` : "Loading…"}
           </p>
@@ -135,8 +135,8 @@ export function OpsScreen() {
 function Gate({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
     <section className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-wash px-6 py-10 text-center">
-      <ShieldAlert className="size-6 text-forest dark:text-lime" />
-      <p className="font-display text-2xl font-bold">{title}</p>
+      <ShieldAlert className="size-6 text-success-ink" />
+      <p className="font-display text-2xl font-semibold">{title}</p>
       <p className="text-sm text-muted-foreground">{body}</p>
       {children}
     </section>
@@ -147,7 +147,7 @@ function Stat({ label, value, note, tone }: { label: string; value: string; note
   return (
     <div className={cn("rounded-2xl border p-4", tone === "warn" ? "border-warning bg-warning/40" : "border-border")}>
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="amount mt-1 font-display text-2xl font-bold tracking-tight">{value}</p>
+      <p className="amount mt-1 font-display text-2xl font-semibold tracking-[-0.04em]">{value}</p>
       {note ? <p className="mt-0.5 text-xs text-muted-foreground">{note}</p> : null}
     </div>
   );

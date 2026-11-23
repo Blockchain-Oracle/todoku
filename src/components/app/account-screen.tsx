@@ -23,7 +23,7 @@ export function AccountScreen() {
 
   return (
     <div className="space-y-5">
-      <h1 className="pt-2 font-display text-3xl font-extrabold tracking-tight">Account</h1>
+      <h1 className="pt-2 font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Account</h1>
       {status === "connected" && address ? (
         <>
           <WalletCard address={address} walletName={connector?.name ?? "Wallet"} />
@@ -87,7 +87,7 @@ function QieIdCard({ address }: { address: `0x${string}` }) {
   if (isLoading || !data) return <Skeleton className="h-40 w-full rounded-3xl" />;
 
   return (
-    <section className="space-y-3 rounded-3xl border border-border p-5">
+    <section className="space-y-3 rounded-[28px] border border-border bg-card p-5">
       <div className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
         <img src="/logos/qie-id.png" alt="" className="size-10 rounded-full object-cover" />
@@ -98,7 +98,7 @@ function QieIdCard({ address }: { address: `0x${string}` }) {
       </div>
       <ul className="space-y-2 text-sm">
         <li className="flex items-center gap-2">
-          <Gem className="size-4 text-forest dark:text-lime" />
+          <Gem className="size-4 text-success-ink" />
           <span className="flex-1">{data.isPaidId ? `Paid name: ${data.qieName}` : "No paid .qie name yet"}</span>
           {!data.isPaidId ? (
             <a href={QIE_ID_URL} target="_blank" rel="noreferrer" className="font-semibold underline-offset-4 hover:underline">
@@ -139,7 +139,7 @@ function ThemeCard() {
     () => false,
   );
   return (
-    <section className="flex items-center justify-between rounded-3xl border border-border p-4">
+    <section className="flex items-center justify-between rounded-[28px] border border-border bg-card p-4">
       <span className="font-semibold">Appearance</span>
       <div role="radiogroup" aria-label="Appearance" className="flex rounded-full bg-muted p-1">
         {THEMES.map(({ value, label, icon: Icon }) => {

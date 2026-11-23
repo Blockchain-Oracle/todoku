@@ -35,7 +35,7 @@ export function IdentityBadges({ address, size = "sm" }: { address: string; size
       {data.isPaidId ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Gem aria-label="Paid .qie name" className={`${icon} text-forest dark:text-lime`} />
+            <Gem aria-label="Paid .qie name" className={`${icon} text-success-ink`} />
           </TooltipTrigger>
           <TooltipContent>Paid .qie name</TooltipContent>
         </Tooltip>

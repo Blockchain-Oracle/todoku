@@ -127,7 +127,7 @@ function PlanRow({ plan, onPick }: { plan: PlanView; onPick: () => void }) {
       className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-muted"
     >
       <span className="min-w-0 flex-1">
-        <span className="amount block truncate font-display text-lg font-bold tracking-tight">{title}</span>
+        <span className="amount block truncate font-display text-lg font-semibold tracking-[-0.04em]">{title}</span>
         <span className="block truncate text-sm text-muted-foreground">{sub || plan.name}</span>
       </span>
       <span className="amount shrink-0 font-semibold">{formatNaira(plan.amount)}</span>

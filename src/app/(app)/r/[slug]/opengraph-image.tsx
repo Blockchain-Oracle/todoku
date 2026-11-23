@@ -4,43 +4,19 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 import { formatNaira } from "@/lib/format";
+import { googleFont } from "@/lib/og-fonts";
 import { orderLine, statusLabel } from "@/lib/order-copy";
 import { orderByReceiptSlug } from "@/server/orders/transition";
 import { orderView } from "@/server/orders/view";
 
 /**
  * The picture a shared receipt link unfurls into (WhatsApp, X, Telegram): the amount, what it was, and whether it
- * arrived, on Todoku's dark stage with the operator's logo. Rendered with next/og from the same order view.
+ * arrived, on Todoku's paper with the operator's logo. Rendered with next/og from the same order view.
  */
 
 export const alt = "Todoku receipt";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-
-/**
- * The app's own fonts for the image (the default one has no ₦). Google Fonts serves TrueType to a plain server
- * fetch, subset to the characters drawn; cached per process.
- */
-const fontCache = new Map<string, Promise<ArrayBuffer | null>>();
-
-function googleFont(family: string, weight: number, text: string): Promise<ArrayBuffer | null> {
-  const key = `${family}:${weight}:${text}`;
-  let font = fontCache.get(key);
-  if (!font) {
-    font = (async () => {
-      try {
-        const query = `family=${family.replace(/ /g, "+")}:wght@${weight}&text=${encodeURIComponent(text)}`;
-        const css = await (await fetch(`https://fonts.googleapis.com/css2?${query}`)).text();
-        const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-        return url ? await (await fetch(url)).arrayBuffer() : null;
-      } catch {
-        return null;
-      }
-    })();
-    fontCache.set(key, font);
-  }
-  return font;
-}
 
 async function logoDataUrl(file: string | null): Promise<string | null> {
   if (!file) return null;
@@ -57,22 +33,31 @@ export default async function ReceiptImage({ params }: { params: Promise<{ slug:
   const order = /^[A-Za-z0-9_-]{8,32}$/.test(slug) ? await orderByReceiptSlug(slug) : null;
   const view = order ? await orderView(order) : null;
   const status = view ? statusLabel(view.status) : null;
-  const good = status?.tone === "success";
+  const chip =
+    status?.tone === "success"
+      ? { background: "#dbe9d4", color: "#1e7a4e" }
+      : status?.tone === "refund"
+        ? { background: "#dce5f2", color: "#2f5da8" }
+        : { background: "#e9e4da", color: "#161617" };
   const logo = view ? await logoDataUrl(view.service.logo) : null;
 
   const amount = view ? formatNaira(view.amountLocal) : "Receipt";
   const line = view ? orderLine(view) : "Not found";
-  const footLeft = "Paid with QIE · on the QIE blockchain";
-  const footRight = "Delivered, or your money back";
-  const [display, body] = await Promise.all([
-    googleFont("Bricolage Grotesque", 800, `todoku${amount}`),
-    googleFont("Geist", 500, `${status?.label ?? ""}${line}${footLeft}${footRight}`),
+  const footLeft = "Paid with QIE · held in an escrow on QIE";
+  const footRight = "Arrives, or comes back.";
+  // Funnel has no naira sign; Inter Tight supplies that one glyph, so every amount keeps its ₦.
+  const [display, body, naira] = await Promise.all([
+    googleFont("Funnel Display", 600, `todoku${amount}`),
+    googleFont("Funnel Sans", 500, `${status?.label ?? ""}${line}${footLeft}${footRight}`),
+    googleFont("Inter Tight", 600, "₦"),
   ]);
   const fonts = [
-    ...(display ? [{ name: "Display", data: display, weight: 800 as const, style: "normal" as const }] : []),
+    ...(display ? [{ name: "Display", data: display, weight: 600 as const, style: "normal" as const }] : []),
     ...(body ? [{ name: "Body", data: body, weight: 500 as const, style: "normal" as const }] : []),
+    ...(naira ? [{ name: "Naira", data: naira, weight: 600 as const, style: "normal" as const }] : []),
   ];
 
+  // Payday Paper: warm paper, ink type, the outcome as a green (delivered) or blue (refunded) chip, one orange dot.
   return new ImageResponse(
     (
       <div
@@ -82,56 +67,47 @@ export default async function ReceiptImage({ params }: { params: Promise<{ slug:
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "#000000",
-          color: "#ffffff",
-          padding: 72,
+          background: "#f2efe9",
+          color: "#161617",
+          padding: 64,
           fontFamily: body ? "Body" : "sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontFamily: display ? "Display" : undefined, fontSize: 48, fontWeight: 800, letterSpacing: -1 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", fontFamily: display ? "Display" : undefined, fontSize: 52, letterSpacing: -2 }}>
             todoku
+            <div style={{ width: 14, height: 14, borderRadius: 999, background: "#ff5a1f", marginLeft: 4, marginTop: 6 }} />
           </div>
           {status ? (
-            <div
-              style={{
-                display: "flex",
-                fontSize: 30,
-                fontWeight: 700,
-                padding: "12px 28px",
-                borderRadius: 999,
-                background: good ? "#9fe870" : "#2a2a2a",
-                color: good ? "#163300" : "#ffffff",
-              }}
-            >
-              {status.label}
-            </div>
+            <div style={{ display: "flex", fontSize: 32, padding: "12px 30px", borderRadius: 999, ...chip }}>{status.label}</div>
           ) : null}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
-          {logo ? (
-            <img src={logo} width={150} height={150} style={{ borderRadius: 999 }} alt="" />
-          ) : null}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 40,
+            background: "#ffffff",
+            borderRadius: 48,
+            padding: "48px 56px",
+            border: "2px solid #e4dfd6",
+          }}
+        >
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div
-              style={{
-                fontFamily: display ? "Display" : undefined,
-                fontSize: 128,
-                fontWeight: 800,
-                letterSpacing: -4,
-                lineHeight: 1,
-              }}
-            >
-              {amount}
-            </div>
-            <div style={{ fontSize: 40, color: "#a3a3a3", marginTop: 16 }}>{line}</div>
+            <div style={{ fontFamily: display ? "Display, Naira" : undefined, fontSize: 136, letterSpacing: -7, lineHeight: 1 }}>{amount}</div>
+            <div style={{ fontSize: 38, color: "#8a8784", marginTop: 18 }}>{line}</div>
           </div>
+          {logo ? <img src={logo} width={140} height={140} style={{ borderRadius: 999 }} alt="" /> : null}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 32, fontSize: 28, color: "#a3a3a3" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 32, fontSize: 28, color: "#8a8784" }}>
           <div style={{ display: "flex" }}>{footLeft}</div>
-          <div style={{ display: "flex", color: "#9fe870" }}>{footRight}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, color: "#161617" }}>
+            <div style={{ width: 12, height: 12, borderRadius: 999, background: "#ff5a1f" }} />
+            {footRight}
+          </div>
         </div>
       </div>
     ),

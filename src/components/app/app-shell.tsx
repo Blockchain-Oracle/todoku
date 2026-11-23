@@ -7,15 +7,17 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { useConnection, useSwitchChain } from "wagmi";
 
+import { Wordmark } from "@/components/site/wordmark";
 import { Button } from "@/components/ui/button";
 import { appChain, isTestnet } from "@/lib/network";
+import { cn } from "@/lib/utils";
 
 import { ConnectSheetProvider, useConnectSheet } from "./connect-sheet";
 import { AddressAvatar, IdentityBadges, IdentityName } from "./identity";
 
 /**
- * The app frame: header (wordmark, network chip, wallet), the wrong-network banner, the page, and the tab bar.
- * Mobile-first: one centred column; the tab bar sits under the thumb on phones and moves into the header on desktop.
+ * The app frame: header (wordmark, network chip, wallet), the wrong-network banner, the page, and the tabs.
+ * Phones get a floating tab bar under the thumb; on desktop the tabs move into the header as one pill group.
  */
 
 const TABS = [
@@ -42,10 +44,15 @@ function isFocused(pathname: string) {
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ConnectSheetProvider>
-      <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
+      <div className="flex min-h-dvh w-full flex-col">
         <Header />
         <NetworkBanner />
-        <main className="flex-1 px-4 pb-4 pt-2 md:pb-12 print:p-0">{children}</main>
+        {/* Pages sit in a phone-width column by default; a page whose root carries data-wide (Home, the agent
+            dashboard) spreads across the desktop frame instead. */}
+        {/* :where() keeps the default at zero specificity, so a page's own narrower width (receipts, storefronts) wins. */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-4 pt-3 sm:px-6 lg:pb-16 print:p-0 [:where(&>:not([data-wide]))]:mx-auto [:where(&>:not([data-wide]))]:max-w-2xl">
+          {children}
+        </main>
         {/* The URL is only known at request time on dynamic pages; the nav streams in after the frame. */}
         <Suspense fallback={<BottomNavFrame pathname={null} />}>
           <BottomNav />
@@ -57,18 +64,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Header() {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 bg-background/85 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur-md print:hidden">
-      <Link href="/app" className="flex items-center gap-2">
-        <span className="font-display text-2xl font-extrabold tracking-tight">todoku</span>
-        {isTestnet ? (
-          <span className="rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-warning-foreground">Testnet</span>
-        ) : null}
-      </Link>
-      <Suspense fallback={<DesktopNavFrame pathname={null} />}>
-        <DesktopNav />
-      </Suspense>
-      <div className="ml-auto">
-        <WalletButton />
+    <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md print:hidden">
+      <div className="relative mx-auto flex max-w-6xl items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] sm:px-6">
+        <Link href="/app" aria-label="Todoku home" className="flex items-center gap-2.5">
+          <Wordmark />
+          {isTestnet ? (
+            <span className="rounded-full bg-butter px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
+              Testnet
+            </span>
+          ) : null}
+        </Link>
+        <Suspense fallback={<DesktopNavFrame pathname={null} />}>
+          <DesktopNav />
+        </Suspense>
+        <div className="ml-auto">
+          <WalletButton />
+        </div>
       </div>
     </header>
   );
@@ -78,22 +89,36 @@ function DesktopNav() {
   return <DesktopNavFrame pathname={usePathname()} />;
 }
 
+/** Desktop: the tabs as one pill group in the middle of the header (Nubo's pill nav). */
 function DesktopNavFrame({ pathname }: { pathname: string | null }) {
   return (
-    <nav className="ml-4 hidden items-center gap-0.5 md:flex">
-      {TABS.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
-            pathname && isActive(pathname, tab.href)
-              ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {tab.label}
-        </Link>
-      ))}
+    <nav aria-label="Main" className="absolute left-1/2 hidden -translate-x-1/2 lg:block">
+      <ul className="flex items-center gap-0.5 rounded-full border border-border bg-card p-1">
+        {TABS.map((tab) => {
+          const active = pathname !== null && isActive(pathname, tab.href);
+          return (
+            <li key={tab.href}>
+              <Link
+                href={tab.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative block whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                  active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="desk-tab"
+                    className="absolute inset-0 rounded-full bg-primary"
+                    transition={{ type: "spring", bounce: 0.18, duration: 0.45 }}
+                  />
+                ) : null}
+                <span className="relative">{tab.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
@@ -128,7 +153,7 @@ function NetworkBanner() {
 
   const hiddenTestnet = isTestnet && error && (error as { code?: number }).code === 4902;
   return (
-    <div className="mx-4 mb-2 flex flex-wrap items-center gap-3 rounded-2xl bg-warning px-4 py-3 text-sm text-warning-foreground print:hidden">
+    <div className="mx-auto mb-2 flex w-[calc(100%-2rem)] max-w-2xl flex-wrap items-center gap-3 rounded-2xl bg-warning px-4 py-3 text-sm text-warning-foreground print:hidden">
       <span className="flex-1 font-medium">
         {hiddenTestnet
           ? "Turn on testnets in QIE Wallet settings, then switch."
@@ -148,34 +173,43 @@ function BottomNav() {
   return <BottomNavFrame pathname={pathname} />;
 }
 
+/**
+ * Phones: a floating ink pill under the thumb (21st.dev arunachalam/bottom-nav-bar, adapted to links and the
+ * route): every tab is an icon, and the one you're on opens into a paper pill with its name.
+ */
 function BottomNavFrame({ pathname }: { pathname: string | null }) {
   return (
     <>
-      {/* Room under the page for the fixed bar, so the last card isn't hidden behind it. */}
-      <div aria-hidden className="h-24 md:hidden print:hidden" />
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden">
-        <ul className="mx-auto flex max-w-2xl justify-around px-2 py-1.5">
+      {/* Room under the page for the floating bar, so the last card isn't hidden behind it. */}
+      <div aria-hidden className="h-28 lg:hidden print:hidden" />
+      <nav
+        aria-label="Main"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),0.875rem)] lg:hidden print:hidden"
+      >
+        <ul className="pointer-events-auto flex items-center gap-1 rounded-full bg-ink p-1.5 text-ink-foreground shadow-[0_18px_40px_-14px_rgb(22_22_23/0.6)] ring-1 ring-white/10">
           {TABS.map((tab) => {
             const active = pathname !== null && isActive(pathname, tab.href);
             const Icon = tab.icon;
             return (
-              <li key={tab.href} className="flex-1">
+              <li key={tab.href}>
                 <Link
                   href={tab.href}
+                  aria-label={tab.label}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-xs font-semibold"
+                  className={cn(
+                    "flex h-11 min-w-11 items-center justify-center rounded-full px-3 transition-colors duration-200",
+                    active ? "bg-ink-foreground text-ink" : "text-ink-foreground/60 hover:text-ink-foreground",
+                  )}
                 >
-                  {active ? (
-                    <motion.span
-                      layoutId="tab-active"
-                      className="absolute inset-0 rounded-2xl bg-secondary"
-                      transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
-                    />
-                  ) : null}
-                  <Icon className={`relative size-5 ${active ? "text-secondary-foreground" : "text-muted-foreground"}`} />
-                  <span className={`relative ${active ? "text-secondary-foreground" : "text-muted-foreground"}`}>
+                  <Icon className="size-5 shrink-0" strokeWidth={active ? 2.25 : 2} />
+                  <motion.span
+                    initial={false}
+                    animate={{ width: active ? "auto" : 0, opacity: active ? 1 : 0, marginLeft: active ? 8 : 0 }}
+                    transition={{ width: { type: "spring", stiffness: 350, damping: 32 }, opacity: { duration: 0.18 } }}
+                    className="overflow-hidden whitespace-nowrap text-sm font-semibold"
+                  >
                     {tab.label}
-                  </span>
+                  </motion.span>
                 </Link>
               </li>
             );

@@ -1,8 +1,9 @@
-import { BadgeCheck, ChevronRight, Gem, GraduationCap, ShieldCheck, Smartphone, Store, Tv, Wifi, Zap } from "lucide-react";
+import { BadgeCheck, Gem, ShieldCheck, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ServiceGrid } from "@/components/app/service-grid";
 import { Button } from "@/components/ui/button";
 import { formatDuration, formatPercent } from "@/lib/format";
 import { storefront } from "@/server/agents";
@@ -12,14 +13,6 @@ import { storefront } from "@/server/agents";
  * and "Buy through this shop". Buying through it costs the customer nothing extra: the shop earns a share of what
  * Todoku makes on those bills, and a brand-new wallet counts as the shop's invite.
  */
-
-const KINDS: Record<string, { title: string; icon: typeof Zap }> = {
-  airtime: { title: "Airtime", icon: Smartphone },
-  data: { title: "Data", icon: Wifi },
-  electricity: { title: "Electricity", icon: Zap },
-  tv: { title: "TV", icon: Tv },
-  exam: { title: "Exam PINs", icon: GraduationCap },
-};
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const shop = await storefront((await params).handle).catch(() => null);
@@ -39,10 +32,10 @@ export default async function StorefrontPage({ params }: { params: Promise<{ han
   return (
     <div className="mx-auto max-w-md space-y-5 pb-8 pt-2">
       <section className="rounded-[28px] bg-ink p-6 text-ink-foreground">
-        <span className="grid size-12 place-items-center rounded-full bg-lime text-forest">
+        <span className="grid size-12 place-items-center rounded-full bg-mint text-success-ink">
           <Store className="size-5" />
         </span>
-        <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight tracking-tight">{shop.shopName}</h1>
+        <h1 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-[-0.04em]">{shop.shopName}</h1>
         <p className="mt-1 text-sm opacity-75">
           {shop.area} · on Todoku since {since}
         </p>
@@ -70,42 +63,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ han
       </section>
       <p className="-mt-3 px-1 text-xs text-muted-foreground">This shop&apos;s orders over the last 90 days.</p>
 
-      <section aria-labelledby="sells" className="space-y-3">
-        <h2 id="sells" className="font-display text-xl font-bold tracking-tight">
-          Buy here
-        </h2>
-        <ul className="grid grid-cols-2 gap-3">
-          {shop.offers.map((kind, i) => {
-            const k = KINDS[kind];
-            if (!k) return null;
-            const Icon = k.icon;
-            const odd = shop.offers.length % 2 === 1 && i === shop.offers.length - 1;
-            return (
-              <li key={kind} className={odd ? "col-span-2" : undefined}>
-                {shop.open ? (
-                  <Link
-                    href={`/app/pay/${kind}?${query}`}
-                    className="group flex items-center gap-3 rounded-3xl border border-border p-4 transition-colors hover:bg-muted"
-                  >
-                    <span className="grid size-10 place-items-center rounded-full bg-wash">
-                      <Icon className="size-5 text-forest dark:text-lime" />
-                    </span>
-                    <span className="flex-1 font-semibold">{k.title}</span>
-                    <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                ) : (
-                  <span className="flex items-center gap-3 rounded-3xl border border-border p-4 opacity-60">
-                    <span className="grid size-10 place-items-center rounded-full bg-wash">
-                      <Icon className="size-5" />
-                    </span>
-                    <span className="font-semibold">{k.title}</span>
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <ServiceGrid title="Buy here" only={shop.offers} query={query} closed={!shop.open} />
 
       {shop.open ? (
         <Button asChild size="lg" className="w-full">
@@ -113,7 +71,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ han
         </Button>
       ) : null}
 
-      <section className="flex gap-3 rounded-3xl border border-border p-4">
+      <section className="flex gap-3 rounded-[28px] border border-border bg-card p-4">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success-ink" />
         <p className="text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Same prices, same promise.</span> You pay with QIE from your own wallet.
@@ -128,7 +86,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ han
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-border p-3 text-center">
-      <p className="amount font-display text-xl font-bold tracking-tight">{value}</p>
+      <p className="amount font-display text-xl font-semibold tracking-[-0.04em]">{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
     </div>
   );

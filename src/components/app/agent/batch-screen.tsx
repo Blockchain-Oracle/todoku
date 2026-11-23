@@ -45,11 +45,11 @@ export function BatchScreen({ batchId }: { batchId: string }) {
           type="button"
           onClick={() => router.push("/app/agent")}
           aria-label="Back"
-          className="-ml-2 grid size-10 place-items-center rounded-full transition-colors hover:bg-muted"
+          className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
         >
           <ArrowLeft className="size-5" />
         </button>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Bulk sale</h1>
+        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Bulk sale</h1>
       </header>
 
       {status !== "connected" ? (
@@ -61,7 +61,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
       ) : batch.error instanceof SignedOutError ? (
         <SignInCard title="Sign in to see this sale" body="Bulk sales are private to the shop's wallet." />
       ) : batch.isError ? (
-        <section className="rounded-3xl border border-border p-5 text-sm">
+        <section className="rounded-[28px] border border-border bg-card p-5 text-sm">
           <p className="font-semibold">We couldn&apos;t find this sale</p>
           <Link href="/app/agent" className="mt-1 inline-block font-semibold underline underline-offset-4">
             Back to your shop
@@ -81,7 +81,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                       ? "All done"
                       : "Delivering, one number after another"}
                 </p>
-                <p className="amount font-display text-3xl font-extrabold tracking-tight">
+                <p className="amount font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">
                   {delivered.length} of {lines.length} delivered
                 </p>
               </div>

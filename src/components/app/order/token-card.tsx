@@ -36,7 +36,7 @@ export function TokenCard({ view }: { view: OrderView }) {
   if (vault.isPending) return <Skeleton className="h-40 w-full rounded-3xl" />;
   if (vault.isError || !vault.data) {
     return (
-      <section className="flex items-center justify-between gap-3 rounded-3xl border border-border p-4 text-sm">
+      <section className="flex items-center justify-between gap-3 rounded-[28px] border border-border bg-card p-4 text-sm">
         <span>Couldn&apos;t load your {what}.</span>
         <Button variant="outline" size="sm" onClick={() => vault.refetch()}>
           <RotateCw className="size-3.5" /> Try again

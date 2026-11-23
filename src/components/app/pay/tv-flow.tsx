@@ -286,13 +286,13 @@ function BouquetStep({
           className="flex items-center gap-3 rounded-2xl border border-foreground bg-card p-4 text-left transition-colors hover:bg-muted"
         >
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-wash">
-            <RefreshCw className="size-5 text-forest dark:text-lime" />
+            <RefreshCw className="size-5 text-success-ink" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Renew {renewal.bouquet ?? "your bouquet"}</span>
             <span className="block text-xs text-muted-foreground">The same bouquet, at {provider.shortName}&apos;s price</span>
           </span>
-          <span className="amount font-display text-lg font-bold">{formatNaira(renewal.amount)}</span>
+          <span className="amount font-display text-lg font-semibold">{formatNaira(renewal.amount)}</span>
         </button>
       ) : null}
 

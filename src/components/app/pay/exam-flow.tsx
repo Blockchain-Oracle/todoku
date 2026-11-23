@@ -163,7 +163,7 @@ function WaecForm({
             >
               <Minus className="size-4" />
             </Button>
-            <span aria-live="polite" className="amount w-8 text-center font-display text-xl font-bold">
+            <span aria-live="polite" className="amount w-8 text-center font-display text-xl font-semibold">
               {quantity}
             </span>
             <Button
@@ -181,7 +181,7 @@ function WaecForm({
         {plan ? (
           <div className="flex items-baseline justify-between border-t border-border pt-3">
             <span className="text-sm text-muted-foreground">Total</span>
-            <span className="amount font-display text-2xl font-extrabold">{formatNaira(plan.amount * quantity)}</span>
+            <span className="amount font-display text-2xl font-semibold">{formatNaira(plan.amount * quantity)}</span>
           </div>
         ) : null}
       </section>

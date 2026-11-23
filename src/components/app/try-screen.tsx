@@ -53,7 +53,7 @@ export function TryScreen() {
   return (
     <div className="space-y-6 pb-4">
       <header className="space-y-2 pt-2">
-        <h1 className="font-display text-4xl font-extrabold leading-[0.95] tracking-tight">Try it from anywhere</h1>
+        <h1 className="font-display text-4xl font-semibold leading-[0.95] tracking-[-0.04em]">Try it from anywhere</h1>
         <p className="text-[15px] text-muted-foreground">
           No Nigerian number needed. Gift airtime to the Todoku demo line, pay in {qieSymbol}, and watch it arrive. Your
           payment waits in the escrow on QIE and goes to Todoku only once the airtime is delivered.
@@ -72,7 +72,7 @@ export function TryScreen() {
                 {line.service.shortName} •••• {line.last4} · {formatNaira(line.amountLocal)} airtime
               </p>
             </div>
-            <Gift className="size-6 text-forest dark:text-lime" />
+            <Gift className="size-6 text-success-ink" />
           </div>
           <Button
             size="lg"
@@ -169,18 +169,19 @@ export function TryCard() {
   return (
     <Link
       href="/app/try"
-      className="flex items-center gap-3 rounded-3xl border border-border px-4 py-3 transition-colors hover:bg-muted"
+      className="group flex items-center gap-3 rounded-[24px] border border-border bg-card px-4 py-3.5 transition-colors hover:bg-muted"
     >
-      <span className="grid size-9 place-items-center rounded-full bg-wash">
-        <Gift className="size-4.5 text-forest dark:text-lime" />
+      <span className="relative flex size-2.5 shrink-0">
+        <span className="absolute inset-0 animate-ping rounded-full bg-live/60 motion-reduce:hidden" />
+        <span className="relative size-2.5 rounded-full bg-live" />
       </span>
-      <span className="flex-1">
-        <span className="block font-semibold">Try it from anywhere</span>
-        <span className="block text-sm text-muted-foreground">
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Watch one land</span>
+        <span className="block truncate text-sm text-muted-foreground">
           {demo.data?.line ? `Gift ${formatNaira(demo.data.line.amountLocal)} to the Todoku demo line` : "See delivery and refunds with test numbers"}
         </span>
       </span>
-      <ArrowRight className="size-4 text-muted-foreground" />
+      <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
   );
 }

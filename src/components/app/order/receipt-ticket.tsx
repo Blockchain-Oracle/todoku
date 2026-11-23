@@ -28,12 +28,17 @@ function Tear() {
 
 function Field({ label, children, align = "left" }: { label: string; children: React.ReactNode; align?: "left" | "right" }) {
   return (
-    <div className={align === "right" ? "text-right" : undefined}>
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <div className="amount mt-0.5 font-semibold">{children}</div>
+    <div className={cn("min-w-0", align === "right" && "text-right")}>
+      <p className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+      <div className="amount mt-1 font-semibold">{children}</div>
     </div>
   );
 }
+
+const CHIP = {
+  success: "bg-success text-success-foreground",
+  refund: "bg-refund-surface text-refund",
+} as const;
 
 export function ReceiptTicket({
   view,
@@ -50,7 +55,7 @@ export function ReceiptTicket({
   className?: string;
 }) {
   const { label, tone } = statusLabel(view.status);
-  const Icon = tone === "success" ? (view.status === "refunded" || view.status === "reclaimed" ? RotateCcw : Check) : Clock;
+  const Icon = tone === "success" ? Check : tone === "refund" ? RotateCcw : Clock;
   const when = view.deliveredAt ?? view.settledAt ?? view.paidAt;
   const paidWith =
     view.asset === "QIE" && view.qieSpentWei
@@ -60,48 +65,43 @@ export function ReceiptTicket({
   return (
     <article
       className={cn(
-        "relative w-full overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-sm",
+        "relative w-full overflow-hidden rounded-[30px] border border-border bg-card text-card-foreground shadow-[0_24px_48px_-32px_rgb(22_22_23/0.35)]",
         "animate-in fade-in-0 zoom-in-95 duration-500",
         className,
       )}
     >
-      <div className="px-6 pb-2 pt-7">
-        <div className="flex flex-col items-center text-center">
+      <div className="px-6 pb-2 pt-6">
+        {/* The outcome as a coloured chip and the amount as the headline (Fuse's receipt, Refero 1e54dcd3). */}
+        <div className="flex items-center justify-between gap-3">
           <span
             className={cn(
-              "grid size-14 place-items-center rounded-full animate-in zoom-in-50 delay-200 duration-500",
-              tone === "success" ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground",
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold animate-in zoom-in-75 delay-200 duration-500",
+              tone === "success" || tone === "refund" ? CHIP[tone] : "bg-muted text-muted-foreground",
             )}
           >
-            <Icon className="size-7" />
+            <Icon className="size-4" />
+            {label}
           </span>
-          <p className="mt-3 font-display text-2xl font-extrabold tracking-tight">{label}</p>
-          <p className="text-sm text-muted-foreground">
-            {orderLine(view)}
-          </p>
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Todoku receipt</span>
+        </div>
+
+        <div className="mt-6 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="amount font-display text-[3.1rem] font-semibold leading-none tracking-[-0.055em]">
+              {formatNaira(view.amountLocal)}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{orderLine(view)}</p>
+          </div>
+          {view.service.logo ? (
+            <img src={`/logos/${view.service.logo}`} alt="" className="size-12 shrink-0 rounded-full bg-white object-contain" />
+          ) : null}
         </div>
 
         <Tear />
 
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          <Field label="Amount">{formatNaira(view.amountLocal)}</Field>
-          <Field label="Date" align="right">
-            {when ? (
-              <>
-                {day.format(new Date(when))}
-                <span className="block text-xs font-normal text-muted-foreground">{hour.format(new Date(when))}</span>
-              </>
-            ) : (
-              "—"
-            )}
-          </Field>
           <Field label={PRODUCT_LABEL[view.service.kind] ?? "Service"}>
-            <span className="flex items-center gap-1.5">
-              {view.service.logo ? (
-                <img src={`/logos/${view.service.logo}`} alt="" className="size-5 rounded-full" />
-              ) : null}
-              <span className="truncate">{productValue(view)}</span>
-            </span>
+            <span className="block truncate">{productValue(view)}</span>
           </Field>
           <Field label="Paid with" align="right">
             {paidWith}
@@ -112,24 +112,34 @@ export function ReceiptTicket({
               <span className="block truncate text-xs font-normal text-muted-foreground">{view.sale.area}</span>
             </Field>
           ) : (
-            <Field label="Paid by">{payerName}</Field>
+            <Field label="Paid by">
+              <span className="block truncate">{payerName}</span>
+            </Field>
           )}
-          <Field label="Order ID" align="right">
-            {/* The id the escrow's events carry, so anyone can match this receipt on the explorer. */}
-            <span className="font-mono text-sm">
-              {view.chainOrderId.slice(0, 6)}…{view.chainOrderId.slice(-4)}
-            </span>
+          <Field label="Date" align="right">
+            {when ? (
+              <>
+                {day.format(new Date(when))}
+                <span className="block text-xs font-normal text-muted-foreground">{hour.format(new Date(when))}</span>
+              </>
+            ) : (
+              "—"
+            )}
           </Field>
         </div>
 
         <Tear />
 
-        <div className="flex flex-col items-center gap-2 pb-5 text-sm">
+        {/* What proves the receipt: the escrow's own transactions, and the id its events carry. */}
+        <div className="flex flex-col items-center gap-3 pb-5 text-sm">
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <img src="/logos/qie-mark.png" alt="" className="size-4 rounded-full" />
-            Recorded on the QIE blockchain
+            On the QIE blockchain ·{" "}
+            <span className="font-mono text-xs text-foreground">
+              {view.chainOrderId.slice(0, 6)}…{view.chainOrderId.slice(-4)}
+            </span>
           </p>
-          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <div className="flex flex-wrap justify-center gap-2">
             {view.tx.pay ? <TxLink href={view.tx.pay} label="Payment" /> : null}
             {view.tx.settle && settlement(view) ? (
               <TxLink href={view.tx.settle} label={SETTLEMENT_LABEL[settlement(view)!]} />
@@ -147,7 +157,7 @@ function TxLink({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-0.5 font-semibold underline-offset-4 hover:underline"
+      className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 font-semibold transition-colors hover:bg-muted"
     >
       {label} <ArrowUpRight className="size-3.5" />
     </a>

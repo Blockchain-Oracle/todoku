@@ -160,11 +160,11 @@ export function BulkSaleScreen() {
         type="button"
         onClick={() => router.push("/app/agent")}
         aria-label="Back"
-        className="-ml-2 grid size-10 place-items-center rounded-full transition-colors hover:bg-muted"
+        className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
       >
         <ArrowLeft className="size-5" />
       </button>
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">Bulk sale</h1>
+      <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Bulk sale</h1>
     </header>
   );
   if (status !== "connected" || (!session.loading && !session.signedIn)) {
@@ -245,7 +245,7 @@ export function BulkSaleScreen() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-md">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="amount truncate font-display text-xl font-bold tracking-tight">{formatNaira(total)}</p>
+            <p className="amount truncate font-display text-xl font-semibold tracking-[-0.04em]">{formatNaira(total)}</p>
             <p className="text-xs text-muted-foreground">
               {ready.length} of {lines.length} ready · before the agent price
             </p>

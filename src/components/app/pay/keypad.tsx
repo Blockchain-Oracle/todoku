@@ -21,7 +21,7 @@ export function Keypad({ onKey }: { onKey: (key: (typeof KEYS)[number]) => void 
             if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(8);
           }}
           aria-label={key === "back" ? "Delete" : key}
-          className="grid h-14 place-items-center rounded-2xl text-2xl font-medium transition-colors active:bg-muted select-none"
+          className="grid h-14 place-items-center rounded-[18px] font-display text-[1.65rem] font-medium tracking-[-0.02em] transition-colors select-none hover:bg-card active:scale-95 active:bg-card"
         >
           {key === "back" ? <Delete className="size-6" /> : key}
         </button>

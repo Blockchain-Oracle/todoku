@@ -7,11 +7,20 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-funnel-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-display);
-  --font-display: var(--font-bricolage);
+  --font-display: var(--font-funnel-display);
   --color-forest: var(--forest);
+  --color-second: var(--second);
+  --color-live: var(--live);
+  --color-refund: var(--refund);
+  --color-refund-surface: var(--refund-surface);
+  --color-butter: var(--butter);
+  --color-mint: var(--mint);
+  --color-blush: var(--blush);
+  --color-sand: var(--sand);
+  --color-sky: var(--sky);
   --color-lime: var(--lime);
   --color-wash: var(--wash);
   --color-success: var(--success);
@@ -63,114 +72,132 @@
 }
 
 /*
- * Todoku tokens. Direction (context/build/design-references.md §1, Refero styles read 2026-11-21):
- * - Light leads with Wise: white canvas, near-black ink, pale-sage tinted surfaces, forest as branded ink,
- *   pill-shaped actions, flat cards with large radii.
- * - Dark is Revolut's black stage: pure black canvas, charcoal surfaces, white actions.
- * - Lime (+ forest) means only one thing: done / delivered / money in. It is never the primary button,
- *   so it keeps that meaning everywhere. Operator brand colours live in their logos, not in the UI.
+ * Todoku tokens: Payday Paper (context/build/ui-revamp.md, picked 2026-11-23).
+ * Warm paper and ink with a grey second line; ink is the action colour; one orange "live" dot; soft tints for
+ * service categories and section panels. Delivered is green and refunded is blue (checked with the dataviz palette
+ * validator on both surfaces). Dark mode is designed, not inverted: warm charcoal, paper-coloured type.
+ * The older names (forest, lime, wash, ink) are kept and mapped onto these roles.
  */
 :root {
-  --background: #ffffff;
-  --foreground: #0e0f0c;
+  --background: #f2efe9;
+  --foreground: #161617;
   --card: #ffffff;
-  --card-foreground: #0e0f0c;
+  --card-foreground: #161617;
   --popover: #ffffff;
-  --popover-foreground: #0e0f0c;
-  --primary: #0e0f0c;
-  --primary-foreground: #ffffff;
-  --secondary: #ecefeb;
-  --secondary-foreground: #163300;
-  --muted: #f3f5f2;
-  --muted-foreground: #5d605b;
-  --accent: #ecefeb;
-  --accent-foreground: #163300;
-  --destructive: #c8372d;
-  --border: #e2e4e0;
-  --input: #cfd2cc;
-  --ring: #163300;
+  --popover-foreground: #161617;
+  --primary: #161617;
+  --primary-foreground: #f2efe9;
+  --secondary: #e9e4da;
+  --secondary-foreground: #161617;
+  --muted: #ece8e0;
+  --muted-foreground: #66635e;
+  --accent: #e9e4da;
+  --accent-foreground: #161617;
+  --destructive: #c2412d;
+  --border: #ddd7cc;
+  --input: #d3ccbf;
+  --ring: #161617;
 
-  /* Brand roles */
-  --forest: #163300;
-  --lime: #9fe870;
-  --wash: #ecefeb;
-  --success: #9fe870;
-  --success-foreground: #163300;
-  --success-ink: #2f6b05;
-  --warning: #fff1d6;
-  --warning-foreground: #7a4a00;
-  --danger-surface: #fdecea;
+  /* Payday Paper roles */
+  --second: #8a8784;
+  --live: #ff5a1f;
+  --refund: #2f5da8;
+  --refund-surface: #dce5f2;
+  --butter: #efe0bf;
+  --mint: #dbe7d1;
+  --blush: #f2d6d8;
+  --sand: #e9dfcf;
+  --sky: #dce5f2;
 
-  --chart-1: #163300;
-  --chart-2: #9fe870;
-  --chart-3: #5d605b;
-  --chart-4: #cfd2cc;
-  --chart-5: #0e0f0c;
-  /* Scorecard outcomes (validated with the dataviz palette checks, light surface). */
-  --chart-delivered: #2f6b05;
-  --chart-refunded: #3991d8;
-  /* The dark card that holds tokens and PINs (a wallet's recovery-phrase card). */
-  --ink: #0e0f0c;
-  --ink-foreground: #ffffff;
+  /* Older names, mapped */
+  --forest: #1e5c3a;
+  --lime: #dbe7d1;
+  --wash: #e9e4da;
+  --success: #dbe9d4;
+  --success-foreground: #1e5c3a;
+  --success-ink: #1e7a4e;
+  --warning: #f6e3b4;
+  --warning-foreground: #5a3d00;
+  --danger-surface: #f7dcd6;
+
+  --chart-1: #161617;
+  --chart-2: #1e7a4e;
+  --chart-3: #8a8784;
+  --chart-4: #ddd7cc;
+  --chart-5: #ff5a1f;
+  --chart-delivered: #1e7a4e;
+  --chart-refunded: #2f5da8;
+  /* The dark card that holds tokens and PINs. */
+  --ink: #161617;
+  --ink-foreground: #f2efe9;
   --radius: 1rem;
-  --sidebar: #f7f8f6;
-  --sidebar-foreground: #0e0f0c;
-  --sidebar-primary: #0e0f0c;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ecefeb;
-  --sidebar-accent-foreground: #163300;
-  --sidebar-border: #e2e4e0;
-  --sidebar-ring: #163300;
+  --sidebar: #ece8e0;
+  --sidebar-foreground: #161617;
+  --sidebar-primary: #161617;
+  --sidebar-primary-foreground: #f2efe9;
+  --sidebar-accent: #e9e4da;
+  --sidebar-accent-foreground: #161617;
+  --sidebar-border: #ddd7cc;
+  --sidebar-ring: #161617;
 }
 
 .dark {
-  --background: #000000;
-  --foreground: #ffffff;
-  --card: #141414;
-  --card-foreground: #ffffff;
-  --popover: #1a1a1a;
-  --popover-foreground: #ffffff;
-  --primary: #ffffff;
-  --primary-foreground: #000000;
-  --secondary: #1f1f1f;
-  --secondary-foreground: #ffffff;
-  --muted: #161616;
-  --muted-foreground: #a3a3a3;
-  --accent: #1f1f1f;
-  --accent-foreground: #ffffff;
-  --destructive: #ff6b5e;
-  --border: rgb(255 255 255 / 10%);
-  --input: rgb(255 255 255 / 16%);
-  --ring: #9fe870;
+  --background: #141413;
+  --foreground: #f2efe9;
+  --card: #1c1c1a;
+  --card-foreground: #f2efe9;
+  --popover: #22211f;
+  --popover-foreground: #f2efe9;
+  --primary: #f2efe9;
+  --primary-foreground: #141413;
+  --secondary: #262522;
+  --secondary-foreground: #f2efe9;
+  --muted: #22211f;
+  --muted-foreground: #a29e97;
+  --accent: #262522;
+  --accent-foreground: #f2efe9;
+  --destructive: #f08c78;
+  --border: #2e2d2a;
+  --input: #3a3935;
+  --ring: #f2efe9;
 
-  --forest: #163300;
-  --lime: #9fe870;
-  --wash: #1f1f1f;
-  --success: #9fe870;
-  --success-foreground: #0e0f0c;
-  --success-ink: #9fe870;
-  --warning: #2a2110;
-  --warning-foreground: #ffc861;
-  --danger-surface: #2a1210;
+  --second: #77736d;
+  --live: #ff6a33;
+  --refund: #8fb0e6;
+  --refund-surface: #1e2633;
+  --butter: #3a3322;
+  --mint: #22302a;
+  --blush: #3a2628;
+  --sand: #2d2924;
+  --sky: #1e2633;
 
-  --chart-1: #9fe870;
-  --chart-2: #ffffff;
-  --chart-3: #a3a3a3;
-  --chart-4: #3a3a3a;
-  --chart-5: #e2f6d5;
-  /* Scorecard outcomes, dark surface (#141414): tritan ΔE 7.6, so the chart always carries a legend, gaps and a table. */
-  --chart-delivered: #57a82a;
-  --chart-refunded: #3a7fc8;
-  --ink: #262824;
-  --ink-foreground: #f6f8f4;
-  --sidebar: #0a0a0a;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #1f1f1f;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(255 255 255 / 10%);
-  --sidebar-ring: #9fe870;
+  --forest: #141413;
+  --lime: #6fcb96;
+  --wash: #22211f;
+  --success: #1f2e25;
+  --success-foreground: #8fe0b0;
+  --success-ink: #5bc18a;
+  --warning: #3a3020;
+  --warning-foreground: #f2d58c;
+  --danger-surface: #3a211c;
+
+  --chart-1: #f2efe9;
+  --chart-2: #5bc18a;
+  --chart-3: #77736d;
+  --chart-4: #3a3935;
+  --chart-5: #ff6a33;
+  --chart-delivered: #3c9c68;
+  --chart-refunded: #5a84cf;
+  --ink: #22211f;
+  --ink-foreground: #f2efe9;
+  --sidebar: #1c1c1a;
+  --sidebar-foreground: #f2efe9;
+  --sidebar-primary: #f2efe9;
+  --sidebar-primary-foreground: #141413;
+  --sidebar-accent: #262522;
+  --sidebar-accent-foreground: #f2efe9;
+  --sidebar-border: #2e2d2a;
+  --sidebar-ring: #f2efe9;
 }
 
 @layer base {

@@ -26,7 +26,7 @@ export function SignInCard({
     <section className={cn("rounded-3xl border border-border", compact ? "p-4" : "p-5", className)}>
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-wash">
-          <KeyRound className="size-5 text-forest dark:text-lime" />
+          <KeyRound className="size-5 text-success-ink" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{title}</p>

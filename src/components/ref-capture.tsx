@@ -141,7 +141,7 @@ export function RefCapture() {
           exit={{ opacity: 0, y: 16 }}
           className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-ink p-3 text-ink-foreground shadow-lg md:bottom-6"
         >
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lime text-forest">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mint text-success-ink">
             {shopShown ? <Store className="size-4" /> : <Gift className="size-4" />}
           </span>
           <p className="flex-1 text-sm">

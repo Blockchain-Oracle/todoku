@@ -143,7 +143,7 @@ export function NumberField({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, maxDigits))}
-        className="amount h-16 w-full rounded-2xl border border-border bg-card px-4 font-display text-2xl font-bold tracking-wide outline-none transition-shadow placeholder:text-muted-foreground/50 focus-visible:ring-[3px] focus-visible:ring-ring/40"
+        className="amount h-16 w-full rounded-2xl border border-border bg-card px-4 font-display text-2xl font-semibold tracking-wide outline-none transition-shadow placeholder:text-muted-foreground/50 focus-visible:ring-[3px] focus-visible:ring-ring/40"
       />
       <AnimatePresence initial={false}>
         {open && help ? (
@@ -240,7 +240,7 @@ export function VerifyCard({
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-success-ink">
           <BadgeCheck className="size-4" /> {service.shortName} confirmed this {noun}
         </p>
-        <p className="font-display text-xl font-bold tracking-tight">{r.holderName}</p>
+        <p className="font-display text-xl font-semibold tracking-[-0.04em]">{r.holderName}</p>
         {children}
       </motion.section>
     );

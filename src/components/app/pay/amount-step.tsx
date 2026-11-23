@@ -74,8 +74,8 @@ export function AmountStep({
 
       <div className="flex flex-col items-center gap-1 py-4 text-center">
         {desktop ? (
-          <label className="flex items-baseline justify-center font-display font-extrabold tracking-tight">
-            <span className="text-4xl text-muted-foreground">₦</span>
+          <label className="flex items-baseline justify-center font-display font-semibold tracking-[-0.05em]">
+            <span className="text-4xl text-second">₦</span>
             <input
               autoFocus
               inputMode="numeric"
@@ -83,7 +83,7 @@ export function AmountStep({
               value={amount}
               onChange={(e) => onAmount(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 6))}
               placeholder="0"
-              className="amount w-[6ch] bg-transparent text-6xl outline-none placeholder:text-muted-foreground/40"
+              className="amount w-[6ch] bg-transparent text-7xl outline-none placeholder:text-muted-foreground/30"
               style={{ width: `${Math.max(1, amount.length) + 0.5}ch` }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && value >= min && !problem) onReview();
@@ -91,12 +91,17 @@ export function AmountStep({
             />
           </label>
         ) : (
-          <p aria-live="polite" className="amount font-display text-6xl font-extrabold tracking-tight">
-            <span className="text-4xl text-muted-foreground">₦</span>
-            {value > 0 ? value.toLocaleString("en-NG") : <span className="text-muted-foreground/40">0</span>}
+          <p aria-live="polite" className="amount font-display text-[4.25rem] font-semibold leading-none tracking-[-0.055em]">
+            <span className="mr-0.5 text-[2.6rem] text-second">₦</span>
+            {value > 0 ? value.toLocaleString("en-NG") : <span className="text-muted-foreground/30">0</span>}
           </p>
         )}
-        <p className={cn("text-sm", problem ? "text-destructive" : "text-muted-foreground")}>
+        <p
+          className={cn(
+            "mt-2 rounded-full px-3 py-1 text-sm",
+            problem ? "bg-danger-surface text-destructive" : qie !== null ? "amount bg-card font-mono text-[13px] text-foreground ring-1 ring-border" : "text-muted-foreground",
+          )}
+        >
           {problem ?? (qie !== null ? `≈ ${qie.toFixed(qie < 10 ? 3 : 2)} ${qieSymbol}` : hint)}
         </p>
       </div>
@@ -110,8 +115,8 @@ export function AmountStep({
             type="button"
             onClick={() => onAmount(String(preset))}
             className={cn(
-              "amount rounded-full border px-1 py-2 text-[13px] font-semibold transition-colors",
-              value === preset ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted",
+              "amount rounded-full border px-1 py-2.5 text-[13px] font-semibold transition-colors",
+              value === preset ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
             )}
           >
             {formatNaira(preset)}

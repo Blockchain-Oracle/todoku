@@ -85,7 +85,7 @@ export function SalesChart({ days }: { days: DayTotals[] }) {
   const kept = days.reduce((n, d) => n + d.earnedLocal, 0);
 
   return (
-    <section aria-labelledby="sold-days" className="space-y-3 rounded-3xl border border-border p-4">
+    <section aria-labelledby="sold-days" className="space-y-3 rounded-[28px] border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="sold-days" className="font-semibold">

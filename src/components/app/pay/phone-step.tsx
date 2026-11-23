@@ -58,7 +58,7 @@ export function PhoneStep({
       }}
     >
       <div className="space-y-2">
-        <label htmlFor="phone" className="text-sm font-semibold text-muted-foreground">
+        <label htmlFor="phone" className="px-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
           Phone number
         </label>
         <div className="relative">
@@ -72,7 +72,7 @@ export function PhoneStep({
             placeholder="0803 123 4567"
             value={formatNgPhone(phone)}
             onChange={(e) => onPhone(normalizeNgPhone(e.target.value))}
-            className="amount h-16 w-full rounded-2xl border border-border bg-card pl-4 pr-32 font-display text-2xl font-bold tracking-tight outline-none transition-shadow placeholder:text-muted-foreground/50 focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            className="amount h-[4.5rem] w-full rounded-[22px] border border-border bg-card pl-5 pr-32 font-display text-[1.75rem] font-semibold tracking-[-0.03em] outline-none transition-shadow placeholder:text-muted-foreground/40 focus-visible:border-foreground focus-visible:ring-[3px] focus-visible:ring-foreground/10"
           />
           <AnimatePresence>
             {service ? (
@@ -81,7 +81,7 @@ export function PhoneStep({
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
-                className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-wash py-1 pl-1 pr-3 text-sm font-semibold"
+                className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-butter py-1 pl-1 pr-3 text-sm font-semibold"
               >
                 <OperatorLogo name={service.shortName} logo={service.logo} className="size-7" />
                 {service.shortName}
@@ -104,8 +104,8 @@ export function PhoneStep({
       />
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-muted-foreground">
-          Network{detected && network !== detected ? " (you changed it)" : ""}
+        <legend className="px-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+          Network{detected && network !== detected ? " · you changed it" : ""}
         </legend>
         <div role="radiogroup" className="grid grid-cols-4 gap-2">
           {NETWORKS.map((n) => {
@@ -120,8 +120,8 @@ export function PhoneStep({
                 aria-checked={active}
                 onClick={() => onNetwork(n)}
                 className={cn(
-                  "relative flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-3 text-xs font-semibold transition-colors",
-                  active ? "border-foreground bg-card" : "border-border hover:bg-muted",
+                  "relative flex flex-col items-center gap-1.5 rounded-[20px] border px-1 py-3 text-xs font-semibold transition-colors",
+                  active ? "border-foreground bg-card ring-1 ring-foreground" : "border-border hover:bg-muted",
                 )}
               >
                 <OperatorLogo name={s.shortName} logo={s.logo} className="size-9" />
@@ -135,7 +135,7 @@ export function PhoneStep({
             );
           })}
         </div>
-        <p className="text-xs text-muted-foreground">Ported your number? Pick the network it&apos;s on now.</p>
+        <p className="px-1 text-xs text-muted-foreground">Ported your number? Pick the network it&apos;s on now.</p>
       </fieldset>
 
       <div className="mt-auto md:mt-2">

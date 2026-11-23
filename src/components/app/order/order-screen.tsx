@@ -55,7 +55,7 @@ export function OrderScreen({ id }: { id: string }) {
   if (order.isError || !order.data) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <p className="font-display text-2xl font-bold">Order not found</p>
+        <p className="font-display text-2xl font-semibold">Order not found</p>
         <p className="text-sm text-muted-foreground">Check the link, or start a new one from home.</p>
         <Button asChild variant="outline">
           <Link href="/app">Go home</Link>
@@ -70,7 +70,7 @@ export function OrderScreen({ id }: { id: string }) {
   return (
     <div className="space-y-5 pb-4">
       <div className="flex items-center justify-between pt-1">
-        <Button asChild variant="ghost" size="icon" aria-label="Close" className="-ml-2">
+        <Button asChild variant="outline" size="icon" aria-label="Close" className="bg-card">
           <Link href={view.sale ? "/app/agent" : "/app"}>
             <X className="size-5" />
           </Link>
@@ -87,8 +87,8 @@ export function OrderScreen({ id }: { id: string }) {
 
       <SaleCard view={view} />
 
-      <section aria-label="Updates" className="rounded-3xl border border-border p-5">
-        <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Updates</h2>
+      <section aria-label="Updates" className="rounded-[28px] border border-border bg-card p-5">
+        <h2 className="mb-4 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Updates</h2>
         <OrderTimeline steps={orderTimeline(view)} />
       </section>
 
@@ -112,15 +112,15 @@ export function OrderScreen({ id }: { id: string }) {
 function ProgressTop({ view }: { view: OrderView }) {
   const { label, tone } = statusLabel(view.status);
   return (
-    <section className="flex flex-col items-center gap-2 rounded-[28px] bg-wash px-5 py-7 text-center">
+    <section className="flex flex-col items-center gap-2 rounded-[30px] border border-border bg-card px-5 py-8 text-center">
       <OperatorLogo name={view.service.name} logo={view.service.logo} className="size-14" />
-      <p className="amount mt-1 font-display text-5xl font-extrabold tracking-tight">{formatNaira(view.amountLocal)}</p>
+      <p className="amount mt-1 font-display text-[3.4rem] font-semibold leading-none tracking-[-0.055em]">{formatNaira(view.amountLocal)}</p>
       <p className="text-sm text-muted-foreground">
         {[orderTitle(view), orderDetail(view)].filter(Boolean).join(" · ")}
         {recipientLabel(view) ? ` to ${recipientLabel(view)}` : ""}
       </p>
       <span className={cn("mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", PILL[tone])}>
-        {tone === "progress" ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}
+        {tone === "progress" ? <span className="size-2 animate-pulse rounded-full bg-live" /> : null}
         {label}
       </span>
     </section>
@@ -164,8 +164,8 @@ const DELIVERED = new Set(["released", "delivered_after_refund"]);
 /** QIE back on this order (C12), and the way to earn more by inviting (C21 "share and earn"). */
 function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"]> }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-wash p-3 text-sm">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lime text-forest">
+    <div className="flex items-center gap-3 rounded-[22px] bg-mint p-3 text-sm">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background text-success-ink">
         <Gift className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
@@ -247,9 +247,9 @@ function ReclaimCard({ view, onDone }: { view: OrderView; onDone: () => void }) 
   };
 
   return (
-    <section className="rounded-3xl bg-wash p-5">
+    <section className="rounded-[28px] bg-sky p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background text-refund">
           {open ? <Undo2 className="size-5" /> : <Hourglass className="size-5" />}
         </span>
         <div className="space-y-1">

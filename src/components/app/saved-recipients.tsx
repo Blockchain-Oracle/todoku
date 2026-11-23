@@ -45,7 +45,7 @@ export function SavedRow() {
   return (
     <section aria-label="Saved" className="space-y-2">
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-sm font-semibold text-muted-foreground">Saved</h2>
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Saved</h2>
         <Link href="/app/account#saved" className="text-sm font-semibold text-muted-foreground hover:text-foreground">
           Edit
         </Link>
@@ -55,7 +55,7 @@ export function SavedRow() {
           <li key={b.id} className="shrink-0">
             <Link
               href={payHrefFor(b)}
-              className="flex w-24 flex-col items-center gap-1.5 rounded-2xl border border-border px-2 py-3 text-center transition-colors hover:bg-muted"
+              className="flex w-24 flex-col items-center gap-1.5 rounded-[22px] border border-border bg-card px-2 py-3 text-center transition-colors hover:bg-muted"
             >
               <OperatorLogo name={b.service.shortName} logo={b.service.logo} className="size-10" />
               <span className="w-full truncate text-xs font-semibold">{b.label}</span>
@@ -130,7 +130,7 @@ export function SavedManager() {
   }
 
   return (
-    <section id="saved" className="scroll-mt-24 rounded-3xl border border-border p-5">
+    <section id="saved" className="scroll-mt-24 rounded-[28px] border border-border bg-card p-5">
       <h2 className="font-semibold">Saved numbers</h2>
       {saved.isPending ? (
         <Skeleton className="mt-3 h-14 w-full rounded-2xl" />

@@ -68,7 +68,7 @@ function WalletList() {
     return (
       <div className="flex flex-col items-center gap-4 rounded-3xl bg-wash px-6 py-8 text-center">
         <span className="grid size-12 place-items-center rounded-full bg-background">
-          <Wallet className="size-5 text-forest dark:text-lime" />
+          <Wallet className="size-5 text-success-ink" />
         </span>
         <div className="space-y-1">
           <p className="font-semibold">No wallet in this browser</p>

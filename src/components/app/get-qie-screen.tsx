@@ -40,7 +40,7 @@ export function GetQieScreen() {
   return (
     <div className="space-y-5">
       <header className="space-y-1 pt-2">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Get {qieSymbol}</h1>
+        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Get {qieSymbol}</h1>
         <p className="text-[15px] text-muted-foreground">
           {isTestnet
             ? "Free test coins to try Todoku. They have no value."
@@ -69,7 +69,7 @@ export function GetQieScreen() {
 function AddressCard({ address }: { address: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <section className="rounded-3xl border border-border p-4">
+    <section className="rounded-[28px] border border-border bg-card p-4">
       <p className="text-sm text-muted-foreground">Your address on {appChain.name}</p>
       <div className="mt-1 flex items-center gap-2">
         <code className="flex-1 break-all font-mono text-sm">{address}</code>

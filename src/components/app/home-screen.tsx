@@ -1,19 +1,19 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight, Gift, ShieldCheck, Store } from "lucide-react";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HISTORY } from "@/config/constants";
+import { HISTORY, REWARDS } from "@/config/constants";
 import { useReclaimDelay } from "@/hooks/use-reclaim-delay";
 import { useWalletSession } from "@/hooks/use-wallet-session";
-import { isTestnet, qieSymbol } from "@/lib/network";
+import { qieSymbol } from "@/lib/network";
 import { historyQuery } from "@/lib/query-keys";
 
-import { BalanceCard, LOW_QIE, useBalances } from "./balances";
+import { BalanceCard } from "./balances";
 import { useConnectSheet } from "./connect-sheet";
 import { ListSkeleton } from "./orders/orders-screen";
 import { OrderRow } from "./orders/order-row";
@@ -24,71 +24,64 @@ import { TryCard } from "./try-screen";
 
 export function HomeScreen() {
   const { status } = useConnection();
-
-  if (status === "reconnecting" || status === "connecting") {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-52 w-full rounded-[28px]" />
-        <ServiceGrid />
-      </div>
-    );
-  }
+  const connected = status === "connected";
+  const pending = status === "reconnecting" || status === "connecting";
 
   return (
-    <div className="space-y-6">
-      {status === "connected" ? <ConnectedTop /> : <Welcome />}
-      <ServiceGrid />
-      {status === "connected" ? <YourActivity /> : null}
-      <RewardsCard />
-      <SellCard />
-      <TryCard />
-      <PromiseNote />
+    <div data-wide className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <div className="space-y-6">
+        {pending ? <Skeleton className="h-60 w-full rounded-[32px]" /> : connected ? <BalanceCard /> : <Welcome />}
+        <ServiceGrid />
+      </div>
+      <div className="space-y-4 lg:sticky lg:top-24">
+        {connected ? <YourActivity /> : null}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <RewardsCard />
+          <SellCard />
+        </div>
+        <TryCard />
+        <PromiseNote />
+      </div>
     </div>
   );
 }
 
+/** Before a wallet is connected: what this is, in the landing's words, and the one thing to do. */
 function Welcome() {
   const { open } = useConnectSheet();
   return (
-    <section className="rounded-[28px] bg-wash px-5 py-7">
-      <h1 className="font-display text-[2.5rem] font-extrabold leading-[0.95] tracking-tight">
-        Bills, paid
-        <br />
-        in QIE.
-      </h1>
-      <p className="mt-3 max-w-sm text-[15px] text-muted-foreground">
-        Airtime, data, electricity and TV in Nigeria. If it doesn&apos;t arrive, your money comes back on its own.
+    <section className="rounded-[32px] border border-border bg-card px-5 pb-5 pt-6 sm:px-7 sm:pt-8">
+      <p className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium">
+        <span className="size-1.5 rounded-full bg-live" /> Arrives, or comes back.
       </p>
-      <Button size="lg" className="mt-5" onClick={open}>
-        Connect wallet
-      </Button>
-    </section>
-  );
-}
-
-function ConnectedTop() {
-  const b = useBalances();
-  const low = !b.isLoading && b.qieAmount < LOW_QIE;
-  return (
-    <div className="space-y-3">
-      <BalanceCard />
-      {low ? (
-        <Link
-          href="/app/get-qie"
-          className="flex items-center gap-3 rounded-3xl border border-border bg-card px-4 py-3 transition-colors hover:bg-muted"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
-          <img src="/logos/qie-mark.png" alt="" className="size-9 rounded-full bg-muted p-1" />
-          <span className="flex-1">
-            <span className="block font-semibold">Get {qieSymbol}</span>
-            <span className="block text-sm text-muted-foreground">
-              {isTestnet ? "Free test coins to try it out" : "You need a little QIE to pay"}
-            </span>
-          </span>
-          <ArrowRight className="size-4 text-muted-foreground" />
+      <h1 className="mt-5 font-display text-[2.5rem] font-semibold leading-[0.95] tracking-[-0.045em] sm:text-[3.25rem]">
+        Pay any bill with {qieSymbol}.
+        <span className="block text-second">Delivered, or refunded.</span>
+      </h1>
+      <p className="mt-4 max-w-md text-[15px] text-muted-foreground">
+        Airtime, data, power, TV and exam PINs in Nigeria. Your payment waits in an escrow on QIE until the bill lands.
+      </p>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Button size="lg" onClick={open}>
+          Connect wallet
+        </Button>
+        <Link href="/#how" className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          How it works
         </Link>
-      ) : null}
-    </div>
+      </div>
+      <dl className="mt-7 grid grid-cols-3 gap-3 border-t border-border pt-4">
+        {[
+          ["Sign-up", "None"],
+          ["Our fee", "₦0"],
+          ["If it fails", "Refunded"],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">{k}</dt>
+            <dd className="mt-1 font-display text-lg font-semibold tracking-[-0.02em]">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -98,16 +91,10 @@ function YourActivity() {
   const session = useWalletSession();
   if (session.loading) return null;
   if (!session.signedIn) {
-    return (
-      <SignInCard
-        compact
-        title="Your orders and saved numbers"
-        body="Sign in once to see them here. No fee."
-      />
-    );
+    return <SignInCard compact title="Your orders and saved numbers" body="Sign in once to see them here. No fee." />;
   }
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SavedRow />
       <RecentOrders wallet={address} />
     </div>
@@ -119,11 +106,11 @@ function RecentOrders({ wallet }: { wallet: string | undefined }) {
   const items = history.data?.pages[0]?.items.slice(0, HISTORY.homeRecent) ?? [];
   if (!history.isPending && items.length === 0) return null;
   return (
-    <section aria-label="Recent orders" className="space-y-1">
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-sm font-semibold text-muted-foreground">Recent</h2>
+    <section aria-label="Recent orders" className="rounded-[28px] border border-border bg-card p-2">
+      <div className="flex items-center justify-between px-3 pb-1 pt-2">
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Recent</h2>
         <Link href="/app/orders" className="text-sm font-semibold text-muted-foreground hover:text-foreground">
-          See all
+          See all →
         </Link>
       </div>
       {history.isPending ? (
@@ -145,12 +132,15 @@ function RecentOrders({ wallet }: { wallet: string | undefined }) {
 function PromiseNote() {
   const reclaim = useReclaimDelay();
   return (
-    <section className="flex gap-3 rounded-3xl border border-border p-4">
+    <section className="flex gap-3 rounded-[24px] border border-dashed border-border p-4">
       <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success-ink" />
       <p className="text-sm text-muted-foreground">
         <span className="font-semibold text-foreground">Delivered, or your money back.</span> Your payment waits in an
-        escrow contract on QIE. It goes to us only once the airtime, data, token or subscription has arrived. If it
-        fails, it comes back to you automatically, and you can always take it back yourself after {reclaim.label}.
+        escrow on QIE and only goes to us once the bill has arrived. If it fails, it comes back on its own; after{" "}
+        {reclaim.label} you can always take it back yourself.{" "}
+        <Link href="/#how" className="font-semibold text-foreground underline-offset-4 hover:underline">
+          How it works
+        </Link>
       </p>
     </section>
   );
@@ -161,36 +151,37 @@ function RewardsCard() {
   return (
     <Link
       href="/app/rewards"
-      className="group flex items-center gap-3 rounded-3xl border border-border p-4 transition-colors hover:bg-muted"
+      className="group flex min-h-40 flex-col justify-between rounded-[26px] bg-mint p-4 transition-transform hover:-translate-y-0.5"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-lime text-forest">
-        <Gift className="size-5" />
+      <span className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-foreground/60">
+        QIE back <ArrowUpRight className="size-4 opacity-50 transition-opacity group-hover:opacity-100" />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">QIE back on every bill</span>
-        <span className="block text-sm text-muted-foreground">Up to 2× with a verified QIE ID. Invite friends to earn more.</span>
+      <span>
+        <span className="block font-display text-[1.9rem] font-semibold leading-none tracking-[-0.045em]">
+          Up to {REWARDS.tierMultiplier.verified}×
+        </span>
+        <span className="mt-1.5 block text-sm leading-snug text-foreground/70">on every bill that arrives</span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
   );
 }
-
 
 /** Home → Sell for others (C10): shops and agents sell bills to customers who pay cash, at the agent price. */
 function SellCard() {
   return (
     <Link
       href="/app/agent"
-      className="group flex items-center gap-3 rounded-3xl border border-border p-4 transition-colors hover:bg-muted"
+      className="group flex min-h-40 flex-col justify-between rounded-[26px] bg-primary p-4 text-primary-foreground transition-transform hover:-translate-y-0.5"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
-        <Store className="size-5" />
+      <span className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.08em] opacity-65">
+        For shops <ArrowUpRight className="size-4 opacity-60 transition-opacity group-hover:opacity-100" />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">Sell for others</span>
-        <span className="block text-sm text-muted-foreground">Run a shop? Sell bills at the agent price and print receipts.</span>
+      <span>
+        <span className="block font-display text-[1.45rem] font-semibold leading-[1.05] tracking-[-0.035em]">
+          Sell for others
+        </span>
+        <span className="mt-1.5 block text-sm leading-snug opacity-70">Keep part of every sale</span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
   );
 }

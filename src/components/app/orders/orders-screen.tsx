@@ -58,7 +58,7 @@ export function OrdersScreen() {
   return (
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-3 pt-2">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Orders</h1>
+        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Orders</h1>
         {session.signedIn ? (
           <Button asChild variant="outline" size="sm">
             <a href="/api/orders/export" download>
@@ -158,7 +158,7 @@ function History({ wallet }: { wallet: string }) {
         history.error instanceof SignedOutError ? (
           <SignInCard title="Sign in again" body="Your sign-in ran out. One signature brings your orders back." />
         ) : (
-          <div className="rounded-3xl border border-border p-5 text-center">
+          <div className="rounded-[28px] border border-border bg-card p-5 text-center">
             <p className="font-semibold">Couldn&apos;t load your orders</p>
             <Button variant="outline" size="sm" className="mt-3" onClick={() => history.refetch()}>
               <RotateCw className="size-3.5" /> Try again

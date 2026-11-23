@@ -39,7 +39,7 @@ export function RewardsScreen() {
   return (
     <div className="space-y-5 pb-4">
       <header className="pt-2">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Rewards</h1>
+        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Rewards</h1>
         <p className="text-sm text-muted-foreground">QIE back on every bill that arrives.</p>
       </header>
 
@@ -80,9 +80,9 @@ export function RewardsScreen() {
 function Earned({ data }: { data: RewardsSummary }) {
   const pending = BigInt(data.pending.wei);
   return (
-    <section className="rounded-[28px] bg-wash px-5 py-6">
-      <p className="text-sm text-muted-foreground">QIE back so far</p>
-      <p className="amount font-display text-5xl font-extrabold tracking-tight">
+    <section className="rounded-[30px] bg-mint px-5 py-6">
+      <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-foreground/60">QIE back so far</p>
+      <p className="amount font-display text-5xl font-semibold tracking-[-0.04em]">
         {wei(data.earned.wei)} <span className="text-2xl text-muted-foreground">{qieSymbol}</span>
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -107,7 +107,7 @@ function Rate({ data }: { data: RewardsSummary }) {
   const current = STEPS.findIndex((s) => s.tier === data.tier.tier);
   const share = Math.round(REWARDS.cashbackShare * data.tier.multiplier * 100);
   return (
-    <section aria-labelledby="rate" className="space-y-4 rounded-3xl border border-border p-5">
+    <section aria-labelledby="rate" className="space-y-4 rounded-[28px] border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="rate" className="font-semibold">
@@ -117,7 +117,7 @@ function Rate({ data }: { data: RewardsSummary }) {
             You get {share}% of what Todoku earns on each bill, back in {qieSymbol}.
           </p>
         </div>
-        <Sparkles className="size-5 shrink-0 text-forest dark:text-lime" />
+        <Sparkles className="size-5 shrink-0 text-success-ink" />
       </div>
       <ol className="grid grid-cols-3 gap-2">
         {STEPS.map((step, i) => {
@@ -131,7 +131,7 @@ function Rate({ data }: { data: RewardsSummary }) {
                 !reached && "opacity-70",
               )}
             >
-              <span className="amount font-display text-2xl font-extrabold">{step.multiplier}×</span>
+              <span className="amount font-display text-2xl font-semibold">{step.multiplier}×</span>
               <span className="text-xs font-medium leading-snug">{step.title}</span>
               {i === current ? (
                 <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-success-ink">
@@ -150,7 +150,7 @@ function Rate({ data }: { data: RewardsSummary }) {
           className="flex items-center justify-between gap-3 rounded-2xl bg-wash p-3 text-sm transition-colors hover:bg-muted"
         >
           <span className="flex items-center gap-2">
-            <BadgeCheck className="size-4 text-forest dark:text-lime" />
+            <BadgeCheck className="size-4 text-success-ink" />
             <span>
               <span className="font-semibold">{STEPS[current + 1].how}</span> to earn {STEPS[current + 1].multiplier}× on every
               bill.
@@ -179,7 +179,7 @@ function Invite({ data }: { data: RewardsSummary }) {
   };
 
   return (
-    <section aria-labelledby="invite" className="space-y-4 rounded-3xl border border-border p-5">
+    <section aria-labelledby="invite" className="space-y-4 rounded-[28px] border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="invite" className="font-semibold">
@@ -189,7 +189,7 @@ function Invite({ data }: { data: RewardsSummary }) {
             After a friend&apos;s first bill arrives, you get {share}% of what Todoku earns on every bill they pay.
           </p>
         </div>
-        <Gift className="size-5 shrink-0 text-forest dark:text-lime" />
+        <Gift className="size-5 shrink-0 text-success-ink" />
       </div>
 
       <div className="flex items-center gap-2 rounded-2xl bg-wash p-1.5 pl-4">
@@ -217,11 +217,11 @@ function Invite({ data }: { data: RewardsSummary }) {
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <Users className="size-4" /> Friends joined
           </p>
-          <p className="amount font-display text-2xl font-bold">{data.invite.friends}</p>
+          <p className="amount font-display text-2xl font-semibold">{data.invite.friends}</p>
         </div>
         <div className="rounded-2xl border border-border p-3">
           <p className="text-muted-foreground">Earned from invites</p>
-          <p className="amount font-display text-2xl font-bold">
+          <p className="amount font-display text-2xl font-semibold">
             {wei(data.invite.earnedWei)} <span className="text-sm text-muted-foreground">{qieSymbol}</span>
           </p>
         </div>
@@ -259,7 +259,7 @@ function Recent({ data }: { data: RewardsSummary }) {
       <h2 id="recent" className="px-1 text-sm font-semibold text-muted-foreground">
         Recent
       </h2>
-      <ul className="divide-y divide-border rounded-3xl border border-border">
+      <ul className="divide-y divide-border rounded-[28px] border border-border bg-card">
         {data.recent.map((r) => {
           const negative = r.amountWei.startsWith("-");
           const status = STATUS[r.status] ?? STATUS.pending;

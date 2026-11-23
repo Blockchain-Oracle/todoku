@@ -7,7 +7,8 @@ import type { OrderView } from "@/server/orders/view";
  * public receipt and its share image, so all three always say the same thing.
  */
 
-export type Tone = "neutral" | "progress" | "success" | "warning" | "muted";
+/** `refund`: the money went back to the payer, a good ending that isn't a delivery (blue, not green). */
+export type Tone = "neutral" | "progress" | "success" | "refund" | "warning" | "muted";
 
 export function statusLabel(status: OrderView["status"]): { label: string; tone: Tone } {
   switch (status) {
@@ -24,9 +25,9 @@ export function statusLabel(status: OrderView["status"]): { label: string; tone:
     case "reversed":
       return { label: "Refunding", tone: "warning" };
     case "refunded":
-      return { label: "Refunded", tone: "success" };
+      return { label: "Refunded", tone: "refund" };
     case "reclaimed":
-      return { label: "Money taken back", tone: "success" };
+      return { label: "Money taken back", tone: "refund" };
     case "needs_review":
       return { label: "Taking longer", tone: "warning" };
     case "expired":
@@ -118,6 +119,8 @@ export interface TimelineStep {
   state: "done" | "active" | "failed" | "todo";
   /** The step that is good news (delivered, refunded) gets the "done" colour. */
   good?: boolean;
+  /** Money went back to the payer: the good-news step is blue, not green. */
+  refund?: boolean;
 }
 
 const DELIVERED = new Set(["delivered", "released", "delivered_after_refund"]);
@@ -192,15 +195,16 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
       hrefLabel: how === "reclaim" ? "Reclaim" : "Refund",
       state: "done",
       good: true,
+      refund: true,
     };
   } else if (s === "released") {
     settle = { title: "Done", description: "The payment was released on QIE.", at: view.settledAt, href: view.tx.settle, hrefLabel: "Release", state: "done" };
   } else if (s === "delivered") {
     settle = { title: "Releasing the payment", state: "active" };
   } else if (s === "refunded") {
-    settle = { title: "Refunded to your wallet", description: `Back in ${qusdcSymbol}, automatically.`, at: view.settledAt, href: view.tx.settle, hrefLabel: "Refund", state: "done", good: true };
+    settle = { title: "Refunded to your wallet", description: `Back in ${qusdcSymbol}, automatically.`, at: view.settledAt, href: view.tx.settle, hrefLabel: "Refund", state: "done", good: true, refund: true };
   } else if (s === "reclaimed") {
-    settle = { title: "You took your money back", at: view.settledAt, href: view.tx.settle, hrefLabel: "Reclaim", state: "done", good: true };
+    settle = { title: "You took your money back", at: view.settledAt, href: view.tx.settle, hrefLabel: "Reclaim", state: "done", good: true, refund: true };
   } else if (s === "failed" || s === "reversed") {
     settle = { title: "Refunding to your wallet", description: "Automatic. No need to do anything.", state: "active" };
   } else {

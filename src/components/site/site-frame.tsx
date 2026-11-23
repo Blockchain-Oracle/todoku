@@ -1,44 +1,71 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { SiteNav } from "./site-nav";
+import { Wordmark } from "./wordmark";
 
 /**
- * The frame for public pages (scorecard now, landing and docs links later): wordmark, the way into the app, and
- * a quiet footer. No wallet code is loaded here.
+ * The frame for public pages (landing, scorecard): the floating nav and the footer. Pages own their own width so the
+ * landing page can run full-bleed bands. No wallet code is loaded here.
  */
+
+const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
+  {
+    title: "Pay",
+    links: [
+      { href: "/app/pay/airtime", label: "Airtime" },
+      { href: "/app/pay/data", label: "Data" },
+      { href: "/app/pay/electricity", label: "Electricity" },
+      { href: "/app/pay/tv", label: "TV" },
+      { href: "/app/pay/exam", label: "Exam PINs" },
+    ],
+  },
+  {
+    title: "Todoku",
+    links: [
+      { href: "/#how", label: "How it works" },
+      { href: "/scorecard", label: "Scorecard" },
+      { href: "/app/try", label: "Try it with ₦100" },
+      { href: "/app/rewards", label: "QIE back and invites" },
+    ],
+  },
+  {
+    title: "Shops",
+    links: [
+      { href: "/#shops", label: "Sell for others" },
+      { href: "/app/agent", label: "Open your shop" },
+    ],
+  },
+];
+
 export function SiteFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-5xl items-center gap-4 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
-          <Link href="/" className="font-display text-2xl font-extrabold tracking-tight">
-            todoku
-          </Link>
-          <nav className="hidden items-center gap-1 text-sm font-semibold sm:flex">
-            <Link href="/scorecard" className="rounded-full px-3 py-1.5 text-muted-foreground hover:text-foreground">
-              Scorecard
-            </Link>
-          </nav>
-          <Button asChild size="sm" className="ml-auto">
-            <Link href="/app">
-              Open the app <ArrowRight className="size-3.5" />
-            </Link>
-          </Button>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
-      <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm text-muted-foreground">
-          <span className="font-display font-extrabold text-foreground">todoku</span>
-          <span>Bills paid in QIE. Delivered, or your money back.</span>
-          <Link href="/scorecard" className="ml-auto hover:text-foreground">
-            Scorecard
-          </Link>
-          <Link href="/app" className="hover:text-foreground">
-            App
-          </Link>
+      <SiteNav />
+      <main className="flex-1">{children}</main>
+      <footer className="mt-16 border-t border-border">
+        <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+          <div className="space-y-3">
+            <Wordmark />
+            <p className="max-w-xs text-sm text-muted-foreground">
+              Arrives, or comes back. Bills in Nigeria paid with QIE, held in an escrow on QIE until they land.
+            </p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">届く · to arrive</p>
+          </div>
+          {COLUMNS.map((column) => (
+            <nav key={column.title} aria-label={column.title} className="space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{column.title}</p>
+              <ul className="space-y-2 text-sm">
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className="text-foreground/80 transition-colors hover:text-foreground">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
       </footer>
     </div>

@@ -64,11 +64,11 @@ export function PrintScreen() {
           type="button"
           onClick={() => router.back()}
           aria-label="Back"
-          className="-ml-2 grid size-10 place-items-center rounded-full transition-colors hover:bg-muted"
+          className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
         >
           <ArrowLeft className="size-5" />
         </button>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Print</h1>
+        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Print</h1>
         <div role="radiogroup" aria-label="Paper width" className="ml-auto flex rounded-full bg-muted p-0.5 text-sm font-semibold">
           {AGENT.printWidthsMm.map((w) => (
             <button
@@ -98,7 +98,7 @@ export function PrintScreen() {
       ) : data.isPending ? (
         <Skeleton className="mx-auto h-96 w-[58mm] rounded-none" />
       ) : !data.data?.receipts.length ? (
-        <p className="rounded-3xl border border-border p-5 text-sm print:hidden">Nothing to print here.</p>
+        <p className="rounded-[28px] border border-border bg-card p-5 text-sm print:hidden">Nothing to print here.</p>
       ) : (
         <div className="flex flex-col items-center gap-6 print:block">
           {data.data.receipts.map((receipt, i) => (

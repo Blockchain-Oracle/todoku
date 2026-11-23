@@ -49,7 +49,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
     <div className="mx-auto max-w-md space-y-5 pb-8 pt-2">
       <ReceiptTicket view={view} payerName={payerName} qieSymbol={qieSymbol} qusdcSymbol={qusdcSymbol} />
 
-      <section aria-label="Updates" className="rounded-3xl border border-border p-5">
+      <section aria-label="Updates" className="rounded-[28px] border border-border bg-card p-5">
         <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Updates</h2>
         <OrderTimeline steps={orderTimeline(view)} />
       </section>

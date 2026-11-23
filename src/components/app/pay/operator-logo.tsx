@@ -17,7 +17,7 @@ export function OperatorLogo({
   return (
     <span
       aria-hidden
-      className={cn("grid shrink-0 place-items-center rounded-full bg-wash font-semibold text-forest", className)}
+      className={cn("grid shrink-0 place-items-center rounded-full bg-sand font-semibold text-foreground", className)}
     >
       {name.slice(0, 2).toUpperCase()}
     </span>

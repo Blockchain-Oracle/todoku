@@ -54,16 +54,18 @@ export function AgentScreen() {
   const { open } = useConnectSheet();
   const session = useWalletSession();
   const agent = useQuery(agentQuery(address, session.signedIn));
+  // A shop's dashboard spreads over two columns on desktop; applying and signing in stay one narrow column.
+  const wide = status === "connected" && session.signedIn && Boolean(agent.data?.profile);
 
   return (
-    <div className="space-y-5 pb-4">
+    <div data-wide className={cn("space-y-5 pb-4", !wide && "mx-auto w-full max-w-2xl")}>
       <header className="pt-2">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">Sell for others</h1>
+        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Sell for others</h1>
         <p className="text-sm text-muted-foreground">Airtime, data, power and TV for your customers, at the agent price.</p>
       </header>
 
       {status !== "connected" ? (
-        <section className="space-y-3 rounded-3xl bg-wash p-5">
+        <section className="space-y-3 rounded-[28px] bg-butter p-5">
           <p className="font-semibold">Connect to open your shop</p>
           <p className="text-sm text-muted-foreground">Agents sell to customers who pay cash, and keep part of what Todoku earns.</p>
           <Button onClick={open}>Connect wallet</Button>
@@ -77,7 +79,7 @@ export function AgentScreen() {
           <Skeleton className="h-56 w-full rounded-3xl" />
         </div>
       ) : agent.isError ? (
-        <section className="rounded-3xl border border-border p-5 text-sm">
+        <section className="rounded-[28px] border border-border bg-card p-5 text-sm">
           <p className="font-semibold">Couldn&apos;t load your shop</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => agent.refetch()}>
             Try again
@@ -122,10 +124,10 @@ function Apply({ data }: { data: AgentResponse }) {
   return (
     <div className="space-y-4">
       <section className="rounded-[28px] bg-ink p-5 text-ink-foreground">
-        <span className="grid size-11 place-items-center rounded-full bg-lime text-forest">
+        <span className="grid size-11 place-items-center rounded-full bg-mint text-success-ink">
           <Store className="size-5" />
         </span>
-        <p className="mt-4 font-display text-2xl font-extrabold leading-tight tracking-tight">
+        <p className="mt-4 font-display text-2xl font-semibold leading-tight tracking-[-0.04em]">
           Sell bills. Keep {formatNaira(example, { kobo: !Number.isInteger(example) })} on every ₦1,000 of MTN airtime.
         </p>
         <p className="mt-2 text-sm opacity-75">
@@ -134,7 +136,7 @@ function Apply({ data }: { data: AgentResponse }) {
         </p>
       </section>
 
-      <section aria-labelledby="needs" className="space-y-2 rounded-3xl border border-border p-4">
+      <section aria-labelledby="needs" className="space-y-2 rounded-[28px] border border-border bg-card p-4">
         <h2 id="needs" className="font-semibold">
           What you need (one of these)
         </h2>
@@ -228,7 +230,7 @@ function Requirement({
 }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-wash p-3">
-      <Icon className="size-5 shrink-0 text-forest dark:text-lime" />
+      <Icon className="size-5 shrink-0 text-success-ink" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
         <span className="block truncate text-xs text-muted-foreground">{detail}</span>
@@ -255,7 +257,8 @@ function Dashboard({ profile }: { profile: AgentProfile }) {
   const [editing, setEditing] = useState(false);
 
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
+      <div className="space-y-4">
       <ShopCard profile={profile} onEdit={() => setEditing(true)} />
 
       {!profile.selling ? (
@@ -297,28 +300,37 @@ function Dashboard({ profile }: { profile: AgentProfile }) {
 
       <FloatCard />
 
+      {dashboard.data ? (
+        <>
+          <Today data={dashboard.data} />
+          <StorefrontCard profile={profile} data={dashboard.data} />
+          <ExportCard days={dashboard.data.days} />
+        </>
+      ) : dashboard.isPending ? (
+        <Skeleton className="h-24 w-full rounded-3xl" />
+      ) : null}
+      </div>
+
+      <div className="space-y-4">
       {dashboard.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-24 w-full rounded-3xl" />
           <Skeleton className="h-52 w-full rounded-3xl" />
           <ListSkeleton rows={3} />
         </div>
       ) : dashboard.data ? (
         <>
-          <Today data={dashboard.data} />
           <SalesChart days={dashboard.data.days} />
           <RecentSales data={dashboard.data} />
-          <ExportCard days={dashboard.data.days} />
-          <StorefrontCard profile={profile} data={dashboard.data} />
         </>
       ) : (
-        <section className="rounded-3xl border border-border p-4 text-sm">
+        <section className="rounded-[28px] border border-border bg-card p-4 text-sm">
           <p className="font-semibold">Couldn&apos;t load your sales</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => dashboard.refetch()}>
             Try again
           </Button>
         </section>
       )}
+      </div>
 
       <ResponsiveSheet open={selling} onOpenChange={setSelling} title="New sale" description="Pick what your customer wants.">
         <div className="pb-2">
@@ -337,12 +349,12 @@ function ShopCard({ profile, onEdit }: { profile: AgentProfile; onEdit: () => vo
         <Store className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 truncate font-display text-xl font-bold tracking-tight">
+        <p className="flex items-center gap-1.5 truncate font-display text-xl font-semibold tracking-[-0.04em]">
           <span className="truncate">{profile.shopName}</span>
           {profile.basis === "verified" ? (
             <BadgeCheck aria-label="Verified on QIE ID" className="size-4 shrink-0 text-success-ink" />
           ) : (
-            <Gem aria-label="Paid .qie name" className="size-4 shrink-0 text-forest dark:text-lime" />
+            <Gem aria-label="Paid .qie name" className="size-4 shrink-0 text-success-ink" />
           )}
         </p>
         <p className="truncate text-sm text-muted-foreground">
@@ -371,7 +383,7 @@ function FloatCard() {
         {total === null || balances.isLoading ? (
           <Skeleton className="my-0.5 h-7 w-28" />
         ) : (
-          <p className="amount font-display text-2xl font-extrabold tracking-tight">{formatNaira(Math.floor(total))}</p>
+          <p className="amount font-display text-2xl font-semibold tracking-[-0.04em]">{formatNaira(Math.floor(total))}</p>
         )}
         <p className={cn("text-xs", low ? "" : "text-muted-foreground")}>Your QIE and QUSDC, at today&apos;s price</p>
       </div>
@@ -409,7 +421,7 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: "su
   return (
     <div className="rounded-2xl border border-border p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("amount mt-0.5 truncate font-display text-lg font-bold tracking-tight", tone === "success" && "text-success-ink")}>
+      <p className={cn("amount mt-0.5 truncate font-display text-lg font-semibold tracking-[-0.04em]", tone === "success" && "text-success-ink")}>
         {value}
       </p>
     </div>
@@ -459,7 +471,7 @@ function ExportCard({ days }: { days: AgentDashboard["days"] }) {
     { label: "Everything", from: null, to: null },
   ];
   return (
-    <section aria-labelledby="export" className="space-y-2 rounded-3xl border border-border p-4">
+    <section aria-labelledby="export" className="space-y-2 rounded-[28px] border border-border bg-card p-4">
       <h2 id="export" className="flex items-center gap-2 font-semibold">
         <Download className="size-4" /> Sales report (CSV)
       </h2>
@@ -485,7 +497,7 @@ function StorefrontCard({ profile, data }: { profile: AgentProfile; data: AgentD
   const share = Math.round(AGENT.shopShare * 100);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   return (
-    <section aria-labelledby="storefront" className="space-y-3 rounded-3xl border border-border p-4">
+    <section aria-labelledby="storefront" className="space-y-3 rounded-[28px] border border-border bg-card p-4">
       <div>
         <h2 id="storefront" className="font-semibold">
           Your page

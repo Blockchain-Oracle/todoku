@@ -68,10 +68,10 @@ export function SupportCard({ view }: { view: OrderView }) {
   const thread = threads.data?.[0];
 
   return (
-    <section id="support" aria-label="Support" className="rounded-3xl border border-border p-5">
+    <section id="support" aria-label="Support" className="rounded-[28px] border border-border bg-card p-5">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-wash">
-          <LifeBuoy className="size-5 text-forest dark:text-lime" />
+          <LifeBuoy className="size-5 text-success-ink" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{thread ? "Your report" : "Something wrong?"}</p>

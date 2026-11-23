@@ -208,7 +208,12 @@ export async function scorecard(): Promise<Scorecard> {
       const f = d + num(r.refunded);
       return {
         id: String(r.service_id),
-        name: service?.name ?? String(r.service_id),
+        // "MTN" sells both airtime and data: name the kind so the two rows read apart.
+        name: service
+          ? service.kind === "airtime" || service.kind === "data"
+            ? `${service.name} ${service.kind}`
+            : service.name
+          : String(r.service_id),
         logo: service?.logo ?? null,
         orders: num(r.orders),
         delivered: d,
