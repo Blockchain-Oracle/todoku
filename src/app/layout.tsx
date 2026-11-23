@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { RefCapture } from "@/components/ref-capture";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import "./globals.css";
@@ -37,6 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh flex flex-col">
         <ThemeProvider>
           <TooltipProvider>{children}</TooltipProvider>
+          {/* Invite links work on any page; read in the browser only. */}
+          <Suspense fallback={null}>
+            <RefCapture />
+          </Suspense>
         </ThemeProvider>
       </body>
     </html>

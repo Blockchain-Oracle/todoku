@@ -78,7 +78,11 @@ export const wallets = pgTable("wallets", {
   isPaidId: boolean("is_paid_id").notNull().default(false),
   verifiedUntil: timestamp("verified_until", { withTimezone: true }),
   identityCheckedAt: timestamp("identity_checked_at", { withTimezone: true }),
+  /** Who invited this wallet (C21): set once, on its first released order, never changed. */
   referrer: text("referrer"),
+  referredAt: timestamp("referred_at", { withTimezone: true }),
+  /** This wallet's own invite code (`/?ref=<code>`), made the first time it opens Rewards. */
+  refCode: text("ref_code").unique(),
   firstSeenAt: createdAt(),
 });
 
@@ -362,3 +366,52 @@ export const beneficiaries = pgTable(
     index("beneficiaries_wallet_idx").on(t.wallet, t.lastUsedAt),
   ],
 );
+
+// ── Rewards (C12 cashback, C21 referral) ───────────────────────────────────────────────────────
+
+/**
+ * Every reward earned, one row per order × kind × wallet. Amounts are fixed in QIE when earned (at that minute's
+ * price). `pending` rows are sent together per wallet by the payout job; a reversal adds a negative row that is
+ * netted against the next payout.
+ */
+export const rewards = pgTable(
+  "rewards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    wallet: text("wallet").notNull(),
+    /** cashback | referral | cashback_reversal | referral_reversal */
+    kind: text("kind").notNull(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    amountLocal: numeric("amount_local", { precision: 14, scale: 2 }).notNull(),
+    currency: text("currency").notNull(),
+    /** QIE in wei, negative for a reversal. */
+    amountWei: numeric("amount_wei", { precision: 78, scale: 0 }).notNull(),
+    multiplier: numeric("multiplier", { precision: 4, scale: 2 }),
+    /** pending | sending | sent | void (reversed before it was sent) | skipped (cap reached) */
+    status: text("status").notNull().default("pending"),
+    note: text("note"),
+    payoutId: uuid("payout_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("rewards_order_kind_wallet_uidx").on(t.orderId, t.kind, t.wallet),
+    index("rewards_wallet_idx").on(t.wallet, t.createdAt),
+    index("rewards_pending_idx").on(t.status, t.wallet),
+  ],
+);
+
+/** One QIE transfer from the rewards wallet, paying all of a wallet's pending rewards at once. */
+export const rewardPayouts = pgTable("reward_payouts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  wallet: text("wallet").notNull(),
+  amountWei: numeric("amount_wei", { precision: 78, scale: 0 }).notNull(),
+  /** sending | sent | failed (stopped retrying; an operator looks) */
+  status: text("status").notNull().default("sending"),
+  attempts: integer("attempts").notNull().default(0),
+  txHash: text("tx_hash"),
+  createdAt: createdAt(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+});
+

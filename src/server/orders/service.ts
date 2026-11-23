@@ -17,6 +17,9 @@ import { isNgPhoneService, normalizeNgPhone, isValidNgPhone } from "@/lib/phone"
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { type RateCurrency, currentRate, localToMicroQusdc } from "@/server/rates";
+import { localToQieWei, qiePerUsd } from "@/server/rates/qie";
+import { type Tier, cashbackLocal, commissionLocal, tierFor } from "@/server/rewards/math";
+import { canBeReferred, resolveRef } from "@/server/rewards/referral";
 
 import {
   GuardError,
@@ -53,6 +56,8 @@ export interface QuoteRequest {
   /** `demo_line`: a gift to the Todoku demo line (C22); the server fills in the service, number and amount. */
   surface: "web" | "agent" | "pay_link" | "telegram" | "mcp" | "demo_line";
   confirmRepeat?: boolean;
+  /** The invite link the payer arrived with (`?ref=`), a code or a `.qie` name (C21). */
+  ref?: string;
 }
 
 export type QuoteErrorCode =
@@ -97,6 +102,8 @@ export interface QuoteResult {
   holderMasked: string | null;
   planName: string | null;
   rate: { localPerUsd: number; source: string };
+  /** QIE back after delivery (C12): the estimate at today's price, with the QIE ID multiplier applied. */
+  cashback: { local: number; qieWei: string | null; multiplier: number; tier: Tier } | null;
 }
 
 const CURRENCY_BY_COUNTRY: Record<ServiceEntry["country"], RateCurrency> = {
@@ -306,9 +313,29 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     expiry: BigInt(expiry),
   });
 
+  // Rewards (C12, C21): the tier is fixed now so the preview and the payout agree; the invite is checked again on
+  // release (only a new wallet's first order can record it).
+  const tier = tierFor(identity);
+  const commission = commissionLocal(
+    { commission: service.commission, commissionCap: service.commissionCap ?? null, commissionFlat: service.commissionFlat ?? null },
+    amountLocal,
+  );
+  const cashbackNaira = cashbackLocal(commission, tier.multiplier);
+  let cashbackWei: bigint | null = null;
+  try {
+    cashbackWei = cashbackNaira > 0 ? localToQieWei(cashbackNaira, rate.localPerUsd, await qiePerUsd()) : 0n;
+  } catch {
+    cashbackWei = null; // The preview just shows naira.
+  }
+  // An invite only matters for a wallet that has never paid: don't look it up otherwise.
+  const referrer = req.ref && (await canBeReferred(payer)) ? await resolveRef(req.ref).catch(() => null) : null;
+  const ref = referrer && referrer.address.toLowerCase() !== payer.toLowerCase() ? referrer.address.toLowerCase() : null;
+
   const terms = {
     rate: { localPerUsd: rate.localPerUsd, marginBps: rate.marginBps, source: rate.source },
     limits: { verified: identity.verified },
+    rewards: { multiplier: tier.multiplier, tier: tier.tier },
+    ref,
     commission: service.commission,
     commissionCap: service.commissionCap ?? null,
     commissionFlat: service.commissionFlat ?? null,
@@ -373,6 +400,10 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     holderMasked,
     planName,
     rate: { localPerUsd: rate.localPerUsd, source: rate.source },
+    cashback:
+      cashbackNaira > 0
+        ? { local: cashbackNaira, qieWei: cashbackWei?.toString() ?? null, multiplier: tier.multiplier, tier: tier.tier }
+        : null,
   };
 }
 

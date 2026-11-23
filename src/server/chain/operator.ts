@@ -27,13 +27,23 @@ import { activeChainId } from "./network";
 const HELD = 1; // TodokuEscrow.Status.Held
 const RECEIPT_TIMEOUT_MS = 90_000;
 
-type Lane = "operator" | "feed";
+export type Lane = "operator" | "feed" | "rewards";
 
 function account(lane: Lane = "operator") {
   const env = serverEnv();
+  if (lane === "rewards") {
+    // Cashback and referral payouts only ever come from the rewards wallet's capped float (D21), never the operator.
+    if (!env.REWARDS_KEY) throw new Error("REWARDS_KEY is not configured");
+    return privateKeyToAccount(env.REWARDS_KEY as Hex);
+  }
   const key = lane === "feed" && env.FEED_KEY ? env.FEED_KEY : env.OPERATOR_KEY;
   if (!key) throw new Error("OPERATOR_KEY is not configured");
   return privateKeyToAccount(key as Hex);
+}
+
+/** The address a lane signs from (the rewards wallet's balance is what payouts can spend). */
+export function laneAddress(lane: Lane): Address {
+  return account(lane).address;
 }
 
 function escrowAddress(): Address {
@@ -193,12 +203,15 @@ async function signAndStore(input: {
   refId: string;
   to: Address;
   data: Hex;
+  /** QIE sent with the call (reward payouts). */
+  value?: bigint;
 }): Promise<TxRow> {
   const client = publicClient();
   const { signer, to, data } = input;
+  const value = input.value ?? 0n;
   // Simulate first: a paused contract or a missing role reverts here, before anything is signed.
-  await client.call({ account: signer.address, to, data });
-  const estimate = await client.estimateGas({ account: signer.address, to, data });
+  await client.call({ account: signer.address, to, data, value });
+  const estimate = await client.estimateGas({ account: signer.address, to, data, value });
   const nonce = await client.getTransactionCount({ address: signer.address, blockTag: "pending" });
 
   const rawTx = await signer.signTransaction({
@@ -206,6 +219,7 @@ async function signAndStore(input: {
     chainId: activeChainId(),
     to,
     data,
+    value,
     nonce,
     gas: (estimate * BigInt(Math.round(CHAIN.gasLimitMultiplier * 100))) / 100n,
     maxFeePerGas: parseGwei(String(CHAIN.maxFeePerGasGwei)),
@@ -229,15 +243,19 @@ async function signAndStore(input: {
 }
 
 /**
- * Any other operator-signed call (the naira feed's `updateAnswer`), on the same lane as release and refund: one
- * signer lock, stored before broadcast, rebroadcast after a crash, and never sent twice for the same `refId`.
+ * Any other server-signed transaction (the naira feed's `updateAnswer`, reward payouts): one signer lock, stored
+ * before broadcast, rebroadcast after a crash, and never sent twice for the same `purpose` + `refId`.
  */
 export async function sendOperatorTx(input: {
   purpose: string;
   refId: string;
   to: Address;
   data: Hex;
-  /** `feed` signs with FEED_KEY when set: its own nonce and lock, apart from release and refund. */
+  value?: bigint;
+  /**
+   * `feed` signs with FEED_KEY when set and `rewards` with REWARDS_KEY: each its own nonce and lock, apart from
+   * release and refund.
+   */
   lane?: Lane;
 }): Promise<{ status: "confirmed" | "skipped"; txHash?: string }> {
   const escrow = escrowAddress();
@@ -259,7 +277,15 @@ export async function sendOperatorTx(input: {
         .set({ refId: `${input.refId}#${existing.nonce}` })
         .where(eq(chainTxs.id, existing.id));
     }
-    const row = await signAndStore({ signer, lane, purpose: input.purpose, refId: input.refId, to: input.to, data: input.data });
+    const row = await signAndStore({
+      signer,
+      lane,
+      purpose: input.purpose,
+      refId: input.refId,
+      to: input.to,
+      data: input.data,
+      value: input.value,
+    });
     const status = await settle(row, escrow);
     if (status === "reverted") throw new Error(`${input.purpose} ${input.refId} reverted (tx ${row.txHash})`);
     return { status: "confirmed", txHash: row.txHash };

@@ -9,6 +9,7 @@ import { activeNetwork } from "@/server/chain/network";
 import { db } from "@/server/db/client";
 import { deliveries, orderEvents } from "@/server/db/schema";
 import type { DeliveryDetails } from "@/server/providers/vtpass/outcome";
+import { cashbackForOrder } from "@/server/rewards";
 
 import { ESCROWED_STATUSES, type OrderStatus, TERMINAL_STATUSES } from "./machine";
 import type { OrderRow } from "./transition";
@@ -70,12 +71,14 @@ export interface OrderView {
   quantity: number | null;
   /** Receipt details from the DisCo (units, debt taken, tariff); never the token. */
   details: DeliveryDetails | null;
+  /** The payer's QIE back on this order (C12), once the order is released. */
+  cashback: Awaited<ReturnType<typeof cashbackForOrder>>;
   tx: { pay: string | null; settle: string | null };
   events: { status: string; at: string }[];
 }
 
 export async function orderView(order: OrderRow): Promise<OrderView> {
-  const [events, [delivery]] = await Promise.all([
+  const [events, [delivery], cashback] = await Promise.all([
     db()
       .select({ status: orderEvents.toStatus, at: orderEvents.at })
       .from(orderEvents)
@@ -83,6 +86,7 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
       .orderBy(asc(orderEvents.at), asc(orderEvents.id)),
     // The newest attempt carries the outcome (earlier ones were refused as duplicates and bought nothing).
     db().select().from(deliveries).where(eq(deliveries.orderId, order.id)).orderBy(desc(deliveries.createdAt)).limit(1),
+    order.status === "released" || order.status === "reversed" ? cashbackForOrder(order.id, order.payer) : Promise.resolve(null),
   ]);
 
   const status = order.status as OrderStatus;
@@ -129,6 +133,7 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     subscriptionType: order.subscriptionType,
     quantity: order.quantity,
     details: (delivery?.details as DeliveryDetails | null) ?? null,
+    cashback,
     tx: {
       pay: order.payTxHash ? explorerTxUrl(network, order.payTxHash) : null,
       settle: order.settledTxHash ? explorerTxUrl(network, order.settledTxHash) : null,

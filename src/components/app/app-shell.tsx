@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, Plus, ReceiptText, UserRound } from "lucide-react";
+import { Gift, Home, Plus, ReceiptText, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,6 +21,7 @@ import { AddressAvatar, IdentityBadges, IdentityName } from "./identity";
 const TABS = [
   { href: "/app", label: "Home", icon: Home },
   { href: "/app/orders", label: "Orders", icon: ReceiptText },
+  { href: "/app/rewards", label: "Rewards", icon: Gift },
   { href: "/app/get-qie", label: "Get QIE", icon: Plus },
   { href: "/app/account", label: "Account", icon: UserRound },
 ] as const;
@@ -74,12 +75,12 @@ function DesktopNav() {
 
 function DesktopNavFrame({ pathname }: { pathname: string | null }) {
   return (
-    <nav className="ml-4 hidden items-center gap-1 md:flex">
+    <nav className="ml-4 hidden items-center gap-0.5 md:flex">
       {TABS.map((tab) => (
         <Link
           key={tab.href}
           href={tab.href}
-          className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
             pathname && isActive(pathname, tab.href)
               ? "bg-secondary text-secondary-foreground"
               : "text-muted-foreground hover:text-foreground"

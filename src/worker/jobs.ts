@@ -2,6 +2,7 @@ import type { PgBoss } from "pg-boss";
 
 import { runOperatorJob } from "@/server/chain/operator";
 import { publishFeedIfDue } from "@/server/rates/feed";
+import { accrueMissedRewards, payoutRewards } from "@/server/rewards";
 import { requery, vend } from "@/server/delivery";
 import { type OperatorJob, QUEUES, type RequeryJob, type VendJob, ensureQueues } from "@/server/jobs/queues";
 import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "@/server/system/timed";
@@ -56,8 +57,17 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   await boss.work(QUEUES.solvency, logged(QUEUES.solvency, () => checkSolvency().then(() => null)));
 
   await boss.work(QUEUES.feed, logged(QUEUES.feed, () => publishFeedIfDue().then((r) => (r.published ? r : null))));
+  await boss.work(
+    QUEUES.rewards,
+    logged(QUEUES.rewards, async () => {
+      const missed = await accrueMissedRewards();
+      const payout = await payoutRewards();
+      // Quiet when there was nothing to do.
+      return missed || ("sent" in payout && (payout.sent || payout.waiting)) ? { missed, ...payout } : null;
+    }),
+  );
 
-  for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency]) {
+  for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency, QUEUES.rewards]) {
     await boss.schedule(name, EVERY_MINUTE);
   }
   await boss.schedule(QUEUES.feed, EVERY_FIVE_MINUTES);

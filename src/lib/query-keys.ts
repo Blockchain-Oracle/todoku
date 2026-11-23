@@ -1,12 +1,14 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { parseEther } from "viem";
 
-import { BILLS, POLLING } from "@/config/constants";
+import { BILLS, POLLING, REWARDS } from "@/config/constants";
 import type { VerifyResult } from "@/lib/bills";
 import type { PlanView } from "@/lib/plans";
 import type { Beneficiary, Prefill } from "@/server/beneficiaries";
 import type { DemoLineInfo } from "@/server/demo-line";
 import type { HistoryFilter, HistoryPage } from "@/server/orders/history";
 import type { OrderView } from "@/server/orders/view";
+import type { RewardsSummary } from "@/server/rewards";
 import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
 
 /**
@@ -194,3 +196,17 @@ export const secretQuery = (orderId: string, wallet: string | undefined, enabled
     retry: noRetryWhenSignedOut,
     staleTime: Number.POSITIVE_INFINITY,
   });
+
+/** The signed-in wallet's cashback, referrals and tier (C12, C21). */
+export const rewardsQuery = (wallet: string | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["rewards", wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<RewardsSummary>("/api/rewards"),
+    enabled: enabled && Boolean(wallet),
+    retry: noRetryWhenSignedOut,
+    staleTime: 15_000,
+    // A payout lands within a minute of delivery: keep the page fresh while something is on its way.
+    refetchInterval: (query) =>
+      query.state.data && BigInt(query.state.data.pending.wei) >= parseEther(String(REWARDS.minPayoutQie)) ? 10_000 : false,
+  });
+

@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronRight, Gift, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useConnection } from "wagmi";
 
@@ -39,6 +39,7 @@ export function HomeScreen() {
       {status === "connected" ? <ConnectedTop /> : <Welcome />}
       <ServiceGrid />
       {status === "connected" ? <YourActivity /> : null}
+      <RewardsCard />
       <TryCard />
       <PromiseNote />
     </div>
@@ -153,3 +154,23 @@ function PromiseNote() {
     </section>
   );
 }
+
+/** Home → Rewards (C12, C21): what every bill earns, and inviting. */
+function RewardsCard() {
+  return (
+    <Link
+      href="/app/rewards"
+      className="group flex items-center gap-3 rounded-3xl border border-border p-4 transition-colors hover:bg-muted"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-lime text-forest">
+        <Gift className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">QIE back on every bill</span>
+        <span className="block text-sm text-muted-foreground">Up to 2× with a verified QIE ID. Invite friends to earn more.</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+

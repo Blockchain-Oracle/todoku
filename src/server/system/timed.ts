@@ -13,6 +13,7 @@ import { ESCROWED_STATUSES } from "@/server/orders/machine";
 import { transitionOrder } from "@/server/orders/transition";
 import { isVtpassConfigured, parseBalance, vtpass } from "@/server/providers/vtpass/client";
 import { refreshRate } from "@/server/rates";
+import { sampleQiePrice } from "@/server/rates/qie";
 
 /** The worker's timed jobs (pg-boss schedules). Each is safe to run twice or late. */
 
@@ -82,6 +83,8 @@ export async function sweep(): Promise<Record<string, number>> {
 export async function refreshRates(): Promise<void> {
   // Naira first; Kenya/Ghana/South Africa join when the Fonbnk route is switched on (S14).
   await refreshRate("NGN");
+  // A QIE price sample a minute: rewards are priced from the median, which a brief pool move can't shift.
+  await sampleQiePrice().catch((error) => console.warn("[rates] QIE price sample failed", error instanceof Error ? error.message : error));
 }
 
 /** The provider balance behind the float breaker (D8). Also closes an automatic breaker once money is back. */

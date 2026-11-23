@@ -93,3 +93,15 @@ export async function identityFor(address: Address): Promise<Identity> {
     };
   }
 }
+
+/** The wallet that owns a `.qie` name (QIE ID public lookup), or null when nobody does. */
+export async function ownerOfQieName(name: string): Promise<Address | null> {
+  if (!/^[a-z0-9-]+\.qie$/i.test(name)) return null;
+  try {
+    const { status, body } = await getJson(`/lookup/${encodeURIComponent(name.toLowerCase())}`);
+    const owner = (body as { data?: { owner?: string } } | null)?.data?.owner;
+    return status === 200 && owner && /^0x[0-9a-fA-F]{40}$/.test(owner) ? (owner as Address) : null;
+  } catch {
+    return null;
+  }
+}

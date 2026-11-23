@@ -387,7 +387,9 @@ export async function applyOutcome(deliveryId: string, outcome: VtpassOutcome): 
     case "failed":
     case "reversed": {
       if (outcome.kind === "reversed" && order.status === "released") {
-        await transitionOrder({ orderId: order.id, from: ["released"], to: "reversed", actor: "provider", detail });
+        const reversed = await transitionOrder({ orderId: order.id, from: ["released"], to: "reversed", actor: "provider", detail });
+        // Rewards on an order that ends up refunded are voided, or taken back from the next payout if already sent.
+        if (reversed) await (await import("@/server/rewards")).offsetRewards(order.id);
         console.error(`[delivery] order ${order.id} reversed after release: refund it from the treasury`);
         return;
       }

@@ -3,7 +3,7 @@ import { type Hex, type Log, parseEventLogs } from "viem";
 
 import { db } from "@/server/db/client";
 import { chainEvents, orders, refunds } from "@/server/db/schema";
-import { enqueueVend } from "@/server/jobs/queues";
+import { enqueueRewardsPayout, enqueueVend } from "@/server/jobs/queues";
 import { type OrderStatus, canTransition } from "@/server/orders/machine";
 import { type OrderPatch, type Tx, transitionOrder } from "@/server/orders/transition";
 
@@ -183,7 +183,13 @@ async function handle(tx: Tx, event: StoredEvent, after: AfterCommit[]): Promise
         console.error(`[escrow] order ${order.id} released on chain after the provider failed it: refund from the treasury`);
         return;
       }
-      await transitionOrder({ orderId: order.id, from: ["delivered"], to: "released", actor, detail, patch: settled }, tx);
+      const released = await transitionOrder(
+        { orderId: order.id, from: ["delivered"], to: "released", actor, detail, patch: settled },
+        tx,
+      );
+      // Cashback and referral are earned once the money is released, never before (C12, C21). The payout job works
+      // them out and sends them, outside the operator's signing lock.
+      if (released) after.push(() => enqueueRewardsPayout());
       return;
     }
 

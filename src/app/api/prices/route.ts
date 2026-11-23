@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 
-import { quoteQieForExactQusdc } from "@/server/chain/qiedex";
 import { currentRate } from "@/server/rates";
+import { qiePerUsd } from "@/server/rates/qie";
 
 /**
  * GET /api/prices: what the home screen needs to show balances in naira. The naira rate is the same reference
@@ -15,11 +15,10 @@ export async function GET() {
   await connection();
   if (cached && Date.now() - cached.at < CACHE_MS) return Response.json(cached.body);
   try {
-    const [rate, qie] = await Promise.all([currentRate("NGN"), quoteQieForExactQusdc(1_000_000n)]);
-    const qiePerUsd = Number(qie.amountInWei) / 1e18;
+    const [rate, qie] = await Promise.all([currentRate("NGN"), qiePerUsd()]);
     const body = {
       ngnPerUsd: rate.localPerUsd,
-      qieUsd: qiePerUsd > 0 ? 1 / qiePerUsd : 0,
+      qieUsd: qie > 0 ? 1 / qie : 0,
       source: { ngn: rate.source, qie: "qiedex" },
       at: new Date().toISOString(),
     };

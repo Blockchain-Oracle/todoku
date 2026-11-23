@@ -196,10 +196,43 @@ export const POLLING = {
 
 // ── Rewards (D10, C21) ───────────────────────────────────────────────────────────────────────────
 export const REWARDS = {
+  /**
+   * Cashback is a share of what Todoku earns on the order (the provider's commission), so it can never cost more
+   * than the order makes: 25% at 1×, up to 50% for a verified QIE ID.
+   */
+  cashbackShare: 0.25,
   /** Cashback multipliers by QIE ID tier. */
   tierMultiplier: { default: 1, paidId: 1.5, verified: 2 },
-  /** Share of the business's revenue on a referred order paid to the referrer. */
+  /** Share of the business's revenue on a referred order paid to the referrer (Conta's 25% is the reference). */
   referralShare: 0.25,
+  /** Most one order can earn, per reward, in naira. */
+  perOrderMaxLocal: 500,
+  /** Most one wallet can earn in a rolling 24 hours (cashback and referrals together), in naira. */
+  perWalletDailyLocal: 2_000,
+  /** The whole programme's budget for a rolling 24 hours, in naira. */
+  programDailyLocal: 50_000,
+  /**
+   * The same caps in QIE, a hard ceiling whatever the price does (at ~₦230 per QIE: ₦2,000 ≈ 9 QIE, ₦50,000 ≈ 220).
+   */
+  perWalletDailyQie: 15,
+  programDailyQie: 400,
+  /** Rewards are priced from the median QIE price over this window (or the live price, if it gives fewer QIE). */
+  priceWindowMinutes: 30,
+  /** A referral pays on the friend's orders for this long after they joined. */
+  referralWindowDays: 180,
+  /** A payout that fails this many times stops retrying and waits for an operator. */
+  payoutMaxAttempts: 5,
+  /** `.qie` invite names looked up with QIE ID per minute, server-wide (its API allows 30 per minute per IP). */
+  nameLookupsPerMinute: 10,
+  /** A wallet's rewards are sent together once they add up to this much QIE (gas is ~0.00003 QIE). */
+  minPayoutQie: 0.001,
+  /** QIE the rewards wallet keeps back for its own gas. */
+  gasReserveQie: 0.05,
+  /** Referral codes: length and alphabet (no 0/O or 1/I/L to misread). */
+  refCodeLength: 7,
+  refCodeAlphabet: "abcdefghjkmnpqrstuvwxyz23456789",
+  /** How long a referral link is remembered on the device before the first payment. */
+  refRememberDays: 30,
   /** Gas drip for a first-time drop claimer, in QIE. */
   gasDripQie: 0.01,
 } as const;

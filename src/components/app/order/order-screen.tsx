@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Hourglass, RotateCw, Share2, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Gift, Hourglass, RotateCw, Share2, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { encodeFunctionData, type Hex } from "viem";
@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/use-now";
 import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
-import { formatNaira, shortAddress } from "@/lib/format";
+import { formatNaira, formatToken, shortAddress } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
 import { orderDetail, orderTimeline, orderTitle, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { orderQuery } from "@/lib/query-keys";
@@ -135,6 +135,7 @@ function FinishedTop({ view }: { view: OrderView }) {
   return (
     <div className="space-y-3">
       <ReceiptTicket view={view} payerName={payerName} qieSymbol={qieSymbol} qusdcSymbol={qusdcSymbol} />
+      {isPayer && view.cashback ? <CashbackLine cashback={view.cashback} /> : null}
       <div className="grid grid-cols-2 gap-2">
         <ShareButton view={view} />
         <Button asChild variant="secondary" size="lg">
@@ -154,6 +155,33 @@ function FinishedTop({ view }: { view: OrderView }) {
 }
 
 const DELIVERED = new Set(["released", "delivered_after_refund"]);
+
+/** QIE back on this order (C12), and the way to earn more by inviting (C21 "share and earn"). */
+function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"]> }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-wash p-3 text-sm">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lime text-forest">
+        <Gift className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          +{formatToken(BigInt(cashback.amountWei), 18, 4)} {qieSymbol} back
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {cashback.status === "sent" ? "Sent to your wallet" : "On its way to your wallet"} ·{" "}
+          <Link href="/app/rewards" className="font-semibold text-foreground underline-offset-4 hover:underline">
+            Invite friends, earn more
+          </Link>
+        </p>
+      </div>
+      {cashback.txUrl ? (
+        <a href={cashback.txUrl} target="_blank" rel="noreferrer" aria-label="See the reward on the explorer" className="shrink-0">
+          <ArrowUpRight className="size-4" />
+        </a>
+      ) : null}
+    </div>
+  );
+}
 
 const subscribeNothing = () => () => {};
 

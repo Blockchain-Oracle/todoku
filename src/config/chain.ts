@@ -111,6 +111,8 @@ export const QIE_APIS = {
   qieLend: "https://api.qielend.qie.digital",
   /** QIE ID keyless public API: lookup, resolution, verified (30 requests per minute per IP). */
   qieId: "https://sdk-live.qie.digital",
+  /** QIE ID app: claim a .qie name, buy a premium one, verify (KYC). */
+  qieIdApp: "https://id.qie.digital",
 } as const;
 
 /** QIE Wallet announces itself through EIP-6963 with this reverse-DNS id. */

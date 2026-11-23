@@ -24,6 +24,8 @@ const body = z.object({
   confirmRepeat: z.boolean().optional(),
   /** Try it from anywhere (C22): gift to the server's demo line; serviceId and recipient are ignored. */
   demoLine: z.boolean().optional(),
+  /** The invite link the payer arrived with (C21). */
+  ref: z.string().max(64).optional(),
 });
 
 const STATUS: Record<string, number> = {

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { erc20Abi } from "viem";
 import { useConnection, useReadContract } from "wagmi";
 
+import { storedRef } from "@/components/ref-capture";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAY, QUOTE } from "@/config/constants";
@@ -145,7 +146,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
     queryFn: () =>
       requestQuote(
         demoLine
-          ? { payer: address, demoLine: true, asset }
+          ? { payer: address, demoLine: true, asset, ref: storedRef()?.code }
           : {
               payer: address,
               serviceId: service.id,
@@ -158,6 +159,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
               contactPhone: bill?.contactPhone,
               asset,
               confirmRepeat,
+              ref: storedRef()?.code,
             },
       ),
     enabled: Boolean(address),
@@ -234,6 +236,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         </div>
         <dl className="mt-3 space-y-1.5 text-sm">
           <Row label="Fee" value="Free" />
+          {q?.cashback ? <Row label="QIE back after delivery" value={<CashbackValue cashback={q.cashback} />} /> : null}
           {q ? (
             asset === "QIE" ? (
               <>
@@ -421,6 +424,20 @@ function failureTitle(code: string, word: string): string {
     default:
       return "Couldn't get a price";
   }
+}
+
+/** "≈ 0.032 QIE · 2×": what comes back after delivery (C12), with the QIE ID multiplier when it's above 1×. */
+function CashbackValue({ cashback }: { cashback: NonNullable<Quote["cashback"]> }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-success-ink">
+      {cashback.qieWei ? `≈ ${formatToken(BigInt(cashback.qieWei), 18, 4)} ${qieSymbol}` : `${formatNaira(cashback.local)} in ${qieSymbol}`}
+      {cashback.multiplier > 1 ? (
+        <span className="rounded-full bg-success px-1.5 py-0.5 text-[11px] font-semibold text-success-foreground">
+          {cashback.multiplier}×
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
