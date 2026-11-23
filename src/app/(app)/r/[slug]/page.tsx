@@ -8,7 +8,7 @@ import { OrderTimeline } from "@/components/app/order/order-timeline";
 import { ReceiptTicket } from "@/components/app/order/receipt-ticket";
 import { Button } from "@/components/ui/button";
 import { formatNaira, shortAddress } from "@/lib/format";
-import { orderTimeline, orderTitle, statusLabel } from "@/lib/order-copy";
+import { orderTimeline, orderTitle, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { isTestnet, qieSymbol, qusdcSymbol } from "@/lib/network";
 import { identityFor } from "@/server/identity/qie-id";
 import { orderByReceiptSlug } from "@/server/orders/transition";
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${orderTitle(view)} · ${formatNaira(view.amountLocal)} · ${statusLabel(view.status).label}`;
   return {
     title,
-    description: `Paid with QIE on Todoku. ${statusLabel(view.status).label} to •••• ${view.recipientLast4}.`,
+    description: `Paid with QIE on Todoku. ${statusLabel(view.status).label} to ${recipientLabel(view)}.`,
     robots: { index: false },
   };
 }

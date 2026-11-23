@@ -27,8 +27,11 @@ import { activeChainId } from "./network";
 const HELD = 1; // TodokuEscrow.Status.Held
 const RECEIPT_TIMEOUT_MS = 90_000;
 
-function account() {
-  const key = serverEnv().OPERATOR_KEY;
+type Lane = "operator" | "feed";
+
+function account(lane: Lane = "operator") {
+  const env = serverEnv();
+  const key = lane === "feed" && env.FEED_KEY ? env.FEED_KEY : env.OPERATOR_KEY;
   if (!key) throw new Error("OPERATOR_KEY is not configured");
   return privateKeyToAccount(key as Hex);
 }
@@ -171,40 +174,95 @@ export async function runOperatorJob(job: OperatorJob): Promise<OperatorResult> 
             args: [order.chainOrderId as Hex, job.reason ?? REFUND_REASON.providerFailed],
           });
 
-    // Simulate first: a paused escrow or a missing role reverts here, before anything is signed.
-    await client.call({ account: signer.address, to: escrow, data });
-    const estimate = await client.estimateGas({ account: signer.address, to: escrow, data });
-    const nonce = await client.getTransactionCount({ address: signer.address, blockTag: "pending" });
-
-    const rawTx = await signer.signTransaction({
-      type: "eip1559",
-      chainId: activeChainId(),
-      to: escrow,
-      data,
-      nonce,
-      gas: (estimate * BigInt(Math.round(CHAIN.gasLimitMultiplier * 100))) / 100n,
-      maxFeePerGas: parseGwei(String(CHAIN.maxFeePerGasGwei)),
-      maxPriorityFeePerGas: parseGwei(String(CHAIN.maxPriorityFeePerGasGwei)),
-    });
-
-    const [row] = await db()
-      .insert(chainTxs)
-      .values({
-        lane: "operator",
-        purpose: job.action,
-        refId: order.id,
-        signer: signerAddress,
-        nonce,
-        rawTx,
-        txHash: keccak256(rawTx),
-        status: "signed",
-      })
-      .returning();
-
+    const row = await signAndStore({ signer, purpose: job.action, refId: order.id, to: escrow, data });
     const status = await settle(row, escrow);
     if (status === "reverted") throw new Error(`${job.action} reverted for order ${order.id} (tx ${row.txHash})`);
     console.log(`[operator] ${job.action} confirmed for order ${order.id} (tx ${row.txHash})`);
     return "confirmed";
+  });
+}
+
+/**
+ * Simulates, signs and stores one operator transaction (the caller holds the signer lock). Nothing is broadcast
+ * here: the stored row is what `settle` sends, so a crash between the two is recovered by `flushPending`.
+ */
+async function signAndStore(input: {
+  signer: ReturnType<typeof account>;
+  lane?: Lane;
+  purpose: string;
+  refId: string;
+  to: Address;
+  data: Hex;
+}): Promise<TxRow> {
+  const client = publicClient();
+  const { signer, to, data } = input;
+  // Simulate first: a paused contract or a missing role reverts here, before anything is signed.
+  await client.call({ account: signer.address, to, data });
+  const estimate = await client.estimateGas({ account: signer.address, to, data });
+  const nonce = await client.getTransactionCount({ address: signer.address, blockTag: "pending" });
+
+  const rawTx = await signer.signTransaction({
+    type: "eip1559",
+    chainId: activeChainId(),
+    to,
+    data,
+    nonce,
+    gas: (estimate * BigInt(Math.round(CHAIN.gasLimitMultiplier * 100))) / 100n,
+    maxFeePerGas: parseGwei(String(CHAIN.maxFeePerGasGwei)),
+    maxPriorityFeePerGas: parseGwei(String(CHAIN.maxPriorityFeePerGasGwei)),
+  });
+
+  const [row] = await db()
+    .insert(chainTxs)
+    .values({
+      lane: input.lane ?? "operator",
+      purpose: input.purpose,
+      refId: input.refId,
+      signer: signer.address.toLowerCase(),
+      nonce,
+      rawTx,
+      txHash: keccak256(rawTx),
+      status: "signed",
+    })
+    .returning();
+  return row;
+}
+
+/**
+ * Any other operator-signed call (the naira feed's `updateAnswer`), on the same lane as release and refund: one
+ * signer lock, stored before broadcast, rebroadcast after a crash, and never sent twice for the same `refId`.
+ */
+export async function sendOperatorTx(input: {
+  purpose: string;
+  refId: string;
+  to: Address;
+  data: Hex;
+  /** `feed` signs with FEED_KEY when set: its own nonce and lock, apart from release and refund. */
+  lane?: Lane;
+}): Promise<{ status: "confirmed" | "skipped"; txHash?: string }> {
+  const escrow = escrowAddress();
+  const lane = input.lane ?? "operator";
+  const signer = account(lane);
+  const signerAddress = signer.address.toLowerCase();
+
+  return withSignerLock(signerAddress, async () => {
+    await flushPending(signerAddress, escrow);
+    const [existing] = await db()
+      .select()
+      .from(chainTxs)
+      .where(and(eq(chainTxs.purpose, input.purpose), eq(chainTxs.refId, input.refId)))
+      .limit(1);
+    if (existing?.status === "confirmed") return { status: "skipped", txHash: existing.txHash };
+    if (existing?.status === "reverted") {
+      await db()
+        .update(chainTxs)
+        .set({ refId: `${input.refId}#${existing.nonce}` })
+        .where(eq(chainTxs.id, existing.id));
+    }
+    const row = await signAndStore({ signer, lane, purpose: input.purpose, refId: input.refId, to: input.to, data: input.data });
+    const status = await settle(row, escrow);
+    if (status === "reverted") throw new Error(`${input.purpose} ${input.refId} reverted (tx ${row.txHash})`);
+    return { status: "confirmed", txHash: row.txHash };
   });
 }
 

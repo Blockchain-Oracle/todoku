@@ -30,6 +30,7 @@ export const KNOWN_SWITCHES = [
   { key: "kind:exam", label: "Exam PINs" },
   { key: "asset:QIE", label: "Paying with QIE" },
   { key: "asset:QUSDC", label: "Paying with QUSDC" },
+  { key: "surface:demo_line", label: "Gifts to the demo line" },
 ] as const;
 
 export interface OpsOrderRow {
@@ -45,14 +46,17 @@ export interface OpsOrderRow {
 }
 
 async function orderRows(where: ReturnType<typeof and>, limit = 50): Promise<OpsOrderRow[]> {
-  const rows = await db()
-    .select({ order: orders, delivery: deliveries })
-    .from(orders)
-    .leftJoin(deliveries, eq(deliveries.orderId, orders.id))
-    .where(where)
-    .orderBy(desc(orders.updatedAt))
-    .limit(limit);
-  return rows.map(({ order, delivery }) => ({
+  const orderList = await db().select().from(orders).where(where).orderBy(desc(orders.updatedAt)).limit(limit);
+  // The newest delivery attempt per order (after a 019 refusal an order has more than one).
+  const latest = orderList.length
+    ? await db()
+        .selectDistinctOn([deliveries.orderId])
+        .from(deliveries)
+        .where(inArray(deliveries.orderId, orderList.map((o) => o.id)))
+        .orderBy(deliveries.orderId, desc(deliveries.createdAt))
+    : [];
+  const byOrder = new Map(latest.map((d) => [d.orderId, d]));
+  return orderList.map((order) => ({ order, delivery: byOrder.get(order.id) ?? null })).map(({ order, delivery }) => ({
     id: order.id,
     status: order.status,
     service: serviceById(order.serviceId)?.name ?? order.serviceId,

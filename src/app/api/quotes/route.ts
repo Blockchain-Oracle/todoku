@@ -10,7 +10,7 @@ import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
 
 const body = z.object({
   payer: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
-  serviceId: z.string().min(1),
+  serviceId: z.string().min(1).optional(),
   recipient: z.string().max(32).optional(),
   amountLocal: z.number().positive().max(10_000_000).optional(),
   planCode: z.string().max(64).optional(),
@@ -20,6 +20,8 @@ const body = z.object({
   contactPhone: z.string().max(20).optional(),
   asset: z.enum(["QIE", "QUSDC"]),
   confirmRepeat: z.boolean().optional(),
+  /** Try it from anywhere (C22): gift to the server's demo line; serviceId and recipient are ignored. */
+  demoLine: z.boolean().optional(),
 });
 
 const STATUS: Record<string, number> = {
@@ -47,7 +49,11 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: { code: "bad_request", message: "Check the details and try again" } }, { status: 400 });
   }
   try {
-    const quote = await createQuote({ ...parsed.data, surface: "web" });
+    const { demoLine, ...rest } = parsed.data;
+    if (!demoLine && !rest.serviceId) {
+      return Response.json({ error: { code: "bad_request", message: "Choose a service" } }, { status: 400 });
+    }
+    const quote = await createQuote({ ...rest, serviceId: rest.serviceId ?? "", surface: demoLine ? "demo_line" : "web" });
     // The server's clock rides along, so the countdown is right even when the phone's clock is off.
     return Response.json({ quote, serverNow: Math.floor(Date.now() / 1000) });
   } catch (error) {

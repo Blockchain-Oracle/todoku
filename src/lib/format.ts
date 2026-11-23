@@ -19,3 +19,23 @@ export function formatToken(value: bigint, decimals: number, maxFraction?: numbe
 export function shortAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
+
+/** "8 s", "2.5 min", "1.4 h", "2 days": how long something took, at a precision people read at a glance. */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "–";
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s`;
+  const minutes = seconds / 60;
+  if (minutes < 60) return `${minutes < 10 ? Math.round(minutes * 10) / 10 : Math.round(minutes)} min`;
+  const hours = minutes / 60;
+  if (hours < 48) return `${Math.round(hours * 10) / 10} h`;
+  return `${Math.round(hours / 24)} days`;
+}
+
+/** "97%" or "99.4%" (one decimal only when it matters). */
+export function formatPercent(share: number | null | undefined): string {
+  if (share === null || share === undefined || !Number.isFinite(share)) return "–";
+  const pct = share * 100;
+  // Near 100% the decimal is the story (99.4% is not 99%); elsewhere whole numbers read cleaner.
+  const precise = pct >= 99 && pct < 100;
+  return `${precise ? Math.floor(pct * 10) / 10 : Math.round(pct)}%`;
+}

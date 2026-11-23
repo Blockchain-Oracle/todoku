@@ -20,6 +20,8 @@ export const QUEUES = {
   rates: "rates.refresh",
   float: "float.refresh",
   solvency: "escrow.solvency",
+  /** Publish the naira rate to the on-chain feed when it moved or went stale (C18). */
+  feed: "feed.publish",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -51,6 +53,7 @@ export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, "name">> = {
   [QUEUES.rates]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
   [QUEUES.float]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
   [QUEUES.solvency]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
+  [QUEUES.feed]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 180 },
 };
 
 let workerBoss: PgBoss | undefined;

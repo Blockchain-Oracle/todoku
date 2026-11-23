@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 import { formatNaira } from "@/lib/format";
-import { orderTitle, statusLabel } from "@/lib/order-copy";
+import { orderTitle, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { orderByReceiptSlug } from "@/server/orders/transition";
 import { orderView } from "@/server/orders/view";
 
@@ -61,7 +61,7 @@ export default async function ReceiptImage({ params }: { params: Promise<{ slug:
   const logo = view ? await logoDataUrl(view.service.logo) : null;
 
   const amount = view ? formatNaira(view.amountLocal) : "Receipt";
-  const line = view ? `${orderTitle(view)} to •••• ${view.recipientLast4}` : "Not found";
+  const line = view ? `${orderTitle(view)} to ${recipientLabel(view)}` : "Not found";
   const footLeft = "Paid with QIE · on the QIE blockchain";
   const footRight = "Delivered, or your money back";
   const [display, body] = await Promise.all([

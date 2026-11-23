@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -7,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { type NgNetwork, SERVICES, type ServiceEntry } from "@/config/services";
 import { formatNgPhone, isValidNgPhone, normalizeNgPhone } from "@/lib/phone";
 import { isTestnet } from "@/lib/network";
+import { demoLineQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
+import { SavedPhoneChips } from "../saved-recipients";
 import { OperatorLogo } from "./operator-logo";
 
 /**
@@ -40,7 +43,9 @@ export function PhoneStep({
   onNetwork: (network: NgNetwork) => void;
   onContinue: () => void;
 }) {
-  const valid = isValidNgPhone(phone, { sandbox: isTestnet });
+  // VTpass sandbox test numbers are valid wherever this deployment runs on the sandbox (local, staging).
+  const demo = useQuery(demoLineQuery());
+  const valid = isValidNgPhone(phone, { sandbox: isTestnet || Boolean(demo.data?.sandbox) });
   const service = serviceFor(kind, network);
   const showUnknown = phone.length >= 4 && !detected && !network;
 
@@ -88,6 +93,15 @@ export function PhoneStep({
           <p className="text-sm text-muted-foreground">We don&apos;t know this prefix. Pick the network below.</p>
         ) : null}
       </div>
+
+      <SavedPhoneChips
+        active={phone}
+        onPick={(b) => {
+          onPhone(b.recipient);
+          const saved = NETWORKS.find((n) => b.service.id.endsWith(`-${n}`));
+          if (saved) onNetwork(saved);
+        }}
+      />
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-muted-foreground">

@@ -65,6 +65,11 @@ export function failureCopy(reason: string | null, provider: string): string {
   }
 }
 
+/** Who it went to, never in full: "•••• 4567", or "the Todoku demo line" for a gift (C22). */
+export function recipientLabel(view: Pick<OrderView, "demoLine" | "recipientLast4">): string {
+  return view.demoLine ? "the Todoku demo line" : `•••• ${view.recipientLast4}`;
+}
+
 /** "MTN airtime", "Airtel data · 1.5GB, 30 days", "Ikeja Electric". */
 export function orderTitle(view: Pick<OrderView, "service" | "planName">): string {
   if (view.service.kind === "airtime") return `${view.service.name} airtime`;

@@ -1,0 +1,254 @@
+"use client";
+
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { ChevronDown, Download, Loader2, ReceiptText, RotateCw } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useConnection } from "wagmi";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useNow } from "@/hooks/use-now";
+import { useWalletSession } from "@/hooks/use-wallet-session";
+import { formatNaira } from "@/lib/format";
+import { SignedOutError, historyQuery } from "@/lib/query-keys";
+import { cn } from "@/lib/utils";
+import type { HistoryFilter } from "@/server/orders/history";
+
+import { useConnectSheet } from "../connect-sheet";
+import { SignInCard } from "../sign-in-card";
+import { OrderRow, groupByDay } from "./order-row";
+
+/**
+ * Order history (C7): every order the wallet paid for, grouped by day (Dime, Refero 351a6af5), with status chips
+ * (PayPal, 89c99c57), a service filter and a CSV download. Private to the signed-in wallet (D27).
+ */
+
+const FILTERS: { value: HistoryFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "In progress" },
+  { value: "delivered", label: "Delivered" },
+  { value: "refunded", label: "Refunded" },
+];
+
+const KINDS = [
+  { value: "", label: "All services" },
+  { value: "airtime", label: "Airtime" },
+  { value: "data", label: "Data" },
+  { value: "electricity", label: "Electricity" },
+  { value: "tv", label: "TV" },
+  { value: "exam", label: "Exam PINs" },
+] as const;
+
+const ACTIVE = new Set(["awaiting_payment", "held", "delivering", "delivered", "failed", "reversed"]);
+
+export function OrdersScreen() {
+  const { address, status } = useConnection();
+  const { open } = useConnectSheet();
+  const session = useWalletSession();
+
+  return (
+    <div className="space-y-5">
+      <header className="flex items-center justify-between gap-3 pt-2">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">Orders</h1>
+        {session.signedIn ? (
+          <Button asChild variant="outline" size="sm">
+            <a href="/api/orders/export" download>
+              <Download className="size-3.5" /> CSV
+            </a>
+          </Button>
+        ) : null}
+      </header>
+
+      {status !== "connected" || !address ? (
+        <section className="rounded-3xl bg-wash p-5">
+          <p className="font-semibold">Connect your wallet to see your orders</p>
+          <Button className="mt-4" onClick={open}>
+            Connect wallet
+          </Button>
+        </section>
+      ) : session.loading ? (
+        <ListSkeleton />
+      ) : !session.signedIn ? (
+        <SignInCard
+          title="Sign in to see your orders"
+          body="Your orders, tokens and saved numbers stay private to your wallet."
+        />
+      ) : (
+        <History wallet={address} />
+      )}
+    </div>
+  );
+}
+
+function History({ wallet }: { wallet: string }) {
+  const [filter, setFilter] = useState<HistoryFilter>("all");
+  const [kind, setKind] = useState("");
+  const now = useNow(60_000);
+  const history = useInfiniteQuery({
+    ...historyQuery(wallet, filter, kind || undefined),
+    // Orders still moving refresh on their own while the list is open.
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((p) => p.items.some((i) => ACTIVE.has(i.status))) ? 5_000 : false,
+  });
+  const items = history.data?.pages.flatMap((p) => p.items) ?? [];
+  // `now` is 0 only during hydration, before any rows exist (history loads in the browser).
+  const groups = groupByDay(items, now);
+  const kindLabel = KINDS.find((k) => k.value === kind)?.label ?? "All services";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Status" className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              role="radio"
+              aria-checked={filter === f.value}
+              onClick={() => setFilter(f.value)}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                filter === f.value ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="ml-auto inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm font-semibold"
+            >
+              {kindLabel} <ChevronDown className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup value={kind} onValueChange={setKind}>
+              {KINDS.map((k) => (
+                <DropdownMenuRadioItem key={k.value} value={k.value}>
+                  {k.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {history.isPending ? (
+        <ListSkeleton />
+      ) : history.isError ? (
+        history.error instanceof SignedOutError ? (
+          <SignInCard title="Sign in again" body="Your sign-in ran out. One signature brings your orders back." />
+        ) : (
+          <div className="rounded-3xl border border-border p-5 text-center">
+            <p className="font-semibold">Couldn&apos;t load your orders</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => history.refetch()}>
+              <RotateCw className="size-3.5" /> Try again
+            </Button>
+          </div>
+        )
+      ) : items.length === 0 ? (
+        <Empty filtered={filter !== "all" || kind !== ""} onReset={() => (setFilter("all"), setKind(""))} />
+      ) : (
+        <>
+          {groups.map((group) => (
+            <section key={group.key} aria-label={group.label}>
+              <div className="flex items-baseline justify-between border-b border-border px-2 pb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>{group.label}</span>
+                {group.spent > 0 ? <span className="amount normal-case tracking-normal">{formatNaira(group.spent)}</span> : null}
+              </div>
+              <ul className="mt-1">
+                {group.items.map((item) => (
+                  <li key={item.id}>
+                    <OrderRow item={item} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          <LoadMore
+            hasMore={Boolean(history.hasNextPage)}
+            loading={history.isFetchingNextPage}
+            onMore={() => history.fetchNextPage()}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Loads the next page when the end of the list scrolls into view, with a button as the fallback. */
+function LoadMore({ hasMore, loading, onMore }: { hasMore: boolean; loading: boolean; onMore: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !hasMore) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting) && !loading) onMore();
+    }, { rootMargin: "200px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loading, onMore]);
+
+  if (!hasMore) return <p className="py-4 text-center text-xs text-muted-foreground">That&apos;s everything.</p>;
+  return (
+    <div ref={ref} className="flex justify-center py-3">
+      <Button variant="ghost" size="sm" onClick={onMore} disabled={loading}>
+        {loading ? <Loader2 className="size-4 animate-spin" /> : null}
+        {loading ? "Loading…" : "Show more"}
+      </Button>
+    </div>
+  );
+}
+
+function Empty({ filtered, onReset }: { filtered: boolean; onReset: () => void }) {
+  return (
+    <section className="flex flex-col items-center gap-2 rounded-3xl bg-wash px-6 py-10 text-center">
+      <span className="grid size-12 place-items-center rounded-full bg-background">
+        <ReceiptText className="size-6 text-muted-foreground" />
+      </span>
+      <p className="mt-1 font-semibold">{filtered ? "Nothing here" : "No orders yet"}</p>
+      <p className="max-w-xs text-sm text-muted-foreground">
+        {filtered
+          ? "No orders match these filters."
+          : "Your airtime, data and bills will show here, with their receipts."}
+      </p>
+      {filtered ? (
+        <Button variant="outline" size="sm" className="mt-2" onClick={onReset}>
+          Show all
+        </Button>
+      ) : (
+        <Button asChild size="sm" className="mt-2">
+          <Link href="/app/pay/airtime">Buy airtime</Link>
+        </Button>
+      )}
+    </section>
+  );
+}
+
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-2" aria-hidden>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 px-2 py-2.5">
+          <Skeleton className="size-11 rounded-full" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-3.5 w-1/3" />
+          </div>
+          <Skeleton className="h-5 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}

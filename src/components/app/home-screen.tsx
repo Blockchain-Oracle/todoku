@@ -1,17 +1,26 @@
 "use client";
 
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HISTORY } from "@/config/constants";
 import { useReclaimDelay } from "@/hooks/use-reclaim-delay";
+import { useWalletSession } from "@/hooks/use-wallet-session";
 import { isTestnet, qieSymbol } from "@/lib/network";
+import { historyQuery } from "@/lib/query-keys";
 
 import { BalanceCard, LOW_QIE, useBalances } from "./balances";
 import { useConnectSheet } from "./connect-sheet";
+import { ListSkeleton } from "./orders/orders-screen";
+import { OrderRow } from "./orders/order-row";
+import { SavedRow } from "./saved-recipients";
 import { ServiceGrid } from "./service-grid";
+import { SignInCard } from "./sign-in-card";
+import { TryCard } from "./try-screen";
 
 export function HomeScreen() {
   const { status } = useConnection();
@@ -29,6 +38,8 @@ export function HomeScreen() {
     <div className="space-y-6">
       {status === "connected" ? <ConnectedTop /> : <Welcome />}
       <ServiceGrid />
+      {status === "connected" ? <YourActivity /> : null}
+      <TryCard />
       <PromiseNote />
     </div>
   );
@@ -76,6 +87,55 @@ function ConnectedTop() {
         </Link>
       ) : null}
     </div>
+  );
+}
+
+/** Saved numbers and the last few orders: private to the wallet, so they appear once it has signed in. */
+function YourActivity() {
+  const { address } = useConnection();
+  const session = useWalletSession();
+  if (session.loading) return null;
+  if (!session.signedIn) {
+    return (
+      <SignInCard
+        compact
+        title="Your orders and saved numbers"
+        body="Sign in once to see them here. No fee."
+      />
+    );
+  }
+  return (
+    <div className="space-y-5">
+      <SavedRow />
+      <RecentOrders wallet={address} />
+    </div>
+  );
+}
+
+function RecentOrders({ wallet }: { wallet: string | undefined }) {
+  const history = useInfiniteQuery(historyQuery(wallet, "all"));
+  const items = history.data?.pages[0]?.items.slice(0, HISTORY.homeRecent) ?? [];
+  if (!history.isPending && items.length === 0) return null;
+  return (
+    <section aria-label="Recent orders" className="space-y-1">
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-sm font-semibold text-muted-foreground">Recent</h2>
+        <Link href="/app/orders" className="text-sm font-semibold text-muted-foreground hover:text-foreground">
+          See all
+        </Link>
+      </div>
+      {history.isPending ? (
+        <ListSkeleton rows={2} />
+      ) : (
+        <ul>
+          {items.map((item) => (
+            <li key={item.id}>
+              <OrderRow item={item} when="date" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

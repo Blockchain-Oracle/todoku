@@ -1,0 +1,206 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookmarkCheck, BookmarkPlus, Loader2, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useConnection } from "wagmi";
+
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useWalletSession } from "@/hooks/use-wallet-session";
+import { formatNgPhone } from "@/lib/phone";
+import { beneficiariesQuery, savedForOrderQuery } from "@/lib/query-keys";
+import { cn } from "@/lib/utils";
+import type { Beneficiary } from "@/server/beneficiaries";
+
+import { OperatorLogo } from "./pay/operator-logo";
+import { SignInCard } from "./sign-in-card";
+
+/**
+ * Saved recipients (C7; Revolut's recipient list, Refero d92a5c6c): numbers, meters and smartcards saved from a
+ * finished order, shown with the network or biller logo instead of a photo. A tap starts a new payment with it.
+ */
+
+const PAY_PATH: Record<Beneficiary["kind"], string> = {
+  phone: "/app/pay/airtime",
+  meter: "/app/pay/electricity",
+  smartcard: "/app/pay/tv",
+};
+
+export function payHrefFor(b: Pick<Beneficiary, "id" | "kind">): string {
+  return `${PAY_PATH[b.kind]}?saved=${b.id}`;
+}
+
+/** The signed-in wallet's saved recipients (empty while signed out). */
+export function useSavedRecipients() {
+  const { address } = useConnection();
+  const session = useWalletSession();
+  return useQuery({ ...beneficiariesQuery(address), enabled: Boolean(address) && session.signedIn });
+}
+
+/** Home: a row of saved recipients, one tap to pay again. Hidden when there are none. */
+export function SavedRow() {
+  const saved = useSavedRecipients();
+  if (!saved.data?.length) return null;
+  return (
+    <section aria-label="Saved" className="space-y-2">
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-sm font-semibold text-muted-foreground">Saved</h2>
+        <Link href="/app/account#saved" className="text-sm font-semibold text-muted-foreground hover:text-foreground">
+          Edit
+        </Link>
+      </div>
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {saved.data.map((b) => (
+          <li key={b.id} className="shrink-0">
+            <Link
+              href={payHrefFor(b)}
+              className="flex w-24 flex-col items-center gap-1.5 rounded-2xl border border-border px-2 py-3 text-center transition-colors hover:bg-muted"
+            >
+              <OperatorLogo name={b.service.shortName} logo={b.service.logo} className="size-10" />
+              <span className="w-full truncate text-xs font-semibold">{b.label}</span>
+              <span className="amount text-[11px] text-muted-foreground">•••• {b.last4}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Pay screen: saved numbers as chips under the number field. */
+export function SavedPhoneChips({ onPick, active }: { onPick: (b: Beneficiary) => void; active: string }) {
+  const saved = useSavedRecipients();
+  const phones = saved.data?.filter((b) => b.kind === "phone") ?? [];
+  if (!phones.length) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-muted-foreground">Saved</p>
+      <div className="flex flex-wrap gap-2">
+        {phones.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            onClick={() => onPick(b)}
+            className={cn(
+              "flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-semibold transition-colors",
+              active === b.recipient ? "border-foreground bg-card" : "border-border hover:bg-muted",
+            )}
+          >
+            <OperatorLogo name={b.service.shortName} logo={b.service.logo} className="size-6" />
+            {b.label}
+            <span className="amount font-normal text-muted-foreground">{b.last4}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Account: the full list, with remove. */
+export function SavedManager() {
+  const { address } = useConnection();
+  const session = useWalletSession();
+  const saved = useSavedRecipients();
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`/api/beneficiaries/${id}`, { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error("Couldn't remove it. Try again.");
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["beneficiaries"] }),
+  });
+
+  if (!address) return null;
+  if (!session.signedIn) {
+    return <SignInCard compact title="Saved numbers" body="Sign in to see the numbers and meters you saved." />;
+  }
+
+  return (
+    <section id="saved" className="scroll-mt-24 rounded-3xl border border-border p-5">
+      <h2 className="font-semibold">Saved numbers</h2>
+      {saved.isPending ? (
+        <Skeleton className="mt-3 h-14 w-full rounded-2xl" />
+      ) : !saved.data?.length ? (
+        <p className="mt-1 text-sm text-muted-foreground">
+          After an order arrives, tap &ldquo;Save number&rdquo; on its page to pay it again in one tap.
+        </p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {saved.data.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 py-2.5">
+              <OperatorLogo name={b.service.shortName} logo={b.service.logo} className="size-10" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{b.label}</span>
+                <span className="amount block truncate text-sm text-muted-foreground">
+                  {b.kind === "phone" ? formatNgPhone(b.recipient) : b.recipient} · {b.service.shortName}
+                </span>
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove ${b.label}`}
+                disabled={remove.isPending && remove.variables === b.id}
+                onClick={() => remove.mutate(b.id)}
+              >
+                {remove.isPending && remove.variables === b.id ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Trash2 className="size-4" />
+                )}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {remove.error ? <p className="mt-2 text-sm text-destructive">{remove.error.message}</p> : null}
+    </section>
+  );
+}
+
+/** Order page: "Save number" for the wallet that paid, once the order is finished. Signs in first if needed. */
+export function SaveRecipientButton({ orderId }: { orderId: string }) {
+  const session = useWalletSession();
+  const queryClient = useQueryClient();
+  const saved = useQuery(savedForOrderQuery(orderId, session.signedIn));
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!session.signedIn && !(await session.signIn())) return false;
+      const response = await fetch("/api/beneficiaries", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      if (!response.ok) {
+        const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+        throw new Error(json?.error?.message ?? "Couldn't save it. Try again.");
+      }
+      return true;
+    },
+    onSuccess: (done) => {
+      if (done) void queryClient.invalidateQueries({ queryKey: ["beneficiaries"] });
+    },
+  });
+
+  const isSaved = saved.data === true || save.data === true;
+  return (
+    <div>
+      <Button
+        variant="ghost"
+        className="w-full"
+        disabled={isSaved || save.isPending || session.pending}
+        onClick={() => save.mutate()}
+      >
+        {save.isPending || session.pending ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : isSaved ? (
+          <BookmarkCheck className="size-4" />
+        ) : (
+          <BookmarkPlus className="size-4" />
+        )}
+        {isSaved ? "Saved for next time" : session.pending ? "Confirm in wallet…" : "Save number"}
+      </Button>
+      {save.error ? <p className="mt-1 text-center text-sm text-destructive">{save.error.message}</p> : null}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, Plus, UserRound } from "lucide-react";
+import { Home, Plus, ReceiptText, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -20,6 +20,7 @@ import { AddressAvatar, IdentityBadges, IdentityName } from "./identity";
 
 const TABS = [
   { href: "/app", label: "Home", icon: Home },
+  { href: "/app/orders", label: "Orders", icon: ReceiptText },
   { href: "/app/get-qie", label: "Get QIE", icon: Plus },
   { href: "/app/account", label: "Account", icon: UserRound },
 ] as const;

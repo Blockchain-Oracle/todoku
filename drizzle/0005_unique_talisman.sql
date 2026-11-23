@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "deliveries_one_live_per_order_uidx" ON "deliveries" USING btree ("order_id") WHERE "deliveries"."outcome" is distinct from 'refused';

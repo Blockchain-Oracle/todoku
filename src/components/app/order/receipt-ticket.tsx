@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Clock, RotateCcw } from "lucide-react";
 import { formatUnits } from "viem";
 
 import { formatNaira } from "@/lib/format";
-import { SETTLEMENT_LABEL, orderTitle, planLabel, settlement, statusLabel } from "@/lib/order-copy";
+import { SETTLEMENT_LABEL, orderTitle, planLabel, recipientLabel, settlement, statusLabel } from "@/lib/order-copy";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
 
@@ -77,7 +77,7 @@ export function ReceiptTicket({
           </span>
           <p className="mt-3 font-display text-2xl font-extrabold tracking-tight">{label}</p>
           <p className="text-sm text-muted-foreground">
-            {orderTitle(view)} to •••• {view.recipientLast4}
+            {orderTitle(view)} to {recipientLabel(view)}
           </p>
         </div>
 

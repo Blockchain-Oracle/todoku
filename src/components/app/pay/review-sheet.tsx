@@ -36,6 +36,8 @@ export interface ReviewRequest {
   phone: string;
   amountLocal?: number;
   plan?: PlanView;
+  /** A gift to the Todoku demo line (C22): the server knows the number; the sheet shows only its last digits. */
+  demoLine?: { last4: string };
 }
 
 class QuoteFailure extends Error {
@@ -98,19 +100,23 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
   const [attempt, setAttempt] = useState(0);
   const now = useNow(1_000);
 
-  const { service, phone, plan } = request;
+  const { service, phone, plan, demoLine } = request;
   const quote = useQuery({
-    queryKey: ["quote", service.id, phone, request.amountLocal, plan?.code, asset, confirmRepeat, address, attempt],
+    queryKey: ["quote", service.id, demoLine ? "demo-line" : phone, request.amountLocal, plan?.code, asset, confirmRepeat, address, attempt],
     queryFn: () =>
-      requestQuote({
-        payer: address,
-        serviceId: service.id,
-        recipient: phone,
-        amountLocal: request.amountLocal,
-        planCode: plan?.code,
-        asset,
-        confirmRepeat,
-      }),
+      requestQuote(
+        demoLine
+          ? { payer: address, demoLine: true, asset }
+          : {
+              payer: address,
+              serviceId: service.id,
+              recipient: phone,
+              amountLocal: request.amountLocal,
+              planCode: plan?.code,
+              asset,
+              confirmRepeat,
+            },
+      ),
     enabled: Boolean(address),
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
@@ -150,11 +156,15 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
       <section className="flex items-center gap-3 rounded-2xl bg-wash p-3">
         <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
         <div className="min-w-0 flex-1">
-          <p className="amount truncate font-semibold">{formatNgPhone(phone)}</p>
+          <p className="amount truncate font-semibold">
+            {demoLine ? "Todoku demo line" : formatNgPhone(phone)}
+          </p>
           <p className="truncate text-sm text-muted-foreground">
             {plan
               ? `${service.shortName} data · ${[plan.size, validityLabel(plan.validityDays)].filter(Boolean).join(", ") || plan.name}`
-              : `${service.name} airtime`}
+              : demoLine
+                ? `${service.name} airtime gift · •••• ${demoLine.last4}`
+                : `${service.name} airtime`}
           </p>
         </div>
       </section>
@@ -255,8 +265,12 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           </Button>
         </Notice>
       ) : failure ? (
-        <Notice tone="danger" icon={AlertTriangle} title={failureTitle(failure.code)}>
-          <p>{failure.message}.</p>
+        <Notice
+          tone="danger"
+          icon={AlertTriangle}
+          title={demoLine && failure.code === "in_flight" ? "Your last gift is on its way" : failureTitle(failure.code)}
+        >
+          <p>{demoLine && failure.code === "in_flight" ? "Send another once it has arrived." : `${failure.message}.`}</p>
           <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setAttempt((n) => n + 1)}>
             <RotateCw className="size-3.5" /> Try again
           </Button>

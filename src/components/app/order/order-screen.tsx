@@ -14,13 +14,15 @@ import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { formatNaira, shortAddress } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
-import { orderTimeline, orderTitle, planLabel, statusLabel, type Tone } from "@/lib/order-copy";
+import { orderTimeline, orderTitle, planLabel, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { orderQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
 
 import { useIdentity } from "../identity";
+import { PILL } from "../orders/order-row";
 import { OperatorLogo } from "../pay/operator-logo";
+import { SaveRecipientButton } from "../saved-recipients";
 import { OrderTimeline } from "./order-timeline";
 import { ReceiptTicket } from "./receipt-ticket";
 import { SupportCard } from "./support-card";
@@ -100,14 +102,6 @@ export function OrderScreen({ id }: { id: string }) {
   );
 }
 
-const PILL: Record<Tone, string> = {
-  neutral: "bg-muted text-foreground",
-  progress: "bg-muted text-foreground",
-  success: "bg-success text-success-foreground",
-  warning: "bg-warning text-warning-foreground",
-  muted: "bg-muted text-muted-foreground",
-};
-
 function ProgressTop({ view }: { view: OrderView }) {
   const { label, tone } = statusLabel(view.status);
   return (
@@ -116,7 +110,7 @@ function ProgressTop({ view }: { view: OrderView }) {
       <p className="amount mt-1 font-display text-5xl font-extrabold tracking-tight">{formatNaira(view.amountLocal)}</p>
       <p className="text-sm text-muted-foreground">
         {orderTitle(view)}
-        {view.planName ? ` · ${planLabel(view.planName)}` : ""} to •••• {view.recipientLast4}
+        {view.planName ? ` · ${planLabel(view.planName)}` : ""} to {recipientLabel(view)}
       </p>
       <span className={cn("mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", PILL[tone])}>
         {tone === "progress" ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}
@@ -127,22 +121,30 @@ function ProgressTop({ view }: { view: OrderView }) {
 }
 
 function FinishedTop({ view }: { view: OrderView }) {
+  const { address } = useConnection();
   const identity = useIdentity(view.payer);
   const payerName = identity.data?.qieName ?? shortAddress(view.payer);
+  const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
+  // "Buy again" starts with the same number for the wallet that paid (it signs in to read it); a gift starts fresh.
+  const again =
+    isPayer && !view.demoLine ? `/app/pay/${view.service.kind}?again=${view.id}` : `/app/pay/${view.service.kind}`;
   return (
     <div className="space-y-3">
       <ReceiptTicket view={view} payerName={payerName} qieSymbol={qieSymbol} qusdcSymbol={qusdcSymbol} />
       <div className="grid grid-cols-2 gap-2">
         <ShareButton view={view} />
         <Button asChild variant="secondary" size="lg">
-          <Link href={`/app/pay/${view.service.kind}`}>
+          <Link href={again}>
             <RotateCw className="size-4" /> Buy again
           </Link>
         </Button>
       </div>
+      {isPayer && !view.demoLine && DELIVERED.has(view.status) ? <SaveRecipientButton orderId={view.id} /> : null}
     </div>
   );
 }
+
+const DELIVERED = new Set(["released", "delivered_after_refund"]);
 
 const subscribeNothing = () => () => {};
 

@@ -40,6 +40,11 @@ const serverSchema = z.object({
   QUOTE_SIGNER_KEY: optionalSecret,
   OPERATOR_KEY: optionalSecret,
   REWARDS_KEY: optionalSecret,
+  /**
+   * Owns the naira feed (C18) and signs its updates on a lane of its own (its own nonce and lock), so a stuck feed
+   * update never holds up a release or refund. Unset: the operator key signs them (local development).
+   */
+  FEED_KEY: optionalSecret,
   FONBNK_PAYOUT_KEY: optionalSecret,
 
   // Deployed contracts on the active network (set after S01 deploys them).
@@ -54,6 +59,15 @@ const serverSchema = z.object({
   SESSION_SECRET: optionalSecret,
   PII_ENC_KEY: optionalSecret,
   OPS_WALLETS: z.string().optional(),
+
+  /**
+   * Try it from anywhere (C22): the one number gifts go to, as `<serviceId>:<number>`, for example
+   * `ng-airtime-mtn:08031234567`. Server-only; the app shows it as "Todoku demo line •••• 4567". Unset = no gifts.
+   */
+  DEMO_LINE: z
+    .string()
+    .regex(/^[a-z0-9-]+:\+?\d{10,14}$/)
+    .optional(),
 
   // Telegram (add-on 7).
   TELEGRAM_BOT_TOKEN: optionalSecret,

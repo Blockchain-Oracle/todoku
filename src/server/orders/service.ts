@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { type Address, type Hex, getAddress, isAddress } from "viem";
 
-import { QUOTE } from "@/config/constants";
+import { DEMO_LINE, QUOTE } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { type ServiceEntry, serviceById } from "@/config/services";
 import { encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
@@ -10,6 +10,7 @@ import { quoteQieForExactQusdc } from "@/server/chain/qiedex";
 import { signQuote } from "@/server/chain/quote-signer";
 import { db } from "@/server/db/client";
 import { orderEvents, orders } from "@/server/db/schema";
+import { demoLine } from "@/server/demo-line";
 import { identityFor } from "@/server/identity/qie-id";
 import { isNgPhoneService, normalizeNgPhone, isValidNgPhone } from "@/lib/phone";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
@@ -20,6 +21,7 @@ import {
   GuardError,
   assertDailyCap,
   assertFloat,
+  assertNoOpenGift,
   assertNotDuplicate,
   assertNotPaused,
   assertOrderCap,
@@ -47,7 +49,8 @@ export interface QuoteRequest {
   /** Phone VTpass records for the order (defaults to the recipient for phone services). */
   contactPhone?: string;
   asset: PayAsset;
-  surface: "web" | "agent" | "pay_link" | "telegram" | "mcp";
+  /** `demo_line`: a gift to the Todoku demo line (C22); the server fills in the service, number and amount. */
+  surface: "web" | "agent" | "pay_link" | "telegram" | "mcp" | "demo_line";
   confirmRepeat?: boolean;
 }
 
@@ -110,8 +113,23 @@ function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-export async function createQuote(req: QuoteRequest): Promise<QuoteResult> {
+export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
   const env = serverEnv();
+  let req = request;
+  if (req.surface === "demo_line") {
+    // The number never comes from the browser: the server's demo line, at the fixed gift amount. Many people gift
+    // the same line, so the repeat question is skipped and "in flight" means this payer's own open gift.
+    const line = demoLine();
+    if (!line) throw new QuoteError("not_configured", "The demo line isn't open here");
+    req = {
+      ...req,
+      serviceId: line.service.id,
+      recipient: line.number,
+      amountLocal: DEMO_LINE.amountLocal,
+      planCode: undefined,
+      confirmRepeat: true,
+    };
+  }
   if (!env.ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
   const escrow = getAddress(env.ESCROW_ADDRESS);
 
@@ -192,12 +210,16 @@ export async function createQuote(req: QuoteRequest): Promise<QuoteResult> {
   await assertDailyCap(payer.toLowerCase(), amountQusdc, identity.verified);
   await assertFloat(service.provider, amountLocal);
   const recipientHash = identifierHash(recipient || `${service.id}:${payer}`);
-  await assertNotDuplicate({
-    recipientHash,
-    serviceId: service.id,
-    amountLocal,
-    confirmRepeat: Boolean(req.confirmRepeat),
-  });
+  if (req.surface === "demo_line") {
+    await assertNoOpenGift(payer);
+  } else {
+    await assertNotDuplicate({
+      recipientHash,
+      serviceId: service.id,
+      amountLocal,
+      confirmRepeat: Boolean(req.confirmRepeat),
+    });
+  }
 
   // ── Pay-with-QIE price (exact-out swap on QIEDEX) ───────────────────────────────────────────────
   let maxQieWei: bigint | null = null;

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { DELIVERY, REFUND_REASON } from "@/config/constants";
 import { serviceById } from "@/config/services";
@@ -19,6 +19,9 @@ import { buildRequestId, isRequestIdFromPastDay } from "@/server/providers/vtpas
  * - The request id is stored and the dispatch stamped *before* `pay` is called. A dispatched delivery is never paid
  *   again; it is only requeried. A crash between the stamp and the call is resolved by requery (`015` after the day ends).
  * - Only "delivered" releases. Only a definite failure refunds. Everything else waits for a requery.
+ * - `019` (likely duplicate) is a refusal: that request bought nothing. The order is sent again with a fresh request
+ *   id after `DELIVERY.duplicateRetrySeconds` (each try is its own delivery row), confirmed first by a requery of the
+ *   refused one, until `DELIVERY.duplicateRetryWindowSeconds`; then it fails and refunds.
  */
 
 type DeliveryRow = typeof deliveries.$inferSelect;
@@ -72,11 +75,25 @@ async function openFloatBreaker(provider: string): Promise<void> {
   console.error(`[delivery] ${provider} float is empty: new quotes paused`);
 }
 
-/** Moves a held order to failed before anything was sent, and queues its refund. */
+/** The newest delivery attempt of an order (an order has more than one only after a `019` refusal). */
+async function latestDelivery(orderId: string): Promise<DeliveryRow | null> {
+  const [row] = await db()
+    .select()
+    .from(deliveries)
+    .where(eq(deliveries.orderId, orderId))
+    .orderBy(desc(deliveries.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Moves an order to failed before (another) purchase was sent, and queues its refund: held, or delivering while
+ * waiting to retry after a `019` refusal.
+ */
 async function failBeforeDispatch(order: OrderRow, reason: string): Promise<void> {
   const moved = await transitionOrder({
     orderId: order.id,
-    from: ["held"],
+    from: ["held", "delivering"],
     to: "failed",
     actor: "delivery",
     detail: { reason },
@@ -143,14 +160,44 @@ export type VendResult = "dispatched" | "skipped" | "deferred" | "failed";
 /** The vend job. Safe to run twice: a second run finds the dispatched delivery and only requeries. */
 export async function vend(orderId: string): Promise<VendResult> {
   const order = await orderById(orderId);
-  if (!order || order.status !== "held") return "skipped";
+  if (!order) return "skipped";
+  const latest = await latestDelivery(order.id);
+  // A retry after a 019 refusal: the order is delivering and its newest attempt was refused.
+  const retrying = order.status === "delivering" && latest?.outcome === "refused";
+  if (order.status !== "held" && !retrying) return "skipped";
 
-  const [existing] = await db().select().from(deliveries).where(eq(deliveries.orderId, order.id)).limit(1);
+  const existing = retrying ? null : latest;
   if (existing?.dispatchedAt) {
     // Sent before a crash: the order should already be delivering. Never pay twice; ask instead.
     await transitionOrder({ orderId: order.id, from: ["held"], to: "delivering", actor: "delivery", detail: { recovered: true } });
     await enqueueRequery(existing.id);
     return "skipped";
+  }
+
+  if (retrying && latest) {
+    // Keep the pause after a refusal, even when the sweep queued this job early.
+    const readyAt = latest.updatedAt.getTime() + DELIVERY.duplicateRetrySeconds * 1000;
+    if (Date.now() < readyAt) {
+      await enqueueVend(order.id, new Date(readyAt));
+      return "deferred";
+    }
+    // Make sure the refused request really bought nothing before buying again.
+    const check = classifyVtpass((await vtpass.requery(latest.requestId)).body, {
+      source: "requery",
+      requiresSecret: requiresSecret(order),
+      requestId: latest.requestId,
+    });
+    const nothingBought = check.code === "019" || check.code === "015";
+    if (!nothingBought) {
+      if (check.kind === "delivered" || check.kind === "failed" || check.kind === "reversed") {
+        // A definite answer after all: follow it instead of buying again.
+        await applyOutcome(latest.id, check);
+        return "skipped";
+      }
+      // No answer (timeout, network): ask again later; never treat silence as "nothing bought".
+      await enqueueVend(order.id, new Date(Date.now() + DELIVERY.duplicateRetrySeconds * 1000));
+      return "deferred";
+    }
   }
 
   if (await switchEnabled(VEND_PAUSE_KEY)) {
@@ -179,6 +226,17 @@ export async function vend(orderId: string): Promise<VendResult> {
   // Stamp the dispatch (and freeze the request id) in the same transaction that moves the order to delivering.
   const now = new Date();
   const delivery = await db().transaction(async (tx) => {
+    // One sender at a time per order: lock it, then check nobody dispatched since we looked. (A partial unique
+    // index also allows only one delivery per order that isn't a refused 019 attempt.)
+    await tx.execute(sql`select id from ${orders} where ${orders.id} = ${order.id} for update`);
+    const [newest] = await tx
+      .select({ id: deliveries.id, dispatchedAt: deliveries.dispatchedAt })
+      .from(deliveries)
+      .where(eq(deliveries.orderId, order.id))
+      .orderBy(desc(deliveries.createdAt))
+      .limit(1);
+    if (retrying ? newest?.id !== latest?.id : Boolean(newest?.dispatchedAt)) return null;
+
     let row: DeliveryRow;
     if (existing) {
       const requestId = isRequestIdFromPastDay(existing.requestId, now) ? buildRequestId(now) : existing.requestId;
@@ -193,6 +251,7 @@ export async function vend(orderId: string): Promise<VendResult> {
         .values({ orderId: order.id, provider: order.provider, requestId: buildRequestId(now), dispatchedAt: now, attempts: 1 })
         .returning();
     }
+    if (retrying) return row;
     const moved = await transitionOrder(
       { orderId: order.id, from: ["held"], to: "delivering", actor: "delivery", detail: { requestId: row.requestId } },
       tx,
@@ -200,6 +259,7 @@ export async function vend(orderId: string): Promise<VendResult> {
     if (!moved) throw new Error(`order ${order.id} left held while dispatching`);
     return row;
   });
+  if (!delivery) return "skipped";
 
   const response = await vtpass.pay(payParams(order, delivery.requestId));
   const outcome = classifyVtpass(response.body, {
@@ -207,6 +267,11 @@ export async function vend(orderId: string): Promise<VendResult> {
     requiresSecret: requiresSecret(order),
     requestId: delivery.requestId,
   });
+  // Only the purchase call's own 019 is a refusal; a 019 seen later (requery, webhook) stays a plain "pending".
+  if (outcome.code === "019") {
+    await refusedAsDuplicate(order.id, delivery.id, outcome);
+    return "deferred";
+  }
   await applyOutcome(delivery.id, outcome);
   return "dispatched";
 }
@@ -214,7 +279,8 @@ export async function vend(orderId: string): Promise<VendResult> {
 /** The requery job: ask the provider about a dispatched delivery. */
 export async function requery(deliveryId: string): Promise<VtpassOutcome | null> {
   const [delivery] = await db().select().from(deliveries).where(eq(deliveries.id, deliveryId)).limit(1);
-  if (!delivery?.dispatchedAt) return null;
+  // A refused attempt (019) bought nothing; the order's next attempt is the one to ask about.
+  if (!delivery?.dispatchedAt || delivery.outcome === "refused") return null;
   const order = await orderById(delivery.orderId);
   if (!order) return null;
   // Settled orders are only re-checked by the late-outcome audit; failed-but-unrefunded ones still listen.
@@ -257,6 +323,7 @@ export async function applyOutcome(deliveryId: string, outcome: VtpassOutcome): 
 
   if (outcome.floatEmpty) await openFloatBreaker(order.provider);
   const detail = { code: outcome.code, inner: outcome.innerStatus, reason: outcome.reason };
+
 
   switch (outcome.kind) {
     case "delivered": {
@@ -323,6 +390,52 @@ export async function applyOutcome(deliveryId: string, outcome: VtpassOutcome): 
 }
 
 /**
+ * VTpass refused this attempt as a likely duplicate, so nothing was bought. Within the retry window the order is
+ * sent again (a new delivery row and request id) after a pause; past it, it fails and the escrow refunds it.
+ */
+async function refusedAsDuplicate(orderId: string, deliveryId: string, outcome: VtpassOutcome): Promise<void> {
+  await db()
+    .update(deliveries)
+    .set({ lastCode: outcome.code, innerStatus: outcome.innerStatus, outcome: "refused", nextRequeryAt: null, updatedAt: new Date() })
+    .where(eq(deliveries.id, deliveryId));
+  const order = await orderById(orderId);
+  if (!order || order.status !== "delivering") return;
+  const detail = { code: outcome.code, inner: outcome.innerStatus, reason: outcome.reason };
+  const [first] = await db()
+    .select({ at: deliveries.dispatchedAt })
+    .from(deliveries)
+    .where(eq(deliveries.orderId, order.id))
+    .orderBy(asc(deliveries.createdAt))
+    .limit(1);
+  const since = (Date.now() - (first?.at?.getTime() ?? Date.now())) / 1000;
+  if (since < DELIVERY.duplicateRetryWindowSeconds) {
+    await enqueueVend(order.id, new Date(Date.now() + DELIVERY.duplicateRetrySeconds * 1000));
+    return;
+  }
+  const moved = await transitionOrder({
+    orderId: order.id,
+    from: ["delivering"],
+    to: "failed",
+    actor: "provider",
+    detail,
+    patch: { failureReason: "duplicate" },
+  });
+  if (moved) await enqueueOperator({ action: "refund", orderId: order.id, reason: REFUND_REASON.providerFailed });
+}
+
+/** Orders waiting to be sent again after a 019 whose retry job went missing (for the sweep). */
+export async function refusedAwaitingRetry(olderThan: Date): Promise<string[]> {
+  const rows = await db()
+    .selectDistinctOn([deliveries.orderId], { orderId: deliveries.orderId, outcome: deliveries.outcome, at: deliveries.updatedAt })
+    .from(deliveries)
+    .innerJoin(orders, eq(orders.id, deliveries.orderId))
+    .where(eq(orders.status, "delivering"))
+    .orderBy(deliveries.orderId, desc(deliveries.createdAt))
+    .limit(500);
+  return rows.filter((r) => r.outcome === "refused" && r.at < olderThan).map((r) => r.orderId);
+}
+
+/**
  * Deliveries that should have been asked about by now (for the sweep): a requery that is overdue, or a dispatch
  * that never got an answer recorded (the process died between the stamp and the response).
  */
@@ -334,6 +447,7 @@ export async function overdueDeliveries(olderThan: Date): Promise<DeliveryRow[]>
     .where(
       and(
         inArray(orders.status, ["delivering", "needs_review"]),
+        or(isNull(deliveries.outcome), ne(deliveries.outcome, "refused")),
         or(
           lt(deliveries.nextRequeryAt, olderThan),
           and(isNull(deliveries.nextRequeryAt), lt(deliveries.dispatchedAt, olderThan)),

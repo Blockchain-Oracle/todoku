@@ -1,16 +1,21 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useConnection } from "wagmi";
 
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
+import { useWalletSession } from "@/hooks/use-wallet-session";
+import { prefillQuery } from "@/lib/query-keys";
+import type { Prefill } from "@/server/beneficiaries";
 
 import { useConnectSheet } from "../connect-sheet";
+import { SignInCard } from "../sign-in-card";
 import { AmountStep } from "./amount-step";
-import { PhoneStep, serviceFor } from "./phone-step";
+import { NETWORKS, PhoneStep, serviceFor } from "./phone-step";
 import { PlanStep } from "./plan-step";
 import { type ReviewRequest, ReviewSheet } from "./review-sheet";
 
@@ -58,6 +63,14 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
 
   const back = () => (step === "amount" ? setStep("number") : router.push("/app"));
 
+  // "Buy again" or a saved recipient: start with that number on its network, at the amount or plan step.
+  const applyPrefill = (prefill: Prefill) => {
+    const network = networkOf(prefill.serviceId);
+    setPhone(prefill.recipient);
+    setManual(network);
+    if (network && serviceFor(kind, network)) setStep("amount");
+  };
+
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5 pb-[env(safe-area-inset-bottom)] md:min-h-0">
       <header className="flex items-center gap-2 pt-1">
@@ -71,6 +84,11 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
         </button>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{TITLES[kind]}</h1>
       </header>
+
+      {/* The URL is read in the browser only; the static page renders without it. */}
+      <Suspense fallback={null}>
+        <PrefillFromUrl onPrefill={applyPrefill} />
+      </Suspense>
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -121,4 +139,29 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
       />
     </div>
   );
+}
+
+/** `ng-airtime-mtn` → `mtn`. */
+function networkOf(serviceId: string): NgNetwork | null {
+  const network = serviceId.split("-").slice(2).join("-");
+  return (NETWORKS as readonly string[]).includes(network) ? (network as NgNetwork) : null;
+}
+
+function PrefillFromUrl({ onPrefill }: { onPrefill: (prefill: Prefill) => void }) {
+  const params = useSearchParams();
+  const source = { again: params.get("again"), saved: params.get("saved") };
+  const { address } = useConnection();
+  const session = useWalletSession();
+  const prefill = useQuery(prefillQuery(source, Boolean(address) && session.signedIn));
+  const applied = useRef(false);
+
+  useEffect(() => {
+    if (prefill.data && !applied.current) {
+      applied.current = true;
+      onPrefill(prefill.data);
+    }
+  }, [prefill.data, onPrefill]);
+
+  if (!(source.again || source.saved) || !address || session.loading || session.signedIn) return null;
+  return <SignInCard compact title="Use the same number?" body="Sign in to fill it in. No fee." />;
 }

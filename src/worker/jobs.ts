@@ -1,6 +1,7 @@
 import type { PgBoss } from "pg-boss";
 
 import { runOperatorJob } from "@/server/chain/operator";
+import { publishFeedIfDue } from "@/server/rates/feed";
 import { requery, vend } from "@/server/delivery";
 import { type OperatorJob, QUEUES, type RequeryJob, type VendJob, ensureQueues } from "@/server/jobs/queues";
 import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "@/server/system/timed";
@@ -11,6 +12,7 @@ import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "
  */
 
 const EVERY_MINUTE = "* * * * *";
+const EVERY_FIVE_MINUTES = "*/5 * * * *";
 
 function logged<T>(name: string, fn: (data: T) => Promise<unknown>) {
   return async (jobs: { data: T }[]) => {
@@ -53,9 +55,13 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   await boss.work(QUEUES.float, logged(QUEUES.float, () => refreshFloat().then(() => null)));
   await boss.work(QUEUES.solvency, logged(QUEUES.solvency, () => checkSolvency().then(() => null)));
 
+  await boss.work(QUEUES.feed, logged(QUEUES.feed, () => publishFeedIfDue().then((r) => (r.published ? r : null))));
+
   for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency]) {
     await boss.schedule(name, EVERY_MINUTE);
   }
+  await boss.schedule(QUEUES.feed, EVERY_FIVE_MINUTES);
   // Recover anything a previous run left behind straight away, not a minute from now.
   await boss.send(QUEUES.sweep, {});
+  await boss.send(QUEUES.feed, {});
 }

@@ -173,7 +173,10 @@ export const orderEvents = pgTable(
   (t) => [index("order_events_order_idx").on(t.orderId, t.at)],
 );
 
-/** One row per provider purchase attempt. The request id is frozen once dispatched. */
+/**
+ * One row per provider purchase attempt. The request id is frozen once dispatched. An order has more than one row
+ * only when VTpass refused an attempt as a likely duplicate (`outcome = 'refused'`) and it was sent again.
+ */
 export const deliveries = pgTable(
   "deliveries",
   {
@@ -199,6 +202,10 @@ export const deliveries = pgTable(
   (t) => [
     uniqueIndex("deliveries_request_id_uidx").on(t.provider, t.requestId),
     index("deliveries_order_idx").on(t.orderId),
+    // At most one purchase per order that VTpass did not refuse as a 019 duplicate: never two live buys.
+    uniqueIndex("deliveries_one_live_per_order_uidx")
+      .on(t.orderId)
+      .where(sql`${t.outcome} is distinct from 'refused'`),
   ],
 );
 
@@ -318,4 +325,35 @@ export const ticketMessages = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("ticket_messages_ticket_idx").on(t.ticketId, t.createdAt)],
+);
+
+// ── Saved recipients (C7) ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Numbers, meters and smartcards a wallet saved from a finished order. The recipient is stored encrypted, like on
+ * orders, and only its owner (signed in) gets it back, to pre-fill a new payment.
+ */
+export const beneficiaries = pgTable(
+  "beneficiaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The owner, lowercase. */
+    wallet: text("wallet").notNull(),
+    /** phone | meter | smartcard (what the number is, so one phone serves airtime and data). */
+    kind: text("kind").notNull(),
+    /** The service last used with it (network, DisCo, TV provider). */
+    serviceId: text("service_id").notNull(),
+    meterType: text("meter_type"),
+    recipientEnc: text("recipient_enc").notNull(),
+    recipientHash: text("recipient_hash").notNull(),
+    recipientLast4: text("recipient_last4").notNull(),
+    label: text("label").notNull(),
+    holderMasked: text("holder_masked"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("beneficiaries_wallet_recipient_uidx").on(t.wallet, t.kind, t.recipientHash),
+    index("beneficiaries_wallet_idx").on(t.wallet, t.lastUsedAt),
+  ],
 );

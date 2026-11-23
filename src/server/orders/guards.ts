@@ -134,3 +134,23 @@ export async function assertNotDuplicate(input: {
     throw new GuardError("possible_duplicate", "The same amount went to this recipient in the last 24 hours");
   }
 }
+
+/**
+ * Gifts to the demo line (C22) all go to one number, so the per-recipient in-flight rule would let only one visitor
+ * gift at a time. Each gift is its own paid order: the rule becomes one open gift per payer. Dispatches to the line
+ * are still spaced (same-biller gap) and a VTpass 019 is retried, so concurrent gifts settle on their own.
+ */
+export async function assertNoOpenGift(payer: string): Promise<void> {
+  const [open] = await db()
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.payer, payer.toLowerCase()),
+        eq(orders.surface, "demo_line"),
+        inArray(orders.status, ["awaiting_payment", "held", "delivering", "needs_review"]),
+      ),
+    )
+    .limit(1);
+  if (open) throw new GuardError("in_flight", "Your last gift is still on its way");
+}

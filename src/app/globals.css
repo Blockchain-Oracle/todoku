@@ -33,6 +33,8 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-chart-delivered: var(--chart-delivered);
+  --color-chart-refunded: var(--chart-refunded);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -102,6 +104,9 @@
   --chart-3: #5d605b;
   --chart-4: #cfd2cc;
   --chart-5: #0e0f0c;
+  /* Scorecard outcomes (validated with the dataviz palette checks, light surface). */
+  --chart-delivered: #2f6b05;
+  --chart-refunded: #3991d8;
   --radius: 1rem;
   --sidebar: #f7f8f6;
   --sidebar-foreground: #0e0f0c;
@@ -148,6 +153,9 @@
   --chart-3: #a3a3a3;
   --chart-4: #3a3a3a;
   --chart-5: #e2f6d5;
+  /* Scorecard outcomes, dark surface (#141414): tritan ΔE 7.6, so the chart always carries a legend, gaps and a table. */
+  --chart-delivered: #57a82a;
+  --chart-refunded: #3a7fc8;
   --sidebar: #0a0a0a;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #ffffff;

@@ -29,6 +29,20 @@
       "when": 1795272750884,
       "tag": "0003_flat_toro",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795425883760,
+      "tag": "0004_fair_valkyrie",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795427741473,
+      "tag": "0005_unique_talisman",
+      "breakpoints": true
     }
   ]
 }

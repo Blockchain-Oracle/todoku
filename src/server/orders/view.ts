@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { type Address, getAddress } from "viem";
 
 import { explorerTxUrl } from "@/config/chain";
@@ -41,6 +41,8 @@ export interface OrderView {
   chainOrderId: string;
   escrow: string;
   payer: string;
+  /** A gift to the Todoku demo line (C22): no recipient to show, save or buy again. */
+  demoLine: boolean;
   recipientLast4: string;
   holderMasked: string | null;
   planName: string | null;
@@ -69,7 +71,8 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
       .from(orderEvents)
       .where(eq(orderEvents.orderId, order.id))
       .orderBy(asc(orderEvents.at), asc(orderEvents.id)),
-    db().select().from(deliveries).where(eq(deliveries.orderId, order.id)).limit(1),
+    // The newest attempt carries the outcome (earlier ones were refused as duplicates and bought nothing).
+    db().select().from(deliveries).where(eq(deliveries.orderId, order.id)).orderBy(desc(deliveries.createdAt)).limit(1),
   ]);
 
   const status = order.status as OrderStatus;
@@ -95,6 +98,7 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     chainOrderId: order.chainOrderId,
     escrow: getAddress(order.escrowAddress),
     payer: getAddress(order.payer),
+    demoLine: order.surface === "demo_line",
     recipientLast4: order.recipientLast4,
     holderMasked: order.holderMasked,
     planName: order.variationName,

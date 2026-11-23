@@ -1,13 +1,13 @@
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import { getAddress } from "viem";
 
-import { QUOTE, SWEEP } from "@/config/constants";
+import { DELIVERY, QUOTE, SWEEP } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
 import { db } from "@/server/db/client";
 import { deliveries, killSwitches, orders, providerFloat } from "@/server/db/schema";
-import { overdueDeliveries, refundReasonForFailure } from "@/server/delivery";
+import { overdueDeliveries, refundReasonForFailure, refusedAwaitingRetry } from "@/server/delivery";
 import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
 import { ESCROWED_STATUSES } from "@/server/orders/machine";
 import { transitionOrder } from "@/server/orders/transition";
@@ -71,6 +71,10 @@ export async function sweep(): Promise<Record<string, number>> {
 
   const overdue = await overdueDeliveries(requeryCutoff);
   for (const d of overdue) await enqueueRequery(d.id);
+
+  // A 019 refusal whose retry never ran (worker restarted): send it again now.
+  const retryCutoff = new Date(Date.now() - (DELIVERY.duplicateRetrySeconds + SWEEP.overdueRequerySeconds) * 1000);
+  for (const id of await refusedAwaitingRetry(retryCutoff)) await enqueueVend(id);
 
   return { held: held.length, unsettled: unsettled.length, requery: overdue.length };
 }

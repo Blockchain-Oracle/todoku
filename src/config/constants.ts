@@ -55,6 +55,15 @@ export const DELIVERY = {
   needsReviewAfterSeconds: 24 * 60 * 60,
   /** VTpass returns 019 for the same biller within 30 s; wait this long before re-dispatching. */
   sameBillerGapSeconds: 31,
+  /**
+   * A `019` ("likely duplicate") means VTpass refused that request and bought nothing (requery returns 019 for its
+   * id). Its window is fuzzy in practice: the docs say 30 s; the sandbox refused repeats for up to ~4 min on
+   * 2026-11-23 (two demo-line gifts at once settled after three refusals). So the order is sent again with a fresh
+   * request id this often…
+   */
+  duplicateRetrySeconds: 60,
+  /** …until this long after its first send; then it fails and the escrow refunds it. */
+  duplicateRetryWindowSeconds: 15 * 60,
   /** Late-outcome audit window for released orders (reversed after delivered). */
   lateOutcomeAuditHours: 72,
 } as const;
@@ -158,6 +167,55 @@ export const REWARDS = {
   referralShare: 0.25,
   /** Gas drip for a first-time drop claimer, in QIE. */
   gasDripQie: 0.01,
+} as const;
+
+// ── History and saved recipients (C7) ────────────────────────────────────────────────────────────
+export const HISTORY = {
+  /** Orders per page in the history list (infinite scroll). */
+  pageSize: 20,
+  /** Most recent orders on Home. */
+  homeRecent: 3,
+  /** Most rows in one CSV export. */
+  csvMaxRows: 5_000,
+} as const;
+
+export const BENEFICIARIES = {
+  /** Saved recipients per wallet. */
+  maxPerWallet: 20,
+  /** Longest label, in characters. */
+  labelMax: 24,
+} as const;
+
+// ── Public scorecard (C9, D14) ───────────────────────────────────────────────────────────────────
+export const SCORECARD = {
+  /** The page's numbers are recomputed at most this often. */
+  revalidateSeconds: 60,
+  /** Days in the trend chart. */
+  trendDays: 30,
+  /** The published reference bar: AbaPay's median refund on Celo, measured from its chain logs (reference §5 #5). */
+  referenceMedianRefundHours: 1.4,
+} as const;
+
+// ── Naira rate feed on QIE (C18, add-on 10) ──────────────────────────────────────────────────────
+export const FEED = {
+  /** `FiatRateFeed` answers carry 8 decimals: US dollars per 1 naira × 1e8. */
+  decimals: 8,
+  /** Publish a new round when the rate moved more than this since the last one (basis points). */
+  deviationBps: 50,
+  /** …or when the last round is this old. */
+  heartbeatSeconds: 6 * 60 * 60,
+} as const;
+
+// ── Try it from anywhere (C22, D28) ──────────────────────────────────────────────────────────────
+export const DEMO_LINE = {
+  /** A gift to the Todoku demo line is always this much airtime. */
+  amountLocal: 100,
+  /** VTpass sandbox numbers offered on test deployments, by outcome (rails-integration.md §1.8). */
+  sandboxOutcomes: [
+    { number: "08011111111", label: "Always delivers" },
+    { number: "201000000000", label: "Stays pending" },
+    { number: "500000000000", label: "Always fails" },
+  ] as const,
 } as const;
 
 // ── Links ────────────────────────────────────────────────────────────────────────────────────────
