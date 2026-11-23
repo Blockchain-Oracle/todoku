@@ -237,6 +237,35 @@ export const REWARDS = {
   gasDripQie: 0.01,
 } as const;
 
+// ── Agent and shop mode (C10, D9, D32–D34) ───────────────────────────────────────────────────────
+export const AGENT = {
+  /**
+   * The agent price: the face value minus this share of what Todoku earns on the line (the provider's commission),
+   * e.g. ₦1,000 MTN airtime at 3% → ₦15 off. Agent sales earn no cashback: the discount is the agent's share.
+   */
+  discountShare: 0.5,
+  /** Share of the commission a shop earns on orders people place through its storefront link (`/a/<name>`). */
+  shopShare: 0.25,
+  /** How long "Buy through this shop" sticks to a device. */
+  shopRememberDays: 7,
+  /** The dashboard warns when the wallet can sell less than this much more, in naira. */
+  lowBalanceLocal: 5_000,
+  /** Lengths of what an agent types. */
+  shopNameMax: 40,
+  areaMax: 40,
+  customerLabelMax: 40,
+  /** Storefront handles: `/a/<handle>`. */
+  handlePattern: /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/,
+  /** Receipt printers: paper widths in millimetres. */
+  printWidthsMm: [58, 80] as const,
+  /** Days in the dashboard's daily summary. */
+  summaryDays: 14,
+  /** Recent sales on the dashboard. */
+  recentSales: 10,
+  /** Paid QIE ID names are checked on chain: `Metadata.isPaid(keccak256("qie" + label))`. */
+  qieIdMetadata: "0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED",
+} as const;
+
 // ── History and saved recipients (C7) ────────────────────────────────────────────────────────────
 export const HISTORY = {
   /** Orders per page in the history list (infinite scroll). */

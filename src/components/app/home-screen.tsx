@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight, Gift, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronRight, Gift, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useConnection } from "wagmi";
 
@@ -40,6 +40,7 @@ export function HomeScreen() {
       <ServiceGrid />
       {status === "connected" ? <YourActivity /> : null}
       <RewardsCard />
+      <SellCard />
       <TryCard />
       <PromiseNote />
     </div>
@@ -174,3 +175,22 @@ function RewardsCard() {
   );
 }
 
+
+/** Home → Sell for others (C10): shops and agents sell bills to customers who pay cash, at the agent price. */
+function SellCard() {
+  return (
+    <Link
+      href="/app/agent"
+      className="group flex items-center gap-3 rounded-3xl border border-border p-4 transition-colors hover:bg-muted"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
+        <Store className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Sell for others</span>
+        <span className="block text-sm text-muted-foreground">Run a shop? Sell bills at the agent price and print receipts.</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </Link>
+  );
+}

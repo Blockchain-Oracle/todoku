@@ -27,6 +27,7 @@ import {
 import { TestIds } from "./electricity-flow";
 import { OperatorLogo } from "./operator-logo";
 import { PayHeader } from "./pay-header";
+import { useSaleHome } from "./sale-mode";
 import { ReviewSheet } from "./review-sheet";
 import { useReview } from "./use-review";
 
@@ -46,13 +47,14 @@ const JAMB_TYPES: Record<string, string> = {
 
 export function ExamFlow() {
   const router = useRouter();
+  const home = useSaleHome();
   const review = useReview();
   const [exam, setExam] = useState<ServiceEntry>(WAEC);
   const [smsPhone, setSmsPhone] = useSmsPhone();
 
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5 pb-[env(safe-area-inset-bottom)] md:min-h-0">
-      <PayHeader title="Exam PINs" onBack={() => router.push("/app")} />
+      <PayHeader title="Exam PINs" onBack={() => router.push(home)} />
 
       <div role="radiogroup" aria-label="Exam" className="grid grid-cols-2 gap-2">
         {[WAEC, JAMB].map((s) => {

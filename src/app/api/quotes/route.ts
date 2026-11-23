@@ -2,7 +2,8 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { BILLS } from "@/config/constants";
-import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
+import { GuardError, QUOTE_ERROR_STATUS, QuoteError, createQuote } from "@/server/orders/service";
+import { sessionAddress } from "@/server/auth/session";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
@@ -26,25 +27,12 @@ const body = z.object({
   demoLine: z.boolean().optional(),
   /** The invite link the payer arrived with (C21). */
   ref: z.string().max(64).optional(),
+  /** The storefront the payer came through (C10). */
+  shop: z.string().max(64).optional(),
+  /** An agent's sale at the agent price, with the agent's own note of who it is for (C10). */
+  sale: z.boolean().optional(),
+  customerLabel: z.string().max(80).optional(),
 });
-
-const STATUS: Record<string, number> = {
-  bad_request: 400,
-  unknown_service: 404,
-  recipient_not_found: 422,
-  cannot_vend: 422,
-  below_minimum: 422,
-  over_order_cap: 422,
-  over_daily_cap: 422,
-  possible_duplicate: 409,
-  in_flight: 409,
-  paused: 503,
-  float_low: 503,
-  provider_unavailable: 503,
-  rate_unavailable: 503,
-  price_unavailable: 503,
-  not_configured: 503,
-};
 
 export async function POST(request: Request): Promise<Response> {
   await connection();
@@ -60,18 +48,32 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: { code: "bad_request", message: "Check the details and try again" } }, { status: 400 });
   }
   try {
-    const { demoLine, ...rest } = parsed.data;
+    const { demoLine, sale, ...rest } = parsed.data;
+    // The agent price is for the agent's own signed-in wallet: nobody else can book quotes in a shop's name.
+    if (sale) {
+      const wallet = await sessionAddress();
+      if (!wallet || wallet.toLowerCase() !== rest.payer.toLowerCase()) {
+        return Response.json(
+          { error: { code: "signed_out", message: "Sign in with your shop's wallet to sell" } },
+          { status: 401 },
+        );
+      }
+    }
     if (!demoLine && !rest.serviceId) {
       return Response.json({ error: { code: "bad_request", message: "Choose a service" } }, { status: 400 });
     }
-    const quote = await createQuote({ ...rest, serviceId: rest.serviceId ?? "", surface: demoLine ? "demo_line" : "web" });
+    const quote = await createQuote({
+      ...rest,
+      serviceId: rest.serviceId ?? "",
+      surface: demoLine ? "demo_line" : sale ? "agent" : "web",
+    });
     // The server's clock rides along, so the countdown is right even when the phone's clock is off.
     return Response.json({ quote, serverNow: Math.floor(Date.now() / 1000) });
   } catch (error) {
     if (error instanceof QuoteError || error instanceof GuardError) {
       return Response.json(
         { error: { code: error.code, message: error.message } },
-        { status: STATUS[error.code] ?? 400 },
+        { status: QUOTE_ERROR_STATUS[error.code] ?? 400 },
       );
     }
     console.error("[quotes] unexpected error", error);

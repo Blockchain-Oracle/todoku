@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { type Address, type Hex, getAddress, isAddress } from "viem";
 
-import { BILLS, DEMO_LINE, QUOTE } from "@/config/constants";
+import { AGENT, BILLS, DEMO_LINE, LIMITS, QUOTE } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { type ServiceEntry, serviceById } from "@/config/services";
 import { encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
@@ -14,6 +14,7 @@ import { demoLine } from "@/server/demo-line";
 import { identityFor } from "@/server/identity/qie-id";
 import { isCompleteRecipient, recipientDigits } from "@/lib/bills";
 import { isNgPhoneService, normalizeNgPhone, isValidNgPhone } from "@/lib/phone";
+import { agentState, resolveShop } from "@/server/agents";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { type RateCurrency, currentRate, localToMicroQusdc } from "@/server/rates";
@@ -33,14 +34,16 @@ import {
 } from "./guards";
 
 /**
- * The one order service every surface uses (binding rule 2). `createQuote` prices an order, checks it against
- * every rule, stores it as `quoted` and signs the EIP-712 quote the escrow will accept.
+ * The one order service every surface uses (binding rule 2). A quote prices one order, or up to
+ * `LIMITS.maxBulkLines` for an agent's bulk sale, checks it against every rule, stores each line as `quoted` and
+ * signs the one EIP-712 quote the escrow accepts for all of them (one payment, a status per line).
  */
 
 export type PayAsset = "QIE" | "QUSDC";
+export type Surface = "web" | "agent" | "pay_link" | "telegram" | "mcp" | "demo_line";
 
-export interface QuoteRequest {
-  payer: string;
+/** One thing to buy. */
+export interface QuoteLine {
   serviceId: string;
   /** Phone, meter, smartcard or JAMB profile id. */
   recipient?: string;
@@ -52,12 +55,26 @@ export interface QuoteRequest {
   quantity?: number;
   /** Phone VTpass records for the order (defaults to the recipient for phone services). */
   contactPhone?: string;
+  /** Agent sales: the agent's own note of who it was for (C10). Private to the agent. */
+  customerLabel?: string;
+  confirmRepeat?: boolean;
+}
+
+export interface QuoteRequest extends QuoteLine {
+  payer: string;
   asset: PayAsset;
   /** `demo_line`: a gift to the Todoku demo line (C22); the server fills in the service, number and amount. */
-  surface: "web" | "agent" | "pay_link" | "telegram" | "mcp" | "demo_line";
-  confirmRepeat?: boolean;
+  surface: Surface;
   /** The invite link the payer arrived with (`?ref=`), a code or a `.qie` name (C21). */
   ref?: string;
+  /** The storefront the payer came through (`/a/<handle>`, C10). */
+  shop?: string;
+}
+
+export interface BulkQuoteRequest {
+  payer: string;
+  asset: PayAsset;
+  lines: QuoteLine[];
 }
 
 export type QuoteErrorCode =
@@ -70,9 +87,12 @@ export type QuoteErrorCode =
   | "provider_unavailable"
   | "rate_unavailable"
   | "price_unavailable"
-  | "not_configured";
+  | "not_configured"
+  | "not_agent";
 
 export class QuoteError extends Error {
+  /** Bulk sales: the line (0-based) the problem is on. */
+  line?: number;
   constructor(
     readonly code: QuoteErrorCode,
     message: string,
@@ -82,15 +102,49 @@ export class QuoteError extends Error {
   }
 }
 
+/** HTTP status for each quote failure. */
+export const QUOTE_ERROR_STATUS: Record<string, number> = {
+  bad_request: 400,
+  unknown_service: 404,
+  recipient_not_found: 422,
+  cannot_vend: 422,
+  below_minimum: 422,
+  over_order_cap: 422,
+  over_daily_cap: 422,
+  possible_duplicate: 409,
+  in_flight: 409,
+  paused: 503,
+  float_low: 503,
+  provider_unavailable: 503,
+  rate_unavailable: 503,
+  price_unavailable: 503,
+  not_configured: 503,
+  not_agent: 403,
+};
+
+/** A bulk sale's failure names its line; single orders leave it out. */
+export function errorLine(error: unknown): number | undefined {
+  return (error as { line?: number }).line;
+}
+
+interface AgentTerms {
+  shopName: string;
+  /** What the agent pays less than the face value, across the quote. */
+  discountLocal: number;
+  share: number;
+}
+
 export interface QuoteResult {
   orderId: string;
   receiptSlug: string;
   escrow: Address;
   chainOrderId: Hex;
   payer: Address;
+  /** Face value: what the recipient gets. */
   amountLocal: number;
   currency: RateCurrency;
   feeLocal: number;
+  /** What the payer pays, in QUSDC (micro). For a bulk sale, all lines together. */
   amountQusdc: string;
   asset: PayAsset;
   /** QIE to send with `payWithQIE` (wei, as a string); leftover returns to the payer. */
@@ -104,6 +158,29 @@ export interface QuoteResult {
   rate: { localPerUsd: number; source: string };
   /** QIE back after delivery (C12): the estimate at today's price, with the QIE ID multiplier applied. */
   cashback: { local: number; qieWei: string | null; multiplier: number; tier: Tier } | null;
+  /** An agent sale: the agent price (C10). */
+  agent: AgentTerms | null;
+  /** Placed through a shop's storefront link. */
+  viaShop: { shopName: string } | null;
+  /** Every order the quote pays for, in the order the escrow gets them (one, or a bulk sale's lines). */
+  lines: { orderId: string; chainOrderId: Hex; amountQusdc: string }[];
+  /** A bulk sale's id: the batch page shows a status per line. */
+  batchId: string | null;
+}
+
+export interface BulkQuoteResult extends QuoteResult {
+  batchId: string;
+  /** Totals across the lines; `amountLocal` above is the face value of all of them. */
+  lineDetails: {
+    orderId: string;
+    serviceId: string;
+    recipientLast4: string;
+    holderMasked: string | null;
+    planName: string | null;
+    amountLocal: number;
+    discountLocal: number;
+    customerLabel: string | null;
+  }[];
 }
 
 const CURRENCY_BY_COUNTRY: Record<ServiceEntry["country"], RateCurrency> = {
@@ -120,6 +197,8 @@ function randomHex32(): Hex {
 function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
+
+const kobo = (n: number) => Math.floor(n * 100) / 100;
 
 const RECIPIENT_NOUN: Record<ServiceEntry["recipient"], string> = {
   phone: "phone number",
@@ -138,8 +217,8 @@ const RENEWABLE = new Set(["dstv", "gotv"]);
  * prices several months is unconfirmed, and the escrow must hold exactly what VTpass charges. Longer periods are
  * their own bouquets (GOtv Lite 3 months / 1 year, Showmax 3 and 6 months).
  */
-function quantityFor(service: ServiceEntry, req: QuoteRequest): number | null {
-  const wanted = req.quantity ?? 1;
+function quantityFor(service: ServiceEntry, line: QuoteLine): number | null {
+  const wanted = line.quantity ?? 1;
   if (service.kind === "exam" && service.recipient === "none") {
     if (!Number.isInteger(wanted) || wanted < 1 || wanted > BILLS.examMaxQuantity) {
       throw new QuoteError("bad_request", `Choose between 1 and ${BILLS.examMaxQuantity} PINs`);
@@ -149,39 +228,34 @@ function quantityFor(service: ServiceEntry, req: QuoteRequest): number | null {
   return null;
 }
 
-export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
+/** One line, checked and verified: everything about what is bought, nothing yet about price or payment. */
+interface PreparedLine {
+  service: ServiceEntry;
+  recipient: string;
+  recipientHash: string;
+  contactPhone: string;
+  quantity: number | null;
+  renew: boolean;
+  planCode: string | null;
+  meterType: "prepaid" | "postpaid" | null;
+  amountLocal: number;
+  planName: string | null;
+  holderMasked: string | null;
+  customerLabel: string | null;
+  confirmRepeat: boolean;
+}
+
+async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asset: PayAsset; payer: Address }): Promise<PreparedLine> {
   const env = serverEnv();
-  let req = request;
-  if (req.surface === "demo_line") {
-    // The number never comes from the browser: the server's demo line, at the fixed gift amount. Many people gift
-    // the same line, so the repeat question is skipped and "in flight" means this payer's own open gift.
-    const line = demoLine();
-    if (!line) throw new QuoteError("not_configured", "The demo line isn't open here");
-    req = {
-      ...req,
-      serviceId: line.service.id,
-      recipient: line.number,
-      amountLocal: DEMO_LINE.amountLocal,
-      planCode: undefined,
-      confirmRepeat: true,
-    };
-  }
-  if (!env.ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
-  const escrow = getAddress(env.ESCROW_ADDRESS);
-
-  if (!isAddress(req.payer)) throw new QuoteError("bad_request", "Invalid wallet address");
-  const payer = getAddress(req.payer);
-
-  const service = serviceById(req.serviceId);
+  const service = serviceById(line.serviceId);
   if (!service) throw new QuoteError("unknown_service", "Unknown service");
 
-  await assertNotPaused(killSwitchKeys(service, req.surface, req.asset));
+  await assertNotPaused(killSwitchKeys(service, ctx.surface, ctx.asset));
   // Never take money for something we can't send. Development keeps quoting so the refund path can be walked.
   if (service.provider === "vtpass" && !isVtpassConfigured() && env.APP_ENV !== "development") {
     throw new QuoteError("not_configured", "This service isn't open yet");
   }
 
-  // ── What exactly is being bought ────────────────────────────────────────────────────────────────
   // One canonical form per recipient, whatever the surface sent (+234…, spaces, dashes), so the repeat and in-flight
   // checks see the same number every time.
   const sandbox = env.VTPASS_ENV === "sandbox";
@@ -189,25 +263,25 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     service.recipient === "none"
       ? ""
       : isNgPhoneService(service)
-        ? normalizeNgPhone(req.recipient ?? "")
-        : digitsOnly(req.recipient ?? "");
+        ? normalizeNgPhone(line.recipient ?? "")
+        : digitsOnly(line.recipient ?? "");
   if (isNgPhoneService(service) && !isValidNgPhone(recipient, { sandbox })) {
     throw new QuoteError("bad_request", "Enter a valid Nigerian mobile number");
   }
-  const meterType = service.kind === "electricity" ? (req.meterType ?? "prepaid") : undefined;
-  if (recipientDigits(service) && !isCompleteRecipient(service, recipient, meterType)) {
+  const meterType = service.kind === "electricity" ? (line.meterType ?? "prepaid") : null;
+  if (recipientDigits(service) && !isCompleteRecipient(service, recipient, meterType ?? undefined)) {
     throw new QuoteError("bad_request", `Enter a valid ${RECIPIENT_NOUN[service.recipient]}`);
   }
 
   // VTpass records a phone with every order (and may text the token or PIN to it). Phone services use the
   // recipient; meters, smartcards and exam PINs need the buyer's own number.
-  const contactPhone = isNgPhoneService(service) ? recipient : normalizeNgPhone(req.contactPhone ?? "");
+  const contactPhone = isNgPhoneService(service) ? recipient : normalizeNgPhone(line.contactPhone ?? "");
   if (!isValidNgPhone(contactPhone, { sandbox })) {
     throw new QuoteError("bad_request", "Enter a phone number for the SMS");
   }
 
-  const quantity = quantityFor(service, req);
-  const renew = service.kind === "tv" && req.subscriptionType === "renew";
+  const quantity = quantityFor(service, line);
+  const renew = service.kind === "tv" && line.subscriptionType === "renew";
   if (renew && !RENEWABLE.has(service.providerServiceId)) {
     throw new QuoteError("bad_request", "Choose a bouquet");
   }
@@ -215,13 +289,13 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
   let amountLocal: number;
   let planName: string | null = null;
   if (service.planBased && !renew) {
-    if (!req.planCode) throw new QuoteError("bad_request", "Choose a plan");
-    const plan = (await getPlans(service.providerServiceId)).find((p) => p.code === req.planCode);
+    if (!line.planCode) throw new QuoteError("bad_request", "Choose a plan");
+    const plan = (await getPlans(service.providerServiceId)).find((p) => p.code === line.planCode);
     if (!plan) throw new QuoteError("bad_request", "That plan is no longer available");
     amountLocal = plan.amount * (quantity ?? 1);
     planName = plan.name;
   } else {
-    amountLocal = Number(req.amountLocal);
+    amountLocal = Number(line.amountLocal);
     if (!renew && (!Number.isFinite(amountLocal) || amountLocal <= 0)) throw new QuoteError("bad_request", "Enter an amount");
   }
   amountLocal = Math.round(amountLocal * 100) / 100;
@@ -234,9 +308,9 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
   if (service.verifiable && recipient) {
     const type =
       service.kind === "electricity"
-        ? (req.meterType ?? "prepaid")
+        ? (meterType ?? "prepaid")
         : service.recipient === "jamb_profile"
-          ? req.planCode
+          ? line.planCode
           : undefined;
     const verified = await verifyRecipient(service.providerServiceId, recipient, type);
     if (verified.problem === "provider_unavailable") throw new QuoteError("provider_unavailable", "Can't check this right now");
@@ -257,8 +331,77 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     holderMasked = maskName(verified.holderName);
   }
 
+  const label = ctx.surface === "agent" ? (line.customerLabel ?? "").replace(/\s+/g, " ").trim().slice(0, AGENT.customerLabelMax) : "";
+  return {
+    service,
+    recipient,
+    recipientHash: identifierHash(recipient || `${service.id}:${ctx.payer}`),
+    contactPhone,
+    quantity,
+    renew,
+    planCode: line.planCode ?? null,
+    meterType,
+    amountLocal,
+    planName,
+    holderMasked,
+    customerLabel: label || null,
+    confirmRepeat: Boolean(line.confirmRepeat),
+  };
+}
+
+/** The agent price needs an agent who may sell right now (C10, D32). */
+async function sellingAgent(payer: Address): Promise<AgentTerms> {
+  const state = await agentState(payer);
+  if (!state?.selling) {
+    throw new QuoteError(
+      "not_agent",
+      state?.reason === "suspended"
+        ? "Your shop is paused by Todoku"
+        : state?.reason === "lapsed"
+          ? "Your QIE ID no longer qualifies for the agent price"
+          : "Only agents can sell. Apply in Sell for others",
+    );
+  }
+  return { shopName: state.agent.shopName, discountLocal: 0, share: AGENT.discountShare };
+}
+
+/** Runs a line's check and, for a bulk sale, tags a failure with the line it came from. */
+async function atLine<T>(index: number | null, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (index !== null && (error instanceof QuoteError || error instanceof GuardError)) {
+      (error as { line?: number }).line = index;
+    }
+    throw error;
+  }
+}
+
+/** Prices, checks, signs and stores prepared lines as one payable quote. */
+async function quoteLines(input: {
+  payer: Address;
+  asset: PayAsset;
+  surface: Surface;
+  lines: PreparedLine[];
+  bulk: boolean;
+  ref?: string;
+  shop?: string;
+}): Promise<{ result: QuoteResult; details: BulkQuoteResult["lineDetails"] }> {
+  const env = serverEnv();
+  if (!env.ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
+  const escrow = getAddress(env.ESCROW_ADDRESS);
+  const { payer, asset, surface, lines, bulk } = input;
+  const lineIndex = (i: number) => (bulk ? i : null);
+
+  const currency = CURRENCY_BY_COUNTRY[lines[0].service.country];
+  if (lines.some((l) => CURRENCY_BY_COUNTRY[l.service.country] !== currency)) {
+    throw new QuoteError("bad_request", "Put one country's services in a sale");
+  }
+
+  // ── Agent price (C10, D9) ───────────────────────────────────────────────────────────────────────
+  const agent: AgentTerms | null = surface === "agent" ? await sellingAgent(payer) : null;
+
   // ── Price ───────────────────────────────────────────────────────────────────────────────────────
-  const currency = CURRENCY_BY_COUNTRY[service.country];
   let rate;
   try {
     rate = await currentRate(currency);
@@ -266,32 +409,70 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     throw new QuoteError("rate_unavailable", "Prices are updating, try again in a moment");
   }
   const feeLocal = 0; // D-fee: shown as "Free"; revenue is the provider commission.
-  const amountQusdc = localToMicroQusdc(amountLocal + feeLocal, rate);
+  const priced = lines.map((line, i) => {
+    const terms = {
+      commission: line.service.commission,
+      commissionCap: line.service.commissionCap ?? null,
+      commissionFlat: line.service.commissionFlat ?? null,
+    };
+    const commission = commissionLocal(terms, line.amountLocal);
+    const discountLocal = agent ? kobo(commission * AGENT.discountShare) : 0;
+    const amountQusdc = localToMicroQusdc(line.amountLocal - discountLocal + feeLocal, rate);
+    try {
+      assertOrderCap(amountQusdc);
+    } catch (error) {
+      if (bulk) (error as { line?: number }).line = i;
+      throw error;
+    }
+    return { line, terms, commission, discountLocal, amountQusdc };
+  });
+  const totalQusdc = priced.reduce((sum, p) => sum + p.amountQusdc, 0n);
+  if (agent) agent.discountLocal = kobo(priced.reduce((sum, p) => sum + p.discountLocal, 0));
 
   // ── Rules ───────────────────────────────────────────────────────────────────────────────────────
-  assertOrderCap(amountQusdc);
   const identity = await identityFor(payer);
-  await assertDailyCap(payer.toLowerCase(), amountQusdc, identity.verified);
-  await assertFloat(service.provider, amountLocal);
-  const recipientHash = identifierHash(recipient || `${service.id}:${payer}`);
-  if (req.surface === "demo_line") {
+  await assertDailyCap(
+    payer.toLowerCase(),
+    totalQusdc,
+    identity.verified,
+    priced.map(({ line }) => ({ recipientHash: line.recipientHash, serviceId: line.service.id, amountLocal: line.amountLocal })),
+  );
+  const perProvider = new Map<string, number>();
+  for (const { line } of priced) perProvider.set(line.service.provider, (perProvider.get(line.service.provider) ?? 0) + line.amountLocal);
+  const lineKeys = priced.map(({ line }) => ({ recipientHash: line.recipientHash, serviceId: line.service.id, amountLocal: line.amountLocal }));
+  for (const [provider, total] of perProvider) {
+    await assertFloat(provider, total, { payer: payer.toLowerCase(), lines: lineKeys });
+  }
+  if (surface === "demo_line") {
     await assertNoOpenGift(payer);
   } else {
-    await assertNotDuplicate({
-      recipientHash,
-      serviceId: service.id,
-      amountLocal,
-      confirmRepeat: Boolean(req.confirmRepeat),
-    });
+    const seen = new Map<string, number>();
+    for (const [i, { line }] of priced.entries()) {
+      await atLine(lineIndex(i), async () => {
+        // The same number twice in one sale is a typo more often than not.
+        const key = `${line.service.id}:${line.recipientHash}`;
+        const earlier = seen.get(key);
+        if (earlier !== undefined && !line.confirmRepeat) {
+          throw new GuardError("possible_duplicate", `Line ${i + 1} repeats line ${earlier + 1}`);
+        }
+        seen.set(key, i);
+        await assertNotDuplicate({
+          recipientHash: line.recipientHash,
+          serviceId: line.service.id,
+          amountLocal: line.amountLocal,
+          confirmRepeat: line.confirmRepeat,
+        });
+      });
+    }
   }
 
   // ── Pay-with-QIE price (exact-out swap on QIEDEX) ───────────────────────────────────────────────
   let maxQieWei: bigint | null = null;
   let expectedQieWei: bigint | null = null;
   let swapCostPct: number | null = null;
-  if (req.asset === "QIE") {
+  if (asset === "QIE") {
     try {
-      const q = await quoteQieForExactQusdc(amountQusdc);
+      const q = await quoteQieForExactQusdc(totalQusdc);
       maxQieWei = q.maxAmountInWei;
       expectedQieWei = q.amountInWei;
       swapCostPct = q.totalCostPct;
@@ -302,25 +483,11 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     }
   }
 
-  // ── Store and sign ──────────────────────────────────────────────────────────────────────────────
-  const chainOrderId = randomHex32();
-  const receiptSlug = randomBytes(12).toString("base64url");
-  const expiry = Math.floor(Date.now() / 1000) + QUOTE.ttlSeconds;
-  const signature = await signQuote(escrow, {
-    payer,
-    orderIds: [chainOrderId],
-    amounts: [amountQusdc],
-    expiry: BigInt(expiry),
-  });
-
-  // Rewards (C12, C21): the tier is fixed now so the preview and the payout agree; the invite is checked again on
-  // release (only a new wallet's first order can record it).
+  // ── Who else is in it: rewards, invites, the storefront ─────────────────────────────────────────
+  // Agent sales earn no cashback (the agent price is the agent's share) and bring no invite.
   const tier = tierFor(identity);
-  const commission = commissionLocal(
-    { commission: service.commission, commissionCap: service.commissionCap ?? null, commissionFlat: service.commissionFlat ?? null },
-    amountLocal,
-  );
-  const cashbackNaira = cashbackLocal(commission, tier.multiplier);
+  const single = priced.length === 1 ? priced[0] : null;
+  const cashbackNaira = !agent && single ? cashbackLocal(single.commission, tier.multiplier) : 0;
   let cashbackWei: bigint | null = null;
   try {
     cashbackWei = cashbackNaira > 0 ? localToQieWei(cashbackNaira, rate.localPerUsd, await qiePerUsd()) : 0n;
@@ -328,83 +495,179 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     cashbackWei = null; // The preview just shows naira.
   }
   // An invite only matters for a wallet that has never paid: don't look it up otherwise.
-  const referrer = req.ref && (await canBeReferred(payer)) ? await resolveRef(req.ref).catch(() => null) : null;
+  const referrer = !agent && input.ref && (await canBeReferred(payer)) ? await resolveRef(input.ref).catch(() => null) : null;
   const ref = referrer && referrer.address.toLowerCase() !== payer.toLowerCase() ? referrer.address.toLowerCase() : null;
+  const shop = !agent && input.shop ? await resolveShop(input.shop, payer).catch(() => null) : null;
 
-  const terms = {
-    rate: { localPerUsd: rate.localPerUsd, marginBps: rate.marginBps, source: rate.source },
-    limits: { verified: identity.verified },
-    rewards: { multiplier: tier.multiplier, tier: tier.tier },
-    ref,
-    commission: service.commission,
-    commissionCap: service.commissionCap ?? null,
-    commissionFlat: service.commissionFlat ?? null,
-    swap: req.asset === "QIE" ? { maxQieWei: maxQieWei?.toString(), costPct: swapCostPct } : null,
-  };
-
-  const [order] = await db()
-    .insert(orders)
-    .values({
-      chainOrderId,
-      receiptSlug,
-      escrowAddress: escrow.toLowerCase(),
-      payer: payer.toLowerCase(),
-      surface: req.surface,
-      country: service.country,
-      serviceId: service.id,
-      kind: service.kind,
-      provider: service.provider,
-      providerServiceId: service.providerServiceId,
-      variationCode: renew ? null : (req.planCode ?? (service.kind === "electricity" ? (req.meterType ?? "prepaid") : null)),
-      variationName: planName,
-      subscriptionType: service.kind === "tv" ? (renew ? "renew" : "change") : null,
-      meterType: service.kind === "electricity" ? (req.meterType ?? "prepaid") : null,
-      quantity,
-      recipientEnc: encrypt(recipient || "-"),
-      recipientHash,
-      recipientLast4: recipient ? last4(recipient) : "",
-      holderMasked,
-      contactPhoneEnc: encrypt(contactPhone),
-      amountLocal: amountLocal.toFixed(2),
-      currency,
-      amountQusdc,
-      feeLocal: feeLocal.toFixed(2),
-      rateSnapshotId: rate.snapshotId,
-      terms,
-      quoteExpiresAt: new Date(expiry * 1000),
-      quoteSignature: signature,
-      asset: req.asset,
-    })
-    .returning({ id: orders.id });
-
-  await db()
-    .insert(orderEvents)
-    .values({ orderId: order.id, fromStatus: null, toStatus: "quoted", actor: req.surface, detail: { asset: req.asset } });
-
-  return {
-    orderId: order.id,
-    receiptSlug,
-    escrow,
-    chainOrderId,
+  // ── Store and sign ──────────────────────────────────────────────────────────────────────────────
+  const expiry = Math.floor(Date.now() / 1000) + QUOTE.ttlSeconds;
+  const batchId = bulk ? randomUUID() : null;
+  const stored = priced.map((p) => ({ ...p, chainOrderId: randomHex32(), receiptSlug: randomBytes(12).toString("base64url") }));
+  const signature = await signQuote(escrow, {
     payer,
-    amountLocal,
-    currency,
-    feeLocal,
-    amountQusdc: amountQusdc.toString(),
-    asset: req.asset,
-    maxQieWei: maxQieWei?.toString() ?? null,
-    expectedQieWei: expectedQieWei?.toString() ?? null,
-    swapCostPct,
-    expiry,
-    signature,
-    holderMasked,
-    planName,
-    rate: { localPerUsd: rate.localPerUsd, source: rate.source },
-    cashback:
-      cashbackNaira > 0
-        ? { local: cashbackNaira, qieWei: cashbackWei?.toString() ?? null, multiplier: tier.multiplier, tier: tier.tier }
-        : null,
+    orderIds: stored.map((s) => s.chainOrderId),
+    amounts: stored.map((s) => s.amountQusdc),
+    expiry: BigInt(expiry),
+  });
+
+  const ids = await db().transaction(async (tx) => {
+    const out: string[] = [];
+    for (const s of stored) {
+      const { line } = s;
+      const terms = {
+        rate: { localPerUsd: rate.localPerUsd, marginBps: rate.marginBps, source: rate.source },
+        limits: { verified: identity.verified },
+        // Rewards (C12, C21): the tier is fixed now so the preview and the payout agree; the invite is checked again
+        // on release (only a new wallet's first order can record it).
+        ...(agent ? {} : { rewards: { multiplier: tier.multiplier, tier: tier.tier }, ref }),
+        ...(agent ? { agent: { share: AGENT.discountShare, discountLocal: s.discountLocal, shopName: agent.shopName } } : {}),
+        ...(shop ? { shop: { wallet: shop.wallet, share: AGENT.shopShare } } : {}),
+        ...s.terms,
+        swap: asset === "QIE" ? { maxQieWei: maxQieWei?.toString(), costPct: swapCostPct, lines: stored.length } : null,
+      };
+      const [order] = await tx
+        .insert(orders)
+        .values({
+          chainOrderId: s.chainOrderId,
+          receiptSlug: s.receiptSlug,
+          escrowAddress: escrow.toLowerCase(),
+          payer: payer.toLowerCase(),
+          surface,
+          country: line.service.country,
+          serviceId: line.service.id,
+          kind: line.service.kind,
+          provider: line.service.provider,
+          providerServiceId: line.service.providerServiceId,
+          variationCode: line.renew ? null : (line.planCode ?? (line.service.kind === "electricity" ? line.meterType : null)),
+          variationName: line.planName,
+          subscriptionType: line.service.kind === "tv" ? (line.renew ? "renew" : "change") : null,
+          meterType: line.meterType,
+          quantity: line.quantity,
+          recipientEnc: encrypt(line.recipient || "-"),
+          recipientHash: line.recipientHash,
+          recipientLast4: line.recipient ? last4(line.recipient) : "",
+          holderMasked: line.holderMasked,
+          contactPhoneEnc: encrypt(line.contactPhone),
+          amountLocal: line.amountLocal.toFixed(2),
+          currency,
+          amountQusdc: s.amountQusdc,
+          feeLocal: feeLocal.toFixed(2),
+          discountLocal: s.discountLocal.toFixed(2),
+          rateSnapshotId: rate.snapshotId,
+          terms,
+          quoteExpiresAt: new Date(expiry * 1000),
+          quoteSignature: signature,
+          asset,
+          batchId,
+          agentId: agent ? payer.toLowerCase() : null,
+          customerLabelEnc: line.customerLabel ? encrypt(line.customerLabel) : null,
+          viaShop: shop?.wallet ?? null,
+        })
+        .returning({ id: orders.id });
+      await tx
+        .insert(orderEvents)
+        .values({ orderId: order.id, fromStatus: null, toStatus: "quoted", actor: surface, detail: { asset, batchId } });
+      out.push(order.id);
+    }
+    return out;
+  });
+
+  const first = stored[0];
+  return {
+    result: {
+      orderId: ids[0],
+      receiptSlug: first.receiptSlug,
+      escrow,
+      chainOrderId: first.chainOrderId,
+      payer,
+      amountLocal: Math.round(priced.reduce((sum, p) => sum + p.line.amountLocal, 0) * 100) / 100,
+      currency,
+      feeLocal,
+      amountQusdc: totalQusdc.toString(),
+      asset,
+      maxQieWei: maxQieWei?.toString() ?? null,
+      expectedQieWei: expectedQieWei?.toString() ?? null,
+      swapCostPct,
+      expiry,
+      signature,
+      holderMasked: single?.line.holderMasked ?? null,
+      planName: single?.line.planName ?? null,
+      rate: { localPerUsd: rate.localPerUsd, source: rate.source },
+      cashback:
+        cashbackNaira > 0
+          ? { local: cashbackNaira, qieWei: cashbackWei?.toString() ?? null, multiplier: tier.multiplier, tier: tier.tier }
+          : null,
+      agent,
+      viaShop: shop ? { shopName: shop.shopName } : null,
+      lines: stored.map((s, i) => ({ orderId: ids[i], chainOrderId: s.chainOrderId, amountQusdc: s.amountQusdc.toString() })),
+      batchId,
+    },
+    details: stored.map((s, i) => ({
+      orderId: ids[i],
+      serviceId: s.line.service.id,
+      recipientLast4: s.line.recipient ? last4(s.line.recipient) : "",
+      holderMasked: s.line.holderMasked,
+      planName: s.line.planName,
+      amountLocal: s.line.amountLocal,
+      discountLocal: s.discountLocal,
+      customerLabel: s.line.customerLabel,
+    })),
   };
+}
+
+export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
+  let req = request;
+  if (req.surface === "demo_line") {
+    // The number never comes from the browser: the server's demo line, at the fixed gift amount. Many people gift
+    // the same line, so the repeat question is skipped and "in flight" means this payer's own open gift.
+    const line = demoLine();
+    if (!line) throw new QuoteError("not_configured", "The demo line isn't open here");
+    req = {
+      ...req,
+      serviceId: line.service.id,
+      recipient: line.number,
+      amountLocal: DEMO_LINE.amountLocal,
+      planCode: undefined,
+      confirmRepeat: true,
+    };
+  }
+  if (!serverEnv().ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
+  if (!isAddress(req.payer)) throw new QuoteError("bad_request", "Invalid wallet address");
+  const payer = getAddress(req.payer);
+  const line = await prepareLine(req, { surface: req.surface, asset: req.asset, payer });
+  const { result } = await quoteLines({
+    payer,
+    asset: req.asset,
+    surface: req.surface,
+    lines: [line],
+    bulk: false,
+    ref: req.ref,
+    shop: req.shop,
+  });
+  return result;
+}
+
+/**
+ * An agent's bulk sale (C10): up to `LIMITS.maxBulkLines` lines, one payment. Each line is checked and verified on
+ * its own (a failure names its line); prices, caps and the float are checked for the whole sale.
+ */
+export async function createBulkQuote(request: BulkQuoteRequest): Promise<BulkQuoteResult> {
+  if (!serverEnv().ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
+  if (!isAddress(request.payer)) throw new QuoteError("bad_request", "Invalid wallet address");
+  const payer = getAddress(request.payer);
+  if (request.lines.length === 0) throw new QuoteError("bad_request", "Add a line");
+  if (request.lines.length > LIMITS.maxBulkLines) {
+    throw new QuoteError("bad_request", `A sale holds up to ${LIMITS.maxBulkLines} lines`);
+  }
+  // Who's selling first: a wallet that isn't an agent never gets to spend 20 provider checks.
+  await sellingAgent(payer);
+  // Checked one after another: verify calls share the provider's rate limit.
+  const prepared: PreparedLine[] = [];
+  for (const [i, line] of request.lines.entries()) {
+    prepared.push(await atLine(i, () => prepareLine(line, { surface: "agent", asset: request.asset, payer })));
+  }
+  const { result, details } = await quoteLines({ payer, asset: request.asset, surface: "agent", lines: prepared, bulk: true });
+  return { ...result, batchId: result.batchId!, lineDetails: details };
 }
 
 export { GuardError };

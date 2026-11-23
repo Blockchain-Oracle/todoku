@@ -16,6 +16,7 @@ import { SignInCard } from "../sign-in-card";
 import { AmountStep } from "./amount-step";
 import { NETWORKS, PhoneStep, serviceFor } from "./phone-step";
 import { PayHeader } from "./pay-header";
+import { useSaleHome } from "./sale-mode";
 import { PlanStep } from "./plan-step";
 import { RecipientLine } from "./recipient-line";
 import { type ReviewRequest, ReviewSheet } from "./review-sheet";
@@ -31,6 +32,7 @@ export type PhoneKind = keyof typeof TITLES;
 
 export function PayFlow({ kind }: { kind: PhoneKind }) {
   const router = useRouter();
+  const home = useSaleHome();
   const { status } = useConnection();
   const { open: openConnect } = useConnectSheet();
 
@@ -62,7 +64,7 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
     setReview(request);
   };
 
-  const back = () => (step === "amount" ? setStep("number") : router.push("/app"));
+  const back = () => (step === "amount" ? setStep("number") : router.push(home));
 
   // "Buy again" or a saved recipient: start with that number on its network, at the amount or plan step.
   const applyPrefill = (prefill: Prefill) => {

@@ -1,7 +1,17 @@
 import { eq } from "drizzle-orm";
-import type { Address } from "viem";
+import {
+  type Address,
+  createPublicClient,
+  encodePacked,
+  fallback,
+  hexToBigInt,
+  http,
+  keccak256,
+  parseAbi,
+} from "viem";
 
-import { QIE_APIS } from "@/config/chain";
+import { QIE_APIS, QIE_NETWORKS, qieMainnet } from "@/config/chain";
+import { AGENT } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { db } from "@/server/db/client";
 import { wallets } from "@/server/db/schema";
@@ -38,6 +48,11 @@ async function fetchIdentity(address: Address): Promise<Identity> {
     getJson(`/resolution/${address}`),
     getJson(`/verified/${address}${kycMode}`),
   ]);
+  // Empty answers are 200s (no names: `domains: []`; not verified: `verified: false`, checked 2026-11-23), so any
+  // other status is a failure (rate limit, outage) and must not be read as "no QIE ID".
+  if (resolution.status !== 200 || verified.status !== 200) {
+    throw new Error(`QIE ID answered ${resolution.status}/${verified.status}`);
+  }
   const domains =
     ((resolution.body as { data?: { domains?: Array<{ domainName?: string; domainType?: string }> } } | null)?.data
       ?.domains ?? []);
@@ -92,6 +107,50 @@ export async function identityFor(address: Address): Promise<Identity> {
       verified: Boolean(row?.verifiedUntil && row.verifiedUntil.getTime() > Date.now()),
     };
   }
+}
+
+const paidCache = new Map<string, { at: number; paid: boolean }>();
+const PAID_CACHE_MS = 60 * 60 * 1000;
+
+/**
+ * Whether a `.qie` name is a paid QIE ID, read on chain: `Metadata.isPaid(keccak256("qie" + label))`
+ * (qie-integration.md §4; `123123.qie` → true, `crypto.qie` → false on 2026-11-23). QIE ID lives on mainnet
+ * whatever network the app runs on. Null when the chain couldn't be read.
+ */
+export async function isPaidOnChain(qieName: string): Promise<boolean | null> {
+  const label = qieName.toLowerCase().replace(/\.qie$/, "");
+  if (!/^[a-z0-9-]+$/.test(label)) return false;
+  const cached = paidCache.get(label);
+  if (cached && Date.now() - cached.at < PAID_CACHE_MS) return cached.paid;
+  try {
+    const client = createPublicClient({
+      chain: qieMainnet,
+      transport: fallback(QIE_NETWORKS.mainnet.rpcUrls.map((url) => http(url, { timeout: 8_000, retryCount: 0 }))),
+    });
+    const paid = await client.readContract({
+      address: AGENT.qieIdMetadata,
+      abi: parseAbi(["function isPaid(uint256 tokenId) view returns (bool)"]),
+      functionName: "isPaid",
+      args: [hexToBigInt(keccak256(encodePacked(["string", "string"], ["qie", label])))],
+    });
+    paidCache.set(label, { at: Date.now(), paid });
+    return paid;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Who owns a `.qie` name, telling "nobody" (404, checked 2026-11-23) apart from "couldn't ask" (throws). For
+ * decisions that must fail closed, like giving a shop link that matches someone's name.
+ */
+export async function qieNameOwnerStrict(name: string): Promise<{ owner: Address | null }> {
+  if (!/^[a-z0-9-]+\.qie$/i.test(name)) return { owner: null };
+  const { status, body } = await getJson(`/lookup/${encodeURIComponent(name.toLowerCase())}`);
+  if (status === 404) return { owner: null };
+  const owner = (body as { data?: { owner?: string } } | null)?.data?.owner;
+  if (status !== 200 || !owner || !/^0x[0-9a-fA-F]{40}$/.test(owner)) throw new Error(`QIE ID lookup answered ${status}`);
+  return { owner: owner as Address };
 }
 
 /** The wallet that owns a `.qie` name (QIE ID public lookup), or null when nobody does. */

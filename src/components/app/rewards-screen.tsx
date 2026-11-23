@@ -268,7 +268,7 @@ function Recent({ data }: { data: RewardsSummary }) {
               <OperatorLogo name={r.service} logo={r.serviceLogo} className="size-9" />
               <RowLink orderId={r.orderId}>
                 <span className="block truncate text-sm font-semibold">
-                  {r.kind.startsWith("referral") ? "Invite reward" : "Cashback"}
+                  {r.kind.startsWith("referral") ? "Invite reward" : r.kind.startsWith("shop") ? "Shop link reward" : "Cashback"}
                   {negative ? " taken back" : ""}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">

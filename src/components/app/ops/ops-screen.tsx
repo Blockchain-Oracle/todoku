@@ -108,6 +108,7 @@ export function OpsScreen() {
               Review{data.needsReview.length ? ` (${data.needsReview.length})` : ""}
             </TabsTrigger>
             <TabsTrigger value="support">Support{data.tickets.length ? ` (${data.tickets.length})` : ""}</TabsTrigger>
+            <TabsTrigger value="agents">Agents</TabsTrigger>
             <TabsTrigger value="switches">Switches</TabsTrigger>
           </TabsList>
           <TabsContent value="money" className="space-y-3 pt-3">
@@ -118,6 +119,9 @@ export function OpsScreen() {
           </TabsContent>
           <TabsContent value="support" className="space-y-3 pt-3">
             <Support data={data} />
+          </TabsContent>
+          <TabsContent value="agents" className="pt-3">
+            <Agents />
           </TabsContent>
           <TabsContent value="switches" className="pt-3">
             <Switches data={data} />
@@ -413,5 +417,96 @@ function Switches({ data }: { data: OpsOverview }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+interface OpsAgent {
+  wallet: string;
+  handle: string;
+  shopName: string;
+  area: string;
+  basis: string;
+  qieName: string | null;
+  status: "active" | "suspended";
+  statusReason: string | null;
+  createdAt: string;
+  sales: number;
+}
+
+/** Agents (C10): every shop with its delivered sales; suspend with a reason the agent sees, or reinstate. */
+function Agents() {
+  const queryClient = useQueryClient();
+  const agents = useQuery({
+    queryKey: ["ops", "agents"],
+    queryFn: async (): Promise<{ agents: OpsAgent[] }> => {
+      const response = await fetch("/api/ops/agents", { cache: "no-store" });
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    },
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const set = async (wallet: string, status: "active" | "suspended") => {
+    setBusy(wallet);
+    setError(null);
+    try {
+      await post("/api/ops/agents", { wallet, status, reason: reasons[wallet]?.trim() || null });
+      await queryClient.invalidateQueries({ queryKey: ["ops", "agents"] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That didn't work");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (agents.isPending) return <Skeleton className="h-40 w-full rounded-2xl" />;
+  if (!agents.data?.agents.length) {
+    return <p className="rounded-2xl border border-border p-4 text-sm text-muted-foreground">No agents yet.</p>;
+  }
+  return (
+    <div className="space-y-2">
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <ul className="divide-y divide-border rounded-2xl border border-border">
+        {agents.data.agents.map((a) => (
+          <li key={a.wallet} className="space-y-2 px-4 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-semibold">
+                  <Link href={`/a/${a.handle}`} className="underline-offset-4 hover:underline">
+                    {a.shopName}
+                  </Link>{" "}
+                  <span className="font-normal text-muted-foreground">· {a.area}</span>
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {a.qieName ?? shortAddress(a.wallet)} · {a.basis === "verified" ? "verified" : "paid name"} · {a.sales} sales
+                </p>
+                {a.status === "suspended" ? (
+                  <p className="text-xs font-semibold text-destructive">Suspended: {a.statusReason}</p>
+                ) : null}
+              </div>
+              {a.status === "active" ? (
+                <Button size="sm" variant="outline" disabled={busy === a.wallet} onClick={() => set(a.wallet, "suspended")}>
+                  Suspend
+                </Button>
+              ) : (
+                <Button size="sm" disabled={busy === a.wallet} onClick={() => set(a.wallet, "active")}>
+                  Reinstate
+                </Button>
+              )}
+            </div>
+            {a.status === "active" ? (
+              <Input
+                placeholder="Reason the agent will see (for a suspension)"
+                value={reasons[a.wallet] ?? ""}
+                onChange={(e) => setReasons((r) => ({ ...r, [a.wallet]: e.target.value }))}
+                className="h-8 text-sm"
+              />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

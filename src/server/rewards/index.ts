@@ -10,13 +10,22 @@ import { activeNetwork } from "@/server/chain/network";
 import { laneAddress, sendOperatorTx } from "@/server/chain/operator";
 import { db } from "@/server/db/client";
 import { orders, rewardPayouts, rewards, wallets } from "@/server/db/schema";
+import { isSuspendedAgent, shopIsOpen } from "@/server/agents";
 import { identityFor } from "@/server/identity/qie-id";
 import { orderById } from "@/server/orders/transition";
 import { type RateCurrency, currentRate } from "@/server/rates";
 import { localToQieWei, rewardQiePerUsd } from "@/server/rates/qie";
 
-import { type RewardTermsSnapshot, cashbackLocal, commissionLocal, referralLocal, tierFor, withinCaps } from "./math";
-import { ensureRefCode, referrerFor } from "./referral";
+import {
+  type RewardTermsSnapshot,
+  cashbackLocal,
+  commissionLocal,
+  referralLocal,
+  shopLocal,
+  tierFor,
+  withinCaps,
+} from "./math";
+import { ensureRefCode, referrerFor, walletsLinked } from "./referral";
 
 /**
  * Cashback and referral rewards (C12, C21, D10). Earned when an order is released on chain, never before and never
@@ -24,16 +33,19 @@ import { ensureRefCode, referrerFor } from "./referral";
  * programme per day; sent from the rewards wallet, all of a wallet's pending rewards in one transfer.
  */
 
-type Kind = "cashback" | "referral";
-const EARNED: Kind[] = ["cashback", "referral"];
+type Kind = "cashback" | "referral" | "shop";
+const EARNED: Kind[] = ["cashback", "referral", "shop"];
 const LOCK = sql`select pg_advisory_xact_lock(hashtext('todoku:rewards'))`;
 
 /**
- * Earns the rewards of a released order: the payer's cashback and, when a referral applies, the inviter's share.
- * Both are written in one transaction under the rewards lock, after checking the order is still released, so a
- * reversal can't slip in between and a crash can't leave one without the other. Safe to call any number of times.
+ * Earns the rewards of a released order: the payer's cashback, the inviter's share when a referral applies, and the
+ * shop's share when the order came through its storefront (C10). All are written in one transaction under the
+ * rewards lock, after checking the order is still released, so a reversal can't slip in between and a crash can't
+ * leave one without the others. Safe to call any number of times.
  */
-export async function accrueRewards(orderId: string): Promise<{ cashback?: string; referral?: string } | null> {
+export async function accrueRewards(
+  orderId: string,
+): Promise<{ cashback?: string; referral?: string; shop?: string } | null> {
   const order = await orderById(orderId);
   if (!order || order.status !== "released") return null;
   const terms = (order.terms ?? {}) as RewardTermsSnapshot;
@@ -43,10 +55,11 @@ export async function accrueRewards(orderId: string): Promise<{ cashback?: strin
   const multiplier = terms.rewards.multiplier;
 
   // Everything slow happens before the lock: prices and the referral checks.
-  const [rate, qie, referrer] = await Promise.all([
+  const [rate, qie, referrer, shop] = await Promise.all([
     currentRate(order.currency as RateCurrency),
     rewardQiePerUsd(),
     referralFor(order),
+    shopFor(order),
   ]);
   const toWei = (local: number) => localToQieWei(local, rate.localPerUsd, qie);
 
@@ -55,7 +68,7 @@ export async function accrueRewards(orderId: string): Promise<{ cashback?: strin
     const [now] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, order.id)).limit(1);
     if (now?.status !== "released") return null;
 
-    const result: { cashback?: string; referral?: string } = {};
+    const result: { cashback?: string; referral?: string; shop?: string } = {};
     result.cashback = await earn(tx, {
       wallet: order.payer,
       kind: "cashback",
@@ -65,7 +78,20 @@ export async function accrueRewards(orderId: string): Promise<{ cashback?: strin
       multiplier,
       toWei,
     });
-    if (referrer) {
+    if (shop) {
+      result.shop = await earn(tx, {
+        wallet: shop,
+        kind: "shop",
+        orderId: order.id,
+        currency: order.currency,
+        want: shopLocal(commission),
+        multiplier: null,
+        toWei,
+      });
+    }
+    // A storefront order never also pays that shop as the inviter (paid once, D34), even when the shop share itself
+    // was withheld (shop closed, wallets linked).
+    if (referrer && referrer !== order.viaShop) {
       result.referral = await earn(tx, {
         wallet: referrer,
         kind: "referral",
@@ -88,6 +114,8 @@ async function referralFor(order: Awaited<ReturnType<typeof orderById>> & object
   const referrer = await referrerFor(order);
   if (!referrer) return null;
   const inviter = referrer.toLowerCase();
+  // A suspended agent earns nothing from links while suspended, invites included.
+  if (await isSuspendedAgent(inviter)) return null;
   const [me] = await db().select({ referredAt: wallets.referredAt }).from(wallets).where(eq(wallets.address, order.payer)).limit(1);
   const joined = me?.referredAt?.getTime() ?? Date.now();
   if ((order.paidAt?.getTime() ?? Date.now()) - joined > REWARDS.referralWindowDays * 86_400_000) return null;
@@ -96,6 +124,22 @@ async function referralFor(order: Awaited<ReturnType<typeof orderById>> & object
     .from(orders)
     .where(and(eq(orders.payer, inviter), inArray(orders.status, ["released", "delivered_after_refund"])));
   return (own?.n ?? 0) > 0 ? inviter : null;
+}
+
+/**
+ * The shop whose storefront link this order came through (C10, D34): only while it is open (active, QIE ID still
+ * qualifying), isn't the payer, and the two wallets haven't funded each other (a shop buying through its own link
+ * from a second wallet would otherwise collect the shop share on top of the cashback).
+ */
+async function shopFor(order: Awaited<ReturnType<typeof orderById>> & object): Promise<string | null> {
+  if (!order.viaShop || order.viaShop === order.payer) return null;
+  if (!(await shopIsOpen(order.viaShop))) return null;
+  const linked = await walletsLinked(getAddress(order.payer), getAddress(order.viaShop));
+  if (linked) {
+    console.warn(`[rewards] ${order.payer} and shop ${order.viaShop} have funded each other; no shop share`);
+    return null;
+  }
+  return order.viaShop;
 }
 
 type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -119,7 +163,7 @@ async function earn(
     .limit(1);
   if (existing) return existing.status;
 
-  const today = sql`${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral') and ${rewards.status} not in ('void', 'skipped')`;
+  const today = sql`${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral', 'shop') and ${rewards.status} not in ('void', 'skipped')`;
   const sums = { local: sql<string>`coalesce(sum(${rewards.amountLocal}), 0)`, wei: sql<string>`coalesce(sum(${rewards.amountWei}), 0)` };
   const [mine] = await tx.select(sums).from(rewards).where(and(eq(rewards.wallet, input.wallet), today));
   const [all] = await tx.select(sums).from(rewards).where(today);
@@ -362,7 +406,7 @@ export interface RewardsSummary {
   recent: {
     id: string;
     kind: string;
-    /** Only for your own orders: an invite reward never reveals the friend's order. */
+    /** Only for your own orders: an invite or shop reward never reveals someone else's order. */
     orderId: string | null;
     service: string;
     serviceLogo: string | null;
@@ -385,7 +429,7 @@ export async function rewardsSummary(wallet: Address): Promise<RewardsSummary> {
       wei: sql<string>`coalesce(sum(${rewards.amountWei}), 0)`,
       local: sql<string>`coalesce(sum(${rewards.amountLocal}), 0)`,
       sentWei: sql<string>`coalesce(sum(${rewards.amountWei}) filter (where ${rewards.status} = 'sent'), 0)`,
-      todayLocal: sql<string>`coalesce(sum(${rewards.amountLocal}) filter (where ${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral')), 0)`,
+      todayLocal: sql<string>`coalesce(sum(${rewards.amountLocal}) filter (where ${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral', 'shop')), 0)`,
       referralWei: sql<string>`coalesce(sum(${rewards.amountWei}) filter (where ${rewards.kind} like 'referral%'), 0)`,
       referralLocal: sql<string>`coalesce(sum(${rewards.amountLocal}) filter (where ${rewards.kind} like 'referral%'), 0)`,
     })
@@ -443,7 +487,7 @@ export async function rewardsSummary(wallet: Address): Promise<RewardsSummary> {
       return {
         id: r.id,
         kind: r.kind,
-        orderId: r.kind.startsWith("referral") ? null : r.orderId,
+        orderId: r.kind.startsWith("referral") || r.kind.startsWith("shop") ? null : r.orderId,
         service: service?.name ?? r.serviceId,
         serviceLogo: service?.logo ?? null,
         amountLocal: Number(r.amountLocal),

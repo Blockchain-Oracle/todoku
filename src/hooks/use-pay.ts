@@ -13,7 +13,7 @@ import type { QuoteResult } from "@/server/orders/service";
 import { useTxFlow } from "./use-tx-flow";
 
 /**
- * Pays a signed quote into the escrow. QIE: one `payWithQIE` with the quote's QIE ceiling (the escrow swaps on
+ * Pays a signed quote (one order, or every line of a bulk sale) into the escrow. QIE: one `payWithQIE` with the quote's QIE ceiling (the escrow swaps on
  * QIEDEX and returns whatever is left). QUSDC: `approve` is its own step before the price is fetched again
  * (an approval can take longer than a quote lives), then `payWithQUSDC`. The order page opens the moment the
  * wallet returns the hash; the hash is posted alongside, and the indexer finds the payment anyway if that post
@@ -22,12 +22,14 @@ import { useTxFlow } from "./use-tx-flow";
 
 export type Quote = QuoteResult;
 
+/** Every line the quote pays for: one order, or a bulk sale's lines in the order they were signed. */
 function quoteArgs(quote: Quote) {
+  const lines = quote.lines?.length ? quote.lines : [{ chainOrderId: quote.chainOrderId, amountQusdc: quote.amountQusdc }];
   return [
     {
       payer: quote.payer,
-      orderIds: [quote.chainOrderId],
-      amounts: [BigInt(quote.amountQusdc)],
+      orderIds: lines.map((l) => l.chainOrderId),
+      amounts: lines.map((l) => BigInt(l.amountQusdc)),
       expiry: BigInt(quote.expiry),
     },
     quote.signature,
@@ -56,15 +58,17 @@ export function usePay() {
   const inFlight = useRef(false);
 
   const pay = useCallback(
-    async (quote: Quote): Promise<boolean> => {
+    async (quote: Quote, afterHash?: (hash: Hex) => void): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
       try {
         const onHash = (hash: Hex) => {
           postTxHash(quote.orderId, hash);
+          afterHash?.(hash);
           // This price is spent; never show it again.
           queryClient.removeQueries({ queryKey: ["quote"] });
-          router.push(`/app/orders/${quote.orderId}`);
+          // A bulk sale opens its batch page: a status per line.
+          router.push(quote.batchId ? `/app/agent/sales/${quote.batchId}` : `/app/orders/${quote.orderId}`);
         };
         const data =
           quote.asset === "QIE"

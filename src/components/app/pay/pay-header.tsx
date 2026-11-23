@@ -1,12 +1,21 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, Store } from "lucide-react";
+import { type ReactNode, Suspense } from "react";
 
-/** Back and the screen's title, shared by every pay screen; `aside` holds a link like "Find a token". */
+import { SaleModeFromUrl, useSaleMode } from "./sale-mode";
+
+/**
+ * Back and the screen's title, shared by every pay screen; `aside` holds a link like "Find a token". While an
+ * agent sells (`?sale=1`), a chip says so: the price is the agent price and the receipt carries the shop.
+ */
 export function PayHeader({ title, onBack, aside }: { title: string; onBack: () => void; aside?: ReactNode }) {
+  const sale = useSaleMode();
   return (
     <header className="flex items-center gap-2 pt-1">
+      <Suspense fallback={null}>
+        <SaleModeFromUrl />
+      </Suspense>
       <button
         type="button"
         onClick={onBack}
@@ -16,6 +25,11 @@ export function PayHeader({ title, onBack, aside }: { title: string; onBack: () 
         <ArrowLeft className="size-5" />
       </button>
       <h1 className="font-display text-3xl font-extrabold tracking-tight">{title}</h1>
+      {sale ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-ink-foreground">
+          <Store className="size-3.5" /> Sale
+        </span>
+      ) : null}
       {aside ? <div className="ml-auto">{aside}</div> : null}
     </header>
   );

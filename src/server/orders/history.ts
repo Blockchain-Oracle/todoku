@@ -125,7 +125,7 @@ export async function orderHistory(
 
 // ── CSV export ─────────────────────────────────────────────────────────────────────────────────
 
-const lagos = new Intl.DateTimeFormat("en-GB", {
+export const lagosDateTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Africa/Lagos",
   year: "numeric",
   month: "2-digit",
@@ -135,14 +135,14 @@ const lagos = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 });
 
-function cell(value: string | number | null | undefined): string {
+export function csvCell(value: string | number | null | undefined): string {
   const s = value === null || value === undefined ? "" : String(value);
   // Quote every field; double inner quotes. A leading = + - @ is neutralised so spreadsheets never run it.
   const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-const STATUS_WORDS: Record<string, string> = {
+export const STATUS_WORDS: Record<string, string> = {
   awaiting_payment: "Confirming payment",
   held: "Delivering",
   delivering: "Delivering",
@@ -182,7 +182,7 @@ export async function orderHistoryCsv(wallet: string, appUrl: string): Promise<s
   ];
   const lines = rows.map((o) =>
     [
-      lagos.format(o.paidAt ?? o.createdAt),
+      lagosDateTime.format(o.paidAt ?? o.createdAt),
       o.id,
       serviceById(o.serviceId)?.name ?? o.serviceId,
       o.surface === "demo_line" ? "Todoku demo line" : `•••• ${o.recipientLast4}`,
@@ -196,8 +196,8 @@ export async function orderHistoryCsv(wallet: string, appUrl: string): Promise<s
       o.settledTxHash ? explorerTxUrl(network, o.settledTxHash) : "",
       `${appUrl.replace(/\/$/, "")}/r/${o.receiptSlug}`,
     ]
-      .map(cell)
+      .map(csvCell)
       .join(","),
   );
-  return [header.map(cell).join(","), ...lines].join("\r\n") + "\r\n";
+  return [header.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
 }

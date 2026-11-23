@@ -67,11 +67,45 @@ export async function reservedLocal(provider: string): Promise<number> {
   return Number(row?.total ?? 0);
 }
 
-/** Refuse to take money the provider float cannot cover (AbaPay's empty float caused 201 refunds). */
-export async function assertFloat(provider: string, amountLocal: number): Promise<void> {
+/** What a quote line is, for telling a re-quote of the same thing apart from a new purchase. */
+export interface LineKey {
+  recipientHash: string;
+  serviceId: string;
+  amountLocal: number;
+}
+
+const lineKey = (k: { recipientHash: string; serviceId: string; amountLocal: number | string }) =>
+  `${k.recipientHash}|${k.serviceId}|${Number(k.amountLocal).toFixed(2)}`;
+
+/**
+ * Refuse to take money the provider float cannot cover (AbaPay's empty float caused 201 refunds). The payer's own
+ * live quotes for the very lines being asked again (QIE ↔ QUSDC switched on the review sheet) are the same purchase,
+ * so they aren't reserved twice.
+ */
+export async function assertFloat(
+  provider: string,
+  amountLocal: number,
+  requote?: { payer: string; lines: LineKey[] },
+): Promise<void> {
   const [float] = await db().select().from(providerFloat).where(eq(providerFloat.provider, provider)).limit(1);
   if (!float) throw new GuardError("float_low", "Provider balance unknown");
-  const available = Number(float.balanceLocal) - (await reservedLocal(provider));
+  let reserved = await reservedLocal(provider);
+  if (requote?.lines.length) {
+    const asking = new Set(requote.lines.map(lineKey));
+    const mine = await db()
+      .select({ recipientHash: orders.recipientHash, serviceId: orders.serviceId, amountLocal: orders.amountLocal })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.payer, requote.payer),
+          eq(orders.provider, provider),
+          eq(orders.status, "quoted"),
+          sql`${orders.quoteExpiresAt} > now()`,
+        ),
+      );
+    reserved -= mine.filter((q) => asking.has(lineKey(q))).reduce((sum, q) => sum + Number(q.amountLocal), 0);
+  }
+  const available = Number(float.balanceLocal) - Math.max(0, reserved);
   const buffer = Math.max(FLOAT.minBufferNgn, amountLocal * FLOAT.bufferShare);
   if (available < amountLocal + buffer) throw new GuardError("float_low", "Provider balance is too low right now");
 }
@@ -82,8 +116,16 @@ export function assertOrderCap(amountMicro: bigint): void {
   }
 }
 
-/** Rolling 24 h spend, counting orders whose money is or was in the escrow (failed and refunded included). */
-export async function assertDailyCap(payer: string, amountMicro: bigint, verified: boolean): Promise<void> {
+/** Live prices one wallet may hold for the same line: the review sheet makes one in QIE and one in QUSDC. */
+const MAX_LIVE_COPIES = 2;
+
+/**
+ * Rolling 24 h spend, counting orders whose money is or was in the escrow (failed and refunded included), plus
+ * every quote that can still be paid, so several quotes taken at once can't add up past the cap. Live quotes for
+ * the very lines being asked again (QIE ↔ QUSDC switched) are replaced by this one, so they aren't counted twice;
+ * a third live price for the same line is refused, since each copy could still be paid on chain.
+ */
+export async function assertDailyCap(payer: string, amountMicro: bigint, verified: boolean, current: LineKey[] = []): Promise<void> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [row] = await db()
     .select({ total: sql<string>`coalesce(sum(${orders.amountQusdc}), 0)` })
@@ -95,8 +137,24 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
         sql`${orders.status} not in ('quoted', 'expired')`,
       ),
     );
+  const live = await db()
+    .select({
+      recipientHash: orders.recipientHash,
+      serviceId: orders.serviceId,
+      amountLocal: orders.amountLocal,
+      copies: sql<number>`count(*)::int`,
+      total: sql<string>`sum(${orders.amountQusdc})`,
+    })
+    .from(orders)
+    .where(and(eq(orders.payer, payer), eq(orders.status, "quoted"), sql`${orders.quoteExpiresAt} > now()`))
+    .groupBy(orders.recipientHash, orders.serviceId, orders.amountLocal);
+  const asking = new Set(current.map(lineKey));
+  if (live.some((q) => asking.has(lineKey(q)) && q.copies >= MAX_LIVE_COPIES)) {
+    throw new GuardError("in_flight", "You already have a price for this. Use it, or wait a minute");
+  }
+  const liveTotal = live.filter((q) => !asking.has(lineKey(q))).reduce((sum, q) => sum + BigInt(q.total), 0n);
   const capQusdc = verified ? LIMITS.dailyPerVerifiedWalletQusdc : LIMITS.dailyPerWalletQusdc;
-  if (BigInt(row?.total ?? "0") + amountMicro > BigInt(capQusdc) * 1_000_000n) {
+  if (BigInt(row?.total ?? "0") + liveTotal + amountMicro > BigInt(capQusdc) * 1_000_000n) {
     throw new GuardError("over_daily_cap", `Daily limit is ${capQusdc} QUSDC`);
   }
 }

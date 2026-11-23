@@ -25,6 +25,7 @@ import { OperatorLogo } from "../pay/operator-logo";
 import { SaveRecipientButton } from "../saved-recipients";
 import { OrderTimeline } from "./order-timeline";
 import { ReceiptTicket } from "./receipt-ticket";
+import { SaleCard } from "./sale-card";
 import { SupportCard } from "./support-card";
 import { TokenCard } from "./token-card";
 
@@ -70,7 +71,7 @@ export function OrderScreen({ id }: { id: string }) {
     <div className="space-y-5 pb-4">
       <div className="flex items-center justify-between pt-1">
         <Button asChild variant="ghost" size="icon" aria-label="Close" className="-ml-2">
-          <Link href="/app">
+          <Link href={view.sale ? "/app/agent" : "/app"}>
             <X className="size-5" />
           </Link>
         </Button>
@@ -83,6 +84,8 @@ export function OrderScreen({ id }: { id: string }) {
       <TokenCard view={view} />
 
       {finished ? <FinishedTop view={view} /> : <ProgressTop view={view} />}
+
+      <SaleCard view={view} />
 
       <section aria-label="Updates" className="rounded-3xl border border-border p-5">
         <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Updates</h2>
@@ -131,7 +134,9 @@ function FinishedTop({ view }: { view: OrderView }) {
   const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
   // "Buy again" starts with the same number for the wallet that paid (it signs in to read it); a gift starts fresh.
   const again =
-    isPayer && !view.demoLine ? `/app/pay/${view.service.kind}?again=${view.id}` : `/app/pay/${view.service.kind}`;
+    isPayer && !view.demoLine
+      ? `/app/pay/${view.service.kind}?again=${view.id}${view.sale ? "&sale=1" : ""}`
+      : `/app/pay/${view.service.kind}`;
   return (
     <div className="space-y-3">
       <ReceiptTicket view={view} payerName={payerName} qieSymbol={qieSymbol} qusdcSymbol={qusdcSymbol} />

@@ -1,20 +1,22 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Clock, Fuel, Loader2, RotateCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ChevronDown, Clock, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { erc20Abi } from "viem";
 import { useConnection, useReadContract } from "wagmi";
 
-import { storedRef } from "@/components/ref-capture";
+import { storedRef, storedShop } from "@/components/ref-capture";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PAY, QUOTE } from "@/config/constants";
-import type { ServiceEntry } from "@/config/services";
+import { AGENT, PAY, QUOTE } from "@/config/constants";
+import { type ServiceEntry, serviceById } from "@/config/services";
 import type { MeterType } from "@/lib/bills";
 import { type Quote, approvalAmount, usePay } from "@/hooks/use-pay";
 import { useNow } from "@/hooks/use-now";
+import { useWalletSession } from "@/hooks/use-wallet-session";
 import { QUOTE_EXPIRED_COPY, stepLabel } from "@/hooks/use-tx-flow";
 import { formatNaira, formatToken } from "@/lib/format";
 import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
@@ -22,10 +24,13 @@ import { formatNgPhone } from "@/lib/phone";
 import type { PlanView } from "@/lib/plans";
 import { validityLabel } from "@/lib/plans";
 import { cn } from "@/lib/utils";
+import type { BulkQuoteResult } from "@/server/orders/service";
 
 import { useBalances } from "../balances";
 import { ResponsiveSheet } from "../responsive-sheet";
+import { SignInCard } from "../sign-in-card";
 import { OperatorLogo } from "./operator-logo";
+import { useSaleMode } from "./sale-mode";
 
 /**
  * The review sheet (Revolut "Review transfer", Refero 30b2414d: stacked cards, the fee in the totals, one button).
@@ -45,6 +50,16 @@ export interface ReviewRequest {
   bill?: BillRequest;
   /** The who-and-what card for bills ("TESTMETER1" / "Ikeja Electric prepaid · •••• 1111"). */
   who?: { title: string; subtitle: string };
+  /** An agent's bulk sale (C10): every line priced and paid together; a problem points at its line. */
+  bulk?: { lines: BulkLineRequest[]; onFixLine?: (index: number) => void };
+}
+
+export interface BulkLineRequest {
+  serviceId: string;
+  recipient: string;
+  amountLocal?: number;
+  planCode?: string;
+  customerLabel?: string;
 }
 
 export interface BillRequest {
@@ -72,6 +87,8 @@ class QuoteFailure extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** A bulk sale's failing line (0-based). */
+    readonly line: number | null = null,
   ) {
     super(message);
   }
@@ -83,8 +100,8 @@ interface QuoteWithClock {
   skewMs: number;
 }
 
-async function requestQuote(body: Record<string, unknown>): Promise<QuoteWithClock> {
-  const response = await fetch("/api/quotes", {
+async function requestQuote(body: Record<string, unknown>, url = "/api/quotes"): Promise<QuoteWithClock> {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -92,12 +109,22 @@ async function requestQuote(body: Record<string, unknown>): Promise<QuoteWithClo
   const json = (await response.json().catch(() => null)) as {
     quote?: Quote;
     serverNow?: number;
-    error?: { code: string; message: string };
+    error?: { code: string; message: string; line?: number | null };
   } | null;
   if (!response.ok || !json?.quote) {
-    throw new QuoteFailure(json?.error?.code ?? "unexpected", json?.error?.message ?? "Something went wrong");
+    throw new QuoteFailure(json?.error?.code ?? "unexpected", json?.error?.message ?? "Something went wrong", json?.error?.line ?? null);
   }
   return { quote: json.quote, skewMs: json.serverNow ? json.serverNow * 1000 - Date.now() : 0 };
+}
+
+/** The agent's note of who a sale is for, saved as the payment goes out (C10). */
+function saveCustomerLabel(orderId: string, label: string): void {
+  void fetch(`/api/orders/${orderId}/label`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ label }),
+    keepalive: true,
+  }).catch(() => undefined);
 }
 
 export function ReviewSheet({
@@ -127,8 +154,14 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const now = useNow(1_000);
+  // An agent selling to a walk-in customer (C10): the agent price, and a note of who it was for.
+  const sale = useSaleMode();
+  const [customer, setCustomer] = useState("");
+  // The agent price is booked by the shop's signed-in wallet only (the server checks it too).
+  const session = useWalletSession();
+  const needsSignIn = (sale || Boolean(request.bulk)) && !session.loading && !session.signedIn;
 
-  const { service, phone, plan, demoLine, bill, who } = request;
+  const { service, phone, plan, demoLine, bill, who, bulk } = request;
   const word = RECIPIENT_WORD[service.recipient];
   const quote = useQuery({
     queryKey: [
@@ -136,15 +169,22 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
       service.id,
       demoLine ? "demo-line" : (phone ?? null),
       bill ? JSON.stringify(bill) : null,
+      bulk ? JSON.stringify(bulk.lines) : null,
       request.amountLocal,
       plan?.code,
       asset,
       confirmRepeat,
       address,
       attempt,
+      sale,
     ],
     queryFn: () =>
-      requestQuote(
+      bulk
+        ? requestQuote(
+            { payer: address, asset, lines: bulk.lines.map((line) => ({ ...line, confirmRepeat: confirmRepeat || undefined })) },
+            "/api/quotes/bulk",
+          )
+        : requestQuote(
         demoLine
           ? { payer: address, demoLine: true, asset, ref: storedRef()?.code }
           : {
@@ -160,9 +200,11 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
               asset,
               confirmRepeat,
               ref: storedRef()?.code,
+              sale: sale || undefined,
+              shop: sale ? undefined : storedShop()?.handle,
             },
       ),
-    enabled: Boolean(address),
+    enabled: Boolean(address) && (!(sale || request.bulk) || session.signedIn),
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
     // Kept as long as the price lives, so switching QIE ↔ QUSDC and back reuses it instead of re-pricing.
@@ -193,13 +235,23 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
   const have = asset === "QIE" ? balances.qieWei : balances.qusdcMicro;
   const short = q !== undefined && !balances.isLoading && have < need;
   const noGas = asset === "QUSDC" && !balances.isLoading && balances.qieWei === 0n;
-  const naira = q?.amountLocal ?? request.amountLocal ?? plan?.amount ?? 0;
+  const face = q?.amountLocal ?? request.amountLocal ?? plan?.amount ?? 0;
+  const discount = q?.agent?.discountLocal ?? 0;
+  const naira = Math.round((face - discount) * 100) / 100;
+  // An agent price can land on kobo (₦992.50): show them rather than round the amount paid.
+  const nairaText = formatNaira(naira, { kobo: !Number.isInteger(naira) });
 
   return (
     <div className="space-y-3 pb-2">
       {/* Who and what */}
       <section className="flex items-center gap-3 rounded-2xl bg-wash p-3">
-        <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
+        {bulk ? (
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
+            <Layers className="size-5" />
+          </span>
+        ) : (
+          <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="amount truncate font-semibold">
             {who?.title ?? (demoLine ? "Todoku demo line" : formatNgPhone(phone ?? ""))}
@@ -220,7 +272,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm text-muted-foreground">You pay</p>
-            <p className="amount font-display text-4xl font-extrabold tracking-tight">{formatNaira(naira)}</p>
+            <p className="amount font-display text-4xl font-extrabold tracking-tight">{nairaText}</p>
           </div>
           {secondsLeft !== null ? (
             <span
@@ -235,7 +287,28 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           ) : null}
         </div>
         <dl className="mt-3 space-y-1.5 text-sm">
-          <Row label="Fee" value="Free" />
+          {q?.agent ? (
+            <>
+              <Row label="Customer gets" value={formatNaira(face)} />
+              <Row
+                label="Agent price"
+                value={<span className="text-success-ink">−{formatNaira(discount, { kobo: true })}</span>}
+              />
+            </>
+          ) : (
+            <Row label="Fee" value="Free" />
+          )}
+          {q?.viaShop ? (
+            <Row
+              label="Through"
+              value={
+                <span className="inline-flex items-center gap-1">
+                  <Store className="size-3.5 text-muted-foreground" />
+                  {q.viaShop.shopName}
+                </span>
+              }
+            />
+          ) : null}
           {q?.cashback ? <Row label="QIE back after delivery" value={<CashbackValue cashback={q.cashback} />} /> : null}
           {q ? (
             asset === "QIE" ? (
@@ -263,6 +336,8 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           ) : null}
         </dl>
       </section>
+
+      {bulk && q && "lineDetails" in q ? <BulkLines lines={(q as BulkQuote).lineDetails} /> : null}
 
       {/* Pay with */}
       <div role="radiogroup" aria-label="Pay with" className="grid grid-cols-2 gap-2">
@@ -304,12 +379,20 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
       </div>
 
       {/* What could stop it */}
-      {failure?.code === "possible_duplicate" ? (
-        <Notice tone="warning" icon={AlertTriangle} title="You just bought this">
+      {needsSignIn ? (
+        <SignInCard compact title="Sign in to sell" body="The agent price is for your shop's wallet. One signature, no fee." />
+      ) : failure?.code === "possible_duplicate" ? (
+        <Notice
+          tone="warning"
+          icon={AlertTriangle}
+          title={failure.line !== null ? `Line ${failure.line + 1}: bought already?` : "You just bought this"}
+        >
           <p>
-            {service.recipient === "none"
-              ? "You bought the same PINs in the last 24 hours."
-              : `The same amount went to this ${word} in the last 24 hours.`}{" "}
+            {failure.line !== null
+              ? `${failure.message}.`
+              : service.recipient === "none"
+                ? "You bought the same PINs in the last 24 hours."
+                : `The same amount went to this ${word} in the last 24 hours.`}{" "}
             Pay again only if you meant to.
           </p>
           <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setConfirmRepeat(true)}>
@@ -320,12 +403,22 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         <Notice
           tone="danger"
           icon={AlertTriangle}
-          title={demoLine && failure.code === "in_flight" ? "Your last gift is on its way" : failureTitle(failure.code, word)}
+          title={
+            demoLine && failure.code === "in_flight"
+              ? "Your last gift is on its way"
+              : `${failure.line !== null ? `Line ${failure.line + 1}: ` : ""}${failureTitle(failure.code, word)}`
+          }
         >
           <p>{demoLine && failure.code === "in_flight" ? "Send another once it has arrived." : `${failure.message}.`}</p>
-          <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setAttempt((n) => n + 1)}>
-            <RotateCw className="size-3.5" /> Try again
-          </Button>
+          {failure.line !== null && bulk?.onFixLine ? (
+            <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => bulk.onFixLine?.(failure.line!)}>
+              Fix line {failure.line + 1}
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setAttempt((n) => n + 1)}>
+              <RotateCw className="size-3.5" /> Try again
+            </Button>
+          )}
         </Notice>
       ) : short ? (
         <Notice tone="warning" icon={Fuel} title={`Not enough ${asset === "QIE" ? qieSymbol : qusdcSymbol}`}>
@@ -348,9 +441,26 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         </Notice>
       ) : null}
 
+      {sale ? (
+        <label className="block space-y-1.5 px-1">
+          <span className="text-sm font-semibold">
+            Customer <span className="font-normal text-muted-foreground">(only you see this)</span>
+          </span>
+          <Input
+            value={customer}
+            onChange={(event) => setCustomer(event.target.value.slice(0, AGENT.customerLabelMax))}
+            placeholder="Name or note, e.g. Mama Ngozi"
+            autoComplete="off"
+            disabled={payment.busy}
+          />
+        </label>
+      ) : null}
+
       <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
         <ShieldCheck className="size-4 shrink-0 text-success-ink" />
-        If it doesn&apos;t arrive, your money comes back on its own.
+        {sale
+          ? "If it doesn't arrive, your money comes back on its own, so you can refund your customer."
+          : "If it doesn't arrive, your money comes back on its own."}
       </p>
 
       {payment.error ? <p className="px-1 text-sm text-destructive">{payment.error}</p> : null}
@@ -392,10 +502,14 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           size="lg"
           className="w-full"
           disabled={!q || payment.busy || short || noGas || Boolean(failure)}
-          onClick={() => q && payment.pay(q)}
+          onClick={() => {
+            if (!q) return;
+            const note = customer.trim();
+            void payment.pay(q, note && q.agent ? () => saveCustomerLabel(q.orderId, note) : undefined);
+          }}
         >
           {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-          {stepLabel(payment.step, `Pay ${formatNaira(naira)}`)}
+          {stepLabel(payment.step, `Pay ${nairaText}`)}
         </Button>
       )}
     </div>
@@ -421,9 +535,51 @@ function failureTitle(code: string, word: string): string {
       return "Paused for a moment";
     case "not_configured":
       return "Payments aren't open yet";
+    case "not_agent":
+      return "No agent price right now";
+    case "signed_out":
+      return "Sign in to sell";
     default:
       return "Couldn't get a price";
   }
+}
+
+type BulkQuote = Quote & { lineDetails: BulkQuoteResult["lineDetails"] };
+
+/** A bulk sale's lines, folded: the agent checks numbers and amounts before paying once for all of them. */
+function BulkLines({ lines }: { lines: BulkQuoteResult["lineDetails"] }) {
+  const [open, setOpen] = useState(lines.length <= 3);
+  return (
+    <section className="rounded-2xl border border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between p-3 text-sm font-semibold"
+      >
+        {lines.length} {lines.length === 1 ? "line" : "lines"}
+        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <ol className="max-h-56 divide-y divide-border overflow-y-auto border-t border-border text-sm">
+          {lines.map((line, i) => {
+            const service = serviceById(line.serviceId);
+            return (
+              <li key={line.orderId} className="flex items-center gap-2.5 px-3 py-2">
+                <span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                <OperatorLogo name={service?.shortName ?? ""} logo={service?.logo ?? null} className="size-6" />
+                <span className="min-w-0 flex-1 truncate">
+                  {line.customerLabel ? `${line.customerLabel} · ` : ""}•••• {line.recipientLast4}
+                  {line.planName ? <span className="text-muted-foreground"> · {line.planName}</span> : null}
+                </span>
+                <span className="amount font-medium">{formatNaira(line.amountLocal)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+    </section>
+  );
 }
 
 /** "≈ 0.032 QIE · 2×": what comes back after delivery (C12), with the QIE ID multiplier when it's above 1×. */

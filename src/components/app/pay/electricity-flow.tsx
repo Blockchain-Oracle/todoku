@@ -28,6 +28,7 @@ import {
 } from "./bill-parts";
 import { DISCOS, DiscoPicker } from "./disco-picker";
 import { PayHeader } from "./pay-header";
+import { useSaleHome } from "./sale-mode";
 import { PrefillFromUrl } from "./pay-flow";
 import { RecipientLine } from "./recipient-line";
 import { ReviewSheet } from "./review-sheet";
@@ -48,6 +49,7 @@ const METER_TYPES = [
 
 export function ElectricityFlow() {
   const router = useRouter();
+  const home = useSaleHome();
   const review = useReview();
   const sandbox = useVtpassSandbox();
 
@@ -90,7 +92,7 @@ export function ElectricityFlow() {
     if (prefill.contactPhone) setSmsPhone(prefill.contactPhone);
   };
 
-  const back = () => (step === "amount" ? setStep("meter") : router.push("/app"));
+  const back = () => (step === "amount" ? setStep("meter") : router.push(home));
   const canContinue = Boolean(disco && result && phoneOk);
   const label = meterType === "prepaid" ? "Prepaid" : "Postpaid";
 

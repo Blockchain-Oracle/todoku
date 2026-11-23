@@ -1,4 +1,4 @@
-import { REWARDS } from "@/config/constants";
+import { AGENT, REWARDS } from "@/config/constants";
 
 /**
  * Reward arithmetic (C12, C21, D10), kept pure so it can be tested and shown before payment. Every reward is a
@@ -38,6 +38,11 @@ export function cashbackLocal(commission: number, multiplier: number): number {
 
 export function referralLocal(commission: number): number {
   return kobo(Math.min(commission * REWARDS.referralShare, REWARDS.perOrderMaxLocal));
+}
+
+/** A shop's share of an order placed through its storefront link (C10, D34). */
+export function shopLocal(commission: number): number {
+  return kobo(Math.min(commission * AGENT.shopShare, REWARDS.perOrderMaxLocal));
 }
 
 /** What is left of a want once the wallet's and the programme's 24-hour caps are counted. */

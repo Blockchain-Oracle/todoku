@@ -31,7 +31,12 @@ function isActive(pathname: string, href: string) {
 }
 
 function isFocused(pathname: string) {
-  return pathname.startsWith("/app/pay/") || pathname.startsWith("/app/orders/");
+  return (
+    pathname.startsWith("/app/pay/") ||
+    pathname.startsWith("/app/orders/") ||
+    pathname.startsWith("/app/agent/bulk") ||
+    pathname.startsWith("/app/agent/print")
+  );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -40,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
         <Header />
         <NetworkBanner />
-        <main className="flex-1 px-4 pb-4 pt-2 md:pb-12">{children}</main>
+        <main className="flex-1 px-4 pb-4 pt-2 md:pb-12 print:p-0">{children}</main>
         {/* The URL is only known at request time on dynamic pages; the nav streams in after the frame. */}
         <Suspense fallback={<BottomNavFrame pathname={null} />}>
           <BottomNav />
@@ -52,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Header() {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 bg-background/85 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex items-center gap-3 bg-background/85 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur-md print:hidden">
       <Link href="/app" className="flex items-center gap-2">
         <span className="font-display text-2xl font-extrabold tracking-tight">todoku</span>
         {isTestnet ? (
@@ -123,7 +128,7 @@ function NetworkBanner() {
 
   const hiddenTestnet = isTestnet && error && (error as { code?: number }).code === 4902;
   return (
-    <div className="mx-4 mb-2 flex flex-wrap items-center gap-3 rounded-2xl bg-warning px-4 py-3 text-sm text-warning-foreground">
+    <div className="mx-4 mb-2 flex flex-wrap items-center gap-3 rounded-2xl bg-warning px-4 py-3 text-sm text-warning-foreground print:hidden">
       <span className="flex-1 font-medium">
         {hiddenTestnet
           ? "Turn on testnets in QIE Wallet settings, then switch."
@@ -147,8 +152,8 @@ function BottomNavFrame({ pathname }: { pathname: string | null }) {
   return (
     <>
       {/* Room under the page for the fixed bar, so the last card isn't hidden behind it. */}
-      <div aria-hidden className="h-24 md:hidden" />
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+      <div aria-hidden className="h-24 md:hidden print:hidden" />
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden">
         <ul className="mx-auto flex max-w-2xl justify-around px-2 py-1.5">
           {TABS.map((tab) => {
             const active = pathname !== null && isActive(pathname, tab.href);

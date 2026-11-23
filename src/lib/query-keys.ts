@@ -10,6 +10,7 @@ import type { HistoryFilter, HistoryPage } from "@/server/orders/history";
 import type { OrderView } from "@/server/orders/view";
 import type { RewardsSummary } from "@/server/rewards";
 import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
+import type { AgentDashboard, AgentProfile, Qualification, SaleItem, ShopReceipts } from "@/server/agents";
 
 /**
  * Query keys and fetchers in one place (plan: lib/query-keys.ts via queryOptions). Stale times follow the plan:
@@ -210,3 +211,56 @@ export const rewardsQuery = (wallet: string | undefined, enabled: boolean) =>
       query.state.data && BigInt(query.state.data.pending.wei) >= parseEther(String(REWARDS.minPayoutQie)) ? 10_000 : false,
   });
 
+
+// ── Agent and shop mode (C10) ───────────────────────────────────────────────────────────────────
+
+export interface AgentResponse {
+  qualification: Qualification;
+  profile: AgentProfile | null;
+  discountShare: number;
+  shopShare: number;
+}
+
+/** Where the signed-in wallet stands as an agent: qualified or not, and its shop once it has one. */
+export const agentQuery = (wallet: string | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["agent", wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<AgentResponse>("/api/agent"),
+    enabled: enabled && Boolean(wallet),
+    retry: noRetryWhenSignedOut,
+    staleTime: 60_000,
+  });
+
+/** Today's sales by Lagos day and the recent ones; refreshed every 30 s while open (plan: `agent day`). */
+export const agentDashboardQuery = (wallet: string | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["agent-dashboard", wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<AgentDashboard>("/api/agent/dashboard"),
+    enabled: enabled && Boolean(wallet),
+    retry: noRetryWhenSignedOut,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+
+const BATCH_FINAL = new Set(["released", "delivered", "refunded", "reclaimed", "delivered_after_refund", "expired"]);
+
+/** A bulk sale, a status per line: polled every 2 s until every line is final. */
+export const batchQuery = (batchId: string, wallet: string | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["batch", batchId, wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<{ batchId: string; lines: SaleItem[] }>(`/api/agent/batches/${batchId}`),
+    enabled: enabled && Boolean(wallet),
+    retry: noRetryWhenSignedOut,
+    refetchInterval: (query) =>
+      query.state.data && query.state.data.lines.every((l) => BATCH_FINAL.has(l.status)) ? false : POLLING.orderStatusMs,
+  });
+
+/** Shop receipts to print: the orders, the private customer notes and any tokens (the paying agent only). */
+export const shopReceiptsQuery = (ids: string[], wallet: string | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["shop-receipts", ids.join(","), wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<ShopReceipts>(`/api/agent/receipts?ids=${ids.join(",")}`),
+    enabled: enabled && Boolean(wallet) && ids.length > 0,
+    retry: noRetryWhenSignedOut,
+    staleTime: 10_000,
+  });

@@ -106,7 +106,14 @@ export function ReceiptTicket({
           <Field label="Paid with" align="right">
             {paidWith}
           </Field>
-          <Field label="Paid by">{payerName}</Field>
+          {view.sale ? (
+            <Field label="Sold by">
+              <span className="block truncate">{view.sale.shopName}</span>
+              <span className="block truncate text-xs font-normal text-muted-foreground">{view.sale.area}</span>
+            </Field>
+          ) : (
+            <Field label="Paid by">{payerName}</Field>
+          )}
           <Field label="Order ID" align="right">
             {/* The id the escrow's events carry, so anyone can match this receipt on the explorer. */}
             <span className="font-mono text-sm">

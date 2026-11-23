@@ -22,17 +22,20 @@ function coverage(kind: ServiceKind): string {
   return [...new Set(names)].join(" · ");
 }
 
-export function ServiceGrid() {
+/** `sale`: an agent's New sale (C10): the same tiles, each opening its pay screen in sale mode. */
+export function ServiceGrid({ sale = false, heading = true }: { sale?: boolean; heading?: boolean }) {
   return (
-    <section aria-labelledby="pay-for" className="space-y-3">
-      <h2 id="pay-for" className="font-display text-xl font-bold tracking-tight">
-        Pay for
-      </h2>
+    <section aria-labelledby={heading ? "pay-for" : undefined} aria-label={heading ? undefined : "Services"} className="space-y-3">
+      {heading ? (
+        <h2 id="pay-for" className="font-display text-xl font-bold tracking-tight">
+          {sale ? "Sell" : "Pay for"}
+        </h2>
+      ) : null}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {KINDS.map(({ kind, title, icon: Icon }, i) => (
           <li key={kind} className={i === KINDS.length - 1 ? "col-span-2 sm:col-span-1" : undefined}>
             <Link
-              href={`/app/pay/${kind}`}
+              href={sale ? `/app/pay/${kind}?sale=1` : `/app/pay/${kind}`}
               className="group flex h-full flex-col gap-3 rounded-3xl border border-border bg-card p-4 transition-colors hover:bg-muted"
             >
               <span className="grid size-11 place-items-center rounded-full bg-wash">

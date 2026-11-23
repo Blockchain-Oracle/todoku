@@ -7,7 +7,7 @@ import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
 import { activeNetwork } from "@/server/chain/network";
 import { db } from "@/server/db/client";
-import { deliveries, orderEvents } from "@/server/db/schema";
+import { agents, deliveries, orderEvents } from "@/server/db/schema";
 import type { DeliveryDetails } from "@/server/providers/vtpass/outcome";
 import { cashbackForOrder } from "@/server/rewards";
 
@@ -73,12 +73,20 @@ export interface OrderView {
   details: DeliveryDetails | null;
   /** The payer's QIE back on this order (C12), once the order is released. */
   cashback: Awaited<ReturnType<typeof cashbackForOrder>>;
+  /**
+   * An agent's sale (C10): the shop on the receipt (public, like its storefront). The agent's margin, the bulk sale
+   * and the customer note are private: the paying agent reads them through /api/agent/receipts.
+   */
+  sale: { shopName: string; area: string; handle: string } | null;
+  /** Placed through a shop's storefront link. */
+  viaShop: { shopName: string; handle: string } | null;
   tx: { pay: string | null; settle: string | null };
   events: { status: string; at: string }[];
 }
 
 export async function orderView(order: OrderRow): Promise<OrderView> {
-  const [events, [delivery], cashback] = await Promise.all([
+  const shopWallet = order.agentId ?? order.viaShop;
+  const [events, [delivery], cashback, [shop]] = await Promise.all([
     db()
       .select({ status: orderEvents.toStatus, at: orderEvents.at })
       .from(orderEvents)
@@ -87,6 +95,13 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     // The newest attempt carries the outcome (earlier ones were refused as duplicates and bought nothing).
     db().select().from(deliveries).where(eq(deliveries.orderId, order.id)).orderBy(desc(deliveries.createdAt)).limit(1),
     order.status === "released" || order.status === "reversed" ? cashbackForOrder(order.id, order.payer) : Promise.resolve(null),
+    shopWallet
+      ? db()
+          .select({ shopName: agents.shopName, area: agents.area, handle: agents.handle })
+          .from(agents)
+          .where(eq(agents.wallet, shopWallet))
+          .limit(1)
+      : Promise.resolve([]),
   ]);
 
   const status = order.status as OrderStatus;
@@ -134,6 +149,8 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     quantity: order.quantity,
     details: (delivery?.details as DeliveryDetails | null) ?? null,
     cashback,
+    sale: order.agentId && shop ? shop : null,
+    viaShop: !order.agentId && order.viaShop && shop ? { shopName: shop.shopName, handle: shop.handle } : null,
     tx: {
       pay: order.payTxHash ? explorerTxUrl(network, order.payTxHash) : null,
       settle: order.settledTxHash ? explorerTxUrl(network, order.settledTxHash) : null,

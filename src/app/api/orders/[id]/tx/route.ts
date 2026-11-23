@@ -1,8 +1,11 @@
+import { and, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import type { Hex } from "viem";
 import { z } from "zod";
 
 import { ingestTransaction } from "@/server/chain/escrow-events";
+import { db } from "@/server/db/client";
+import { orders } from "@/server/db/schema";
 import { orderById, transitionOrder } from "@/server/orders/transition";
 import { orderView } from "@/server/orders/view";
 
@@ -27,14 +30,16 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (!order) return Response.json({ error: "not_found" }, { status: 404 });
 
   const txHash = b.data.txHash.toLowerCase() as Hex;
-  if (order.status === "quoted") {
-    await transitionOrder({
-      orderId: order.id,
-      from: ["quoted"],
-      to: "awaiting_payment",
-      actor: "client",
-      detail: { txHash },
-    });
+  // A bulk sale is one payment for every line of the batch (C10): they all wait for it together.
+  const batch = order.batchId
+    ? await db()
+        .select({ id: orders.id, status: orders.status })
+        .from(orders)
+        .where(and(eq(orders.batchId, order.batchId), eq(orders.payer, order.payer)))
+    : [{ id: order.id, status: order.status }];
+  for (const line of batch) {
+    if (line.status !== "quoted") continue;
+    await transitionOrder({ orderId: line.id, from: ["quoted"], to: "awaiting_payment", actor: "client", detail: { txHash } });
   }
 
   let result: Awaited<ReturnType<typeof ingestTransaction>> = "pending";

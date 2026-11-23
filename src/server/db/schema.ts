@@ -144,8 +144,14 @@ export const orders = pgTable(
     settledAt: timestamp("settled_at", { withTimezone: true }),
     failureReason: text("failure_reason"),
 
+    /** Lines of one bulk sale share a batch: one quote, one payment, a status per line (C10). */
     batchId: uuid("batch_id"),
+    /** The selling agent's wallet, on an agent sale (the payer). */
     agentId: text("agent_id"),
+    /** An agent's own note of who the sale was for ("Mama Ngozi"); encrypted, shown only to the agent. */
+    customerLabelEnc: text("customer_label_enc"),
+    /** The shop whose storefront link the payer came through (`/a/<handle>`); it earns a share on release. */
+    viaShop: text("via_shop"),
     dropId: text("drop_id"),
     payLinkId: text("pay_link_id"),
 
@@ -158,6 +164,9 @@ export const orders = pgTable(
     index("orders_payer_created_idx").on(t.payer, t.createdAt),
     index("orders_status_idx").on(t.status),
     index("orders_recipient_hash_idx").on(t.recipientHash, t.createdAt),
+    index("orders_agent_created_idx").on(t.agentId, t.createdAt),
+    index("orders_batch_idx").on(t.batchId),
+    index("orders_via_shop_idx").on(t.viaShop, t.createdAt),
   ],
 );
 
@@ -367,6 +376,39 @@ export const beneficiaries = pgTable(
   ],
 );
 
+// ── Agents (C10) ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Shops and agents who sell to walk-in customers at the agent price. A wallet qualifies with a verified QIE ID or a
+ * paid `.qie` name (checked on chain), and keeps the agent price only while it still does; an operator can suspend.
+ */
+export const agents = pgTable(
+  "agents",
+  {
+    wallet: text("wallet").primaryKey(),
+    /** The storefront address, `/a/<handle>`: the `.qie` label when the agent has one. */
+    handle: text("handle").notNull(),
+    shopName: text("shop_name").notNull(),
+    area: text("area").notNull(),
+    /** The shop's phone, encrypted; shown on its printed receipts. */
+    phoneEnc: text("phone_enc").notNull(),
+    /** verified | paid_id: how the wallet qualified, last time it was checked. */
+    basis: text("basis").notNull(),
+    qieName: text("qie_name"),
+    /** active | suspended (by an operator, with a reason). */
+    status: text("status").notNull().default("active"),
+    statusReason: text("status_reason"),
+    /** Service kinds the storefront lists. */
+    offers: jsonb("offers").$type<string[]>().notNull(),
+    /** Receipt printer paper width in mm (58 or 80). */
+    printWidth: integer("print_width").notNull().default(58),
+    qualifiedAt: timestamp("qualified_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("agents_handle_uidx").on(t.handle)],
+);
+
 // ── Rewards (C12 cashback, C21 referral) ───────────────────────────────────────────────────────
 
 /**
@@ -379,7 +421,7 @@ export const rewards = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     wallet: text("wallet").notNull(),
-    /** cashback | referral | cashback_reversal | referral_reversal */
+    /** cashback | referral | shop (storefront share, C10) | <kind>_reversal */
     kind: text("kind").notNull(),
     orderId: uuid("order_id")
       .notNull()
