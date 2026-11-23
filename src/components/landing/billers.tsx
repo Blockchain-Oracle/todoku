@@ -1,12 +1,11 @@
-"use client";
-
 import { OperatorLogo } from "@/components/app/pay/operator-logo";
 import { Marquee } from "@/components/ui/marquee";
 import { SERVICES } from "@/config/services";
 
 /**
  * Every biller Todoku pays, from the catalogue itself (networks once, not once per airtime and data), in a slow
- * marquee: the networks, the DisCos, the TV providers and the exam boards.
+ * marquee: the networks, the DisCos, the TV providers and the exam boards. A server module, so the page can read
+ * BILLER_COUNT as a number (only the marquee itself runs in the browser).
  */
 const BILLERS = (() => {
   const seen = new Set<string>();

@@ -7,17 +7,20 @@ import { Suspense } from "react";
 import { BILLER_COUNT, Billers } from "@/components/landing/billers";
 import { EscrowFlow } from "@/components/landing/escrow-flow";
 import { Proof } from "@/components/landing/proof";
-import { ProofScene, ProofSceneSkeleton } from "@/components/landing/proof-scene";
+import { HeroDemo, type HeroNumbers } from "@/components/landing/hero-demo";
+import { LiveStrip } from "@/components/landing/live-strip";
 import { BuiltOnQie, Closing, Faq, HowSteps, QieBack, SectionHead, Shops } from "@/components/landing/sections";
 import { DEMO_LINE, SCORECARD } from "@/config/constants";
 import { activeNetwork } from "@/server/chain/network";
 import { escrowSnapshot, recentOutcomes } from "@/server/landing";
+import { currentRate } from "@/server/rates";
+import { qiePerUsd } from "@/server/rates/qie";
 import { scorecard } from "@/server/scorecard";
 
 /**
- * The landing page (S15, ui-revamp.md): what Todoku is in one line, then proof instead of promises. The hero's ledger,
- * the escrow card and the public record are read from the live database; the headline and sections render instantly
- * and the numbers stream in.
+ * The landing page (S15, ui-revamp.md): what Todoku is in one line, the product paying a bill beside it, then proof
+ * instead of promises. The phone's times and record, the live strip and the public record are read from the
+ * database; the headline and sections render instantly and the numbers stream in.
  */
 
 export const metadata: Metadata = {
@@ -26,15 +29,38 @@ export const metadata: Metadata = {
     "Pay airtime, data, electricity, TV and exam PINs in Nigeria with QIE. An escrow on QIE holds each payment until the bill lands, and refunds it if it doesn't.",
 };
 
-// The two live reads are the only part of the landing that can fail. If the database is unreachable they stand down
-// (the hero keeps its frame, the record points to the scorecard) rather than taking the whole page with them.
+// The live reads are the only part of the landing that can fail. If the database or QIEDEX is unreachable they
+// stand down (the phone plays without numbers, the strip stays away, the record points to the scorecard) rather
+// than taking the whole page with them.
 
-async function LiveProof() {
+const NO_NUMBERS: HeroNumbers = { deliverSeconds: null, refundSeconds: null, deliveredRate: null, qiePerNaira: null };
+
+async function LiveHeroDemo() {
+  await connection();
+  const [s, rate, qie] = await Promise.all([
+    scorecard().catch(() => null),
+    currentRate("NGN").catch(() => null),
+    qiePerUsd().catch(() => null),
+  ]);
+  return (
+    <HeroDemo
+      numbers={{
+        deliverSeconds: s?.times.deliverP50 ?? null,
+        refundSeconds: s?.times.refundP50 ?? null,
+        deliveredRate: s?.totals.deliveredRate ?? null,
+        qiePerNaira: rate && qie ? qie / rate.localPerUsd : null,
+      }}
+    />
+  );
+}
+
+async function LiveFeed() {
   await connection();
   const live = await Promise.all([recentOutcomes(), escrowSnapshot()]).catch(() => null);
-  if (!live) return <ProofSceneSkeleton />;
+  if (!live) return null;
   const [outcomes, escrow] = live;
-  return <ProofScene outcomes={outcomes} escrow={escrow} network={activeNetwork()} />;
+  if (!outcomes.length && !escrow.heldOrders) return null;
+  return <LiveStrip outcomes={outcomes} escrow={escrow} network={activeNetwork()} />;
 }
 
 async function Record() {
@@ -66,21 +92,20 @@ async function Record() {
 export default function Landing() {
   return (
     <>
-      {/* Hero: Payrun's composition: the line runs the full width, the proof sits under it beside the actions. */}
-      <section className="mx-auto w-full max-w-6xl space-y-10 px-5 pb-16 pt-10 sm:pt-14">
-        <div className="space-y-6">
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1.5 pr-3 text-sm font-medium">
-            <span className="grid size-5 place-items-center rounded-full bg-primary font-mono text-[10px] text-primary-foreground">届</span>
-            Arrives, or comes back.
-          </p>
-          <h1 className="max-w-[16ch] text-balance font-display text-[2.75rem] font-semibold leading-[0.95] tracking-[-0.05em] sm:max-w-none sm:text-7xl lg:text-[5.6rem]">
-            Airtime, power and TV, paid in QIE.
-            <span className="block text-second">Delivered, or refunded.</span>
-          </h1>
-        </div>
-        <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-16">
-          <div className="space-y-7 lg:pt-6">
-            <p className="max-w-md text-pretty text-lg leading-relaxed text-muted-foreground">
+      {/* Hero: the line and the actions on the left; on the right the product itself, paying one bill end to end
+          (AppDebut's phone, Stash's glow, Tipline's halftone). The live feed runs under it. */}
+      <section className="mx-auto w-full max-w-6xl px-5 pb-12 pt-8 sm:pt-12">
+        <div className="grid items-center gap-12 lg:grid-cols-[1.12fr_0.88fr] lg:gap-4">
+          <div className="space-y-7 lg:py-6">
+            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1.5 pr-3 text-sm font-medium">
+              <span className="grid size-5 place-items-center rounded-full bg-primary font-mono text-[10px] text-primary-foreground">届</span>
+              Arrives, or comes back.
+            </p>
+            <h1 className="text-balance font-display text-[2.9rem] font-semibold leading-[0.94] tracking-[-0.05em] sm:text-[4rem] xl:text-[4.3rem]">
+              Airtime, power and TV, paid in QIE.
+              <span className="block text-second">Delivered, or refunded.</span>
+            </h1>
+            <p className="max-w-[30rem] text-pretty text-lg leading-relaxed text-muted-foreground">
               Pay from your own QIE wallet or through a local shop. An escrow on QIE holds each payment until the bill lands,
               and refunds it if it doesn&apos;t.
             </p>
@@ -99,22 +124,25 @@ export default function Landing() {
               </Link>
             </div>
             <dl className="grid max-w-md grid-cols-3 gap-4 border-t border-border pt-5">
-              <div>
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">Billers</dt>
-                <dd className="font-display text-2xl font-semibold tracking-[-0.04em]">{BILLER_COUNT}</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">Sign-up</dt>
-                <dd className="font-display text-2xl font-semibold tracking-[-0.04em]">None</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">Our fee</dt>
-                <dd className="font-display text-2xl font-semibold tracking-[-0.04em]">₦0</dd>
-              </div>
+              {[
+                ["Billers", String(BILLER_COUNT)],
+                ["Sign-up", "None"],
+                ["Our fee", "₦0"],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">{k}</dt>
+                  <dd className="font-display text-2xl font-semibold tracking-[-0.04em]">{v}</dd>
+                </div>
+              ))}
             </dl>
           </div>
-          <Suspense fallback={<ProofSceneSkeleton />}>
-            <LiveProof />
+          <Suspense fallback={<HeroDemo numbers={NO_NUMBERS} />}>
+            <LiveHeroDemo />
+          </Suspense>
+        </div>
+        <div className="mt-12">
+          <Suspense fallback={null}>
+            <LiveFeed />
           </Suspense>
         </div>
       </section>
