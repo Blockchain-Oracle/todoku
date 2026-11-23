@@ -7,6 +7,7 @@ import { isCompleteRecipient, onlyDigits } from "@/lib/bills";
 import { sessionAddress } from "@/server/auth/session";
 import { maskName } from "@/server/crypto/pii";
 import { verifyRecipient } from "@/server/providers/vtpass/catalog";
+import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
@@ -55,6 +56,9 @@ export async function POST(request: Request): Promise<Response> {
       { status: 429, headers: { "retry-after": String(limited.retryAfterSeconds) } },
     );
   }
+
+  // No provider account on this deployment yet (production before VTpass live): say so, don't blame the biller.
+  if (!isVtpassConfigured()) return Response.json({ problem: "not_open" }, { status: 503 });
 
   try {
     const result = await verifyRecipient(service.providerServiceId, number, type);

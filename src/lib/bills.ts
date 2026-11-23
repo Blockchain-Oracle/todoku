@@ -74,7 +74,7 @@ export interface VerifyResult {
   currentBouquetCode: string | null;
   renewalAmount: number | null;
   balance: number | null;
-  problem: "not_found" | "cannot_vend" | "provider_unavailable" | "rate_limited" | null;
+  problem: "not_found" | "cannot_vend" | "provider_unavailable" | "rate_limited" | "not_open" | null;
   /** Signed out: the name is masked and the address left out. */
   masked?: boolean;
 }
