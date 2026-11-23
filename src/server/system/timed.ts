@@ -1,12 +1,12 @@
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
-import { getAddress } from "viem";
+import { type Hex, getAddress } from "viem";
 
 import { DELIVERY, QUOTE, SWEEP } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
 import { db } from "@/server/db/client";
-import { deliveries, killSwitches, orders, providerFloat } from "@/server/db/schema";
+import { deliveries, drops, killSwitches, orders, providerFloat } from "@/server/db/schema";
 import { overdueDeliveries, refundReasonForFailure, refusedAwaitingRetry } from "@/server/delivery";
 import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
 import { ESCROWED_STATUSES } from "@/server/orders/machine";
@@ -23,7 +23,14 @@ export async function expireQuotes(): Promise<number> {
   const stale = await db()
     .select({ id: orders.id })
     .from(orders)
-    .where(and(inArray(orders.status, ["quoted", "awaiting_payment"]), lt(orders.quoteExpiresAt, cutoff)))
+    .where(
+      and(
+        inArray(orders.status, ["quoted", "awaiting_payment"]),
+        lt(orders.quoteExpiresAt, cutoff),
+        // A drop claim whose claimFromPot is signed or on its way is about to be held: let it land (C13).
+        sql`not exists (select 1 from chain_txs t where t.purpose = 'claim_from_pot' and t.ref_id = ${orders.id}::text and t.status in ('signed', 'broadcast'))`,
+      ),
+    )
     .limit(500);
   let expired = 0;
   for (const { id } of stale) {
@@ -127,7 +134,17 @@ export async function checkSolvency(): Promise<{ balance: bigint; liabilities: b
     .select({ total: sql<string>`coalesce(sum(${orders.amountQusdc}), 0)::text` })
     .from(orders)
     .where(and(eq(orders.escrowAddress, escrow.toLowerCase()), inArray(orders.status, [...ESCROWED_STATUSES])));
-  const dbHeld = BigInt(row?.total ?? "0");
+  // Drop pots are liabilities too (C13): what each live pot still holds, read from the pot itself.
+  const pots = await db()
+    .select({ potId: drops.potId })
+    .from(drops)
+    .where(and(eq(drops.escrowAddress, escrow.toLowerCase()), inArray(drops.status, ["live"])));
+  let potsHeld = 0n;
+  for (const { potId } of pots) {
+    const pot = await publicClient().readContract({ address: escrow, abi: escrowAbi, functionName: "getPot", args: [potId as Hex] });
+    potsHeld += BigInt(pot.balance);
+  }
+  const dbHeld = BigInt(row?.total ?? "0") + potsHeld;
 
   if (balance < liabilities) {
     const reason = "Escrow balance is below what it owes";

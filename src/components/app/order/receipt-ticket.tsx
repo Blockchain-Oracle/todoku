@@ -111,6 +111,11 @@ export function ReceiptTicket({
               <span className="block truncate">{view.sale.shopName}</span>
               <span className="block truncate text-xs font-normal text-muted-foreground">{view.sale.area}</span>
             </Field>
+          ) : view.drop ? (
+            <Field label="Gift from">
+              <span className="block truncate">{payerName}</span>
+              <span className="block truncate text-xs font-normal text-muted-foreground">{view.drop.title}</span>
+            </Field>
           ) : (
             <Field label="Paid by">
               <span className="block truncate">{payerName}</span>

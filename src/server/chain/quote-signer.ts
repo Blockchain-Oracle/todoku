@@ -58,3 +58,19 @@ export async function signQuote(escrow: Address, message: QuoteMessage): Promise
 export function quoteDigest(escrow: Address, message: QuoteMessage): Hex {
   return hashTypedData({ domain: escrowDomain(escrow), types: quoteTypes, primaryType: "Quote", message });
 }
+
+export interface PotQuoteMessage {
+  potId: Hex;
+  funder: Address;
+  /** Micro-QUSDC added to the pot by this funding. */
+  amount: bigint;
+  perClaim: bigint;
+  /** Unix seconds the pot ends (claims stop; what's left can go back to the funder). */
+  endsAt: bigint;
+  expiry: bigint;
+}
+
+/** Signs a drop pot's funding (C13): the escrow checks it in `fundPotWithQIE` / `fundPotWithQUSDC`. */
+export async function signPotQuote(escrow: Address, message: PotQuoteMessage): Promise<Hex> {
+  return signer().signTypedData({ domain: escrowDomain(escrow), types: potQuoteTypes, primaryType: "PotQuote", message });
+}

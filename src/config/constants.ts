@@ -237,6 +237,37 @@ export const REWARDS = {
   gasDripQie: 0.01,
 } as const;
 
+// ── Drops (C13, D36–D38) ─────────────────────────────────────────────────────────────────────────
+export const DROP = {
+  /** Airtime per claim, in naira (data drops use the chosen plan's price). */
+  minPerClaimLocal: 50,
+  maxPerClaimLocal: 5_000,
+  minClaims: 1,
+  maxClaims: 500,
+  /** How long a drop runs. Short on purpose: the per-claim price is fixed at funding (D37). */
+  minHours: 1,
+  maxDays: 7,
+  titleMax: 40,
+  messageMax: 140,
+  /** A claim signature is good for this long after it was made. */
+  claimTtlSeconds: 600,
+  /** Claims one network address may try per ten minutes (and one wallet per minute). */
+  claimsPerIpPerTenMinutes: 12,
+  /** A claim's order expires if the operator's claim never lands; no claim is sent this close to it (D36). */
+  claimOrderTtlSeconds: 3_600,
+  claimSendMarginSeconds: 600,
+} as const;
+
+/** EIP-712 domain and type the claimer signs: proof of the wallet and the number, no gas, no money moves. */
+export const DROP_CLAIM_TYPES = {
+  DropClaim: [
+    { name: "drop", type: "string" },
+    { name: "phone", type: "string" },
+    { name: "wallet", type: "address" },
+    { name: "issuedAt", type: "uint256" },
+  ],
+} as const;
+
 // ── Agent and shop mode (C10, D9, D32–D34) ───────────────────────────────────────────────────────
 export const AGENT = {
   /**

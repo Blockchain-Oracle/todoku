@@ -8,7 +8,7 @@ import { EscrowFlow } from "@/components/landing/escrow-flow";
 import { Proof } from "@/components/landing/proof";
 import { Hero } from "@/components/landing/hero";
 import { LiveStrip } from "@/components/landing/live-strip";
-import { BuiltOnQie, Closing, Faq, HowSteps, QieBack, SectionHead, Shops } from "@/components/landing/sections";
+import { BuiltOnQie, Closing, Drops, Faq, HowSteps, QieBack, SectionHead, Shops } from "@/components/landing/sections";
 import { SCORECARD } from "@/config/constants";
 import { activeNetwork } from "@/server/chain/network";
 import { escrowSnapshot, recentOutcomes } from "@/server/landing";
@@ -144,6 +144,10 @@ export default function Landing() {
       </section>
 
       {/* QIE back */}
+      <section id="drops" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
+        <Drops />
+      </section>
+
       <section id="rewards" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
         <QieBack />
       </section>

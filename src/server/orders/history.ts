@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 
 import { HISTORY } from "@/config/constants";
 import { explorerTxUrl } from "@/config/chain";
@@ -89,8 +89,11 @@ function toItem(o: Row): HistoryItem {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function whereFor(wallet: string, filter: HistoryFilter, kind?: string) {
+  const me = wallet.toLowerCase();
   return and(
-    eq(orders.payer, wallet.toLowerCase()),
+    // Your own payments, and drop claims made for you (C13). A drop's claims belong on its own page, not in its
+    // funder's history, even though the funder's pot paid for them.
+    or(and(eq(orders.payer, me), ne(orders.surface, "drop")), eq(orders.claimer, me)),
     inArray(orders.status, filter === "all" ? VISIBLE : GROUPS[filter]),
     kind ? eq(orders.kind, kind) : undefined,
   );

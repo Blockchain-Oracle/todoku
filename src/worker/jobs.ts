@@ -4,6 +4,7 @@ import { runOperatorJob } from "@/server/chain/operator";
 import { publishFeedIfDue } from "@/server/rates/feed";
 import { accrueMissedRewards, payoutRewards } from "@/server/rewards";
 import { requery, vend } from "@/server/delivery";
+import { tendDrops } from "@/server/drops";
 import { type OperatorJob, QUEUES, type RequeryJob, type VendJob, ensureQueues } from "@/server/jobs/queues";
 import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "@/server/system/timed";
 
@@ -67,7 +68,15 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     }),
   );
 
-  for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency, QUEUES.rewards]) {
+  await boss.work(
+    QUEUES.drops,
+    logged(QUEUES.drops, async () => {
+      const r = await tendDrops();
+      return r.voided || r.returning || r.lapsed ? r : null;
+    }),
+  );
+
+  for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency, QUEUES.rewards, QUEUES.drops]) {
     await boss.schedule(name, EVERY_MINUTE);
   }
   await boss.schedule(QUEUES.feed, EVERY_FIVE_MINUTES);

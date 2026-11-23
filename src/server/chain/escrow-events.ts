@@ -6,6 +6,7 @@ import { chainEvents, orders, refunds } from "@/server/db/schema";
 import { enqueueRewardsPayout, enqueueVend } from "@/server/jobs/queues";
 import { type OrderStatus, canTransition } from "@/server/orders/machine";
 import { type OrderPatch, type Tx, transitionOrder } from "@/server/orders/transition";
+import { onPotFunded, onPotOrderCreated, onPotReclaimed, voidClaimOfOrder } from "@/server/drops";
 
 import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "./client";
@@ -214,6 +215,9 @@ async function handle(tx: Tx, event: StoredEvent, after: AfterCommit[]): Promise
         );
       }
       if (moved) {
+        // A drop claim that failed stops counting: the money is back in the pot (or with the funder after the end).
+        // One that arrived after its refund was still delivered, so it keeps its slot.
+        if (order.dropId && order.status !== "delivered") await voidClaimOfOrder(tx, order.id);
         await tx
           .insert(refunds)
           .values({
@@ -260,8 +264,19 @@ async function handle(tx: Tx, event: StoredEvent, after: AfterCommit[]): Promise
       return;
     }
 
+    // ── Drops (C13) ──
+    case "PotFunded":
+      await onPotFunded(tx, event, args as unknown as Parameters<typeof onPotFunded>[2], await blockTime(event.blockNumber));
+      return;
+    case "PotOrderCreated":
+      await onPotOrderCreated(tx, event, args as unknown as Parameters<typeof onPotOrderCreated>[2], await blockTime(event.blockNumber), after);
+      return;
+    case "PotReclaimed":
+      await onPotReclaimed(tx, event, args as unknown as Parameters<typeof onPotReclaimed>[2]);
+      return;
+
     default:
-      // Admin events (pause, limits, roles, pots) are stored for the record and the ops console.
+      // Admin events (pause, limits, roles) are stored for the record and the ops console.
       return;
   }
 }

@@ -153,6 +153,8 @@ export const orders = pgTable(
     /** The shop whose storefront link the payer came through (`/a/<handle>`); it earns a share on release. */
     viaShop: text("via_shop"),
     dropId: text("drop_id"),
+    /** A drop claim's claimer: the payer is the drop's funder (the pot), the claimer is who it's for. */
+    claimer: text("claimer"),
     payLinkId: text("pay_link_id"),
 
     createdAt: createdAt(),
@@ -167,6 +169,8 @@ export const orders = pgTable(
     index("orders_agent_created_idx").on(t.agentId, t.createdAt),
     index("orders_batch_idx").on(t.batchId),
     index("orders_via_shop_idx").on(t.viaShop, t.createdAt),
+    index("orders_drop_idx").on(t.dropId, t.createdAt),
+    index("orders_claimer_idx").on(t.claimer, t.createdAt),
   ],
 );
 
@@ -377,6 +381,87 @@ export const beneficiaries = pgTable(
 );
 
 // ── Agents (C10) ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Drops (C13): someone funds a pot in the escrow, and people claim airtime or data from it with a signature. The
+ * pot lives on chain (`TodokuEscrow.pots`); this row is what the chain doesn't know: the title, the rule, the
+ * naira value of a claim, and how the claims went.
+ */
+export const drops = pgTable(
+  "drops",
+  {
+    id: text("id").primaryKey(),
+    /** bytes32 pot id in the escrow (random). */
+    potId: text("pot_id").notNull(),
+    escrowAddress: text("escrow_address").notNull(),
+    funder: text("funder").notNull(),
+    title: text("title").notNull(),
+    message: text("message"),
+    /** airtime | data */
+    kind: text("kind").notNull(),
+    /** A network (`mtn`), or null for any network (airtime only). */
+    network: text("network"),
+    /** Data drops: the plan every claimer gets. */
+    planCode: text("plan_code"),
+    planName: text("plan_name"),
+    /** What each claimer gets, in naira. */
+    perClaimLocal: numeric("per_claim_local", { precision: 14, scale: 2 }).notNull(),
+    currency: text("currency").notNull().default("NGN"),
+    /** Micro-QUSDC the escrow reserves per claim (fixed at funding, with the quote margin). */
+    perClaimQusdc: bigint("per_claim_qusdc", { mode: "bigint" }).notNull(),
+    claims: integer("claims").notNull(),
+    /** open: one claim per phone and per wallet | verified: verified QIE ID only, one per ID. */
+    rule: text("rule").notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** funding | live | ended */
+    status: text("status").notNull().default("funding"),
+    fundedQusdc: bigint("funded_qusdc", { mode: "bigint" }).notNull().default(sql`0`),
+    fundTxHash: text("fund_tx_hash"),
+    fundedAt: timestamp("funded_at", { withTimezone: true }),
+    /** What went back to the funder when the drop ended. */
+    returnedQusdc: bigint("returned_qusdc", { mode: "bigint" }),
+    returnTxHash: text("return_tx_hash"),
+    /** The funding quote in force (re-signed when it expires before funding). */
+    terms: jsonb("terms").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("drops_pot_uidx").on(t.escrowAddress, t.potId),
+    index("drops_funder_idx").on(t.funder, t.createdAt),
+    index("drops_status_idx").on(t.status, t.endsAt),
+  ],
+);
+
+/**
+ * One claim on a drop. `open` claims count against the drop and its one-per-phone / wallet / QIE ID rule; a claim
+ * whose order failed or expired turns `void`, so the person can try again (the money went back to the pot).
+ */
+export const dropClaims = pgTable(
+  "drop_claims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dropId: text("drop_id")
+      .notNull()
+      .references(() => drops.id),
+    claimer: text("claimer").notNull(),
+    phoneHash: text("phone_hash").notNull(),
+    /** The claimer's `.qie` name on verified-only drops (one claim per ID). */
+    qieName: text("qie_name"),
+    orderId: uuid("order_id").notNull(),
+    /** open | void */
+    status: text("status").notNull().default("open"),
+    signature: text("signature").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("drop_claims_wallet_uidx").on(t.dropId, t.claimer).where(sql`${t.status} = 'open'`),
+    uniqueIndex("drop_claims_phone_uidx").on(t.dropId, t.phoneHash).where(sql`${t.status} = 'open'`),
+    uniqueIndex("drop_claims_name_uidx").on(t.dropId, t.qieName).where(sql`${t.status} = 'open' and ${t.qieName} is not null`),
+    uniqueIndex("drop_claims_order_uidx").on(t.orderId),
+    index("drop_claims_drop_idx").on(t.dropId, t.createdAt),
+  ],
+);
 
 /**
  * Shops and agents who sell to walk-in customers at the agent price. A wallet qualifies with a verified QIE ID or a

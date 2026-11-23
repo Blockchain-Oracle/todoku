@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Gift, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useConnection } from "wagmi";
 
@@ -39,6 +39,7 @@ export function HomeScreen() {
           <RewardsCard />
           <SellCard />
         </div>
+        <DropCard />
         <TryCard />
         <PromiseNote />
       </div>
@@ -162,6 +163,25 @@ function RewardsCard() {
         </span>
         <span className="mt-1.5 block text-sm leading-snug text-foreground/70">on every bill that arrives</span>
       </span>
+    </Link>
+  );
+}
+
+/** Home → Drops (C13): airtime or data for a whole group, claimed with a signature. */
+function DropCard() {
+  return (
+    <Link
+      href="/app/drops"
+      className="group flex items-center gap-3 rounded-[24px] bg-blush px-4 py-3.5 transition-transform hover:-translate-y-0.5"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
+        <Gift className="size-5 text-live" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Gift airtime to a group</span>
+        <span className="block truncate text-sm text-foreground/65">Fund it once; everyone claims with their own number</span>
+      </span>
+      <ArrowUpRight className="size-4 shrink-0 opacity-50 transition-opacity group-hover:opacity-100" />
     </Link>
   );
 }

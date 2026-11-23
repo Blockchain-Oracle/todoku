@@ -24,6 +24,8 @@ export const QUEUES = {
   feed: "feed.publish",
   /** Send pending cashback and referral rewards from the rewards wallet (C12, C21). */
   rewards: "rewards.payout",
+  /** Drops (C13): void failed claims, send ended pots home, lapse unfunded drops. */
+  drops: "drops.tend",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -36,10 +38,12 @@ export interface RequeryJob {
   deliveryId: string;
 }
 
-export type OperatorAction = "release" | "refund";
+/** `claim`: move a drop claim's amount out of its pot (C13). `reclaim_pot`: send an ended drop's remainder home. */
+export type OperatorAction = "release" | "refund" | "claim" | "reclaim_pot";
 
 export interface OperatorJob {
   action: OperatorAction;
+  /** The order (for `reclaim_pot`, the drop id). */
   orderId: string;
   /** Refund reason code stored on chain (REFUND_REASON). */
   reason?: number;
@@ -57,6 +61,7 @@ export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, "name">> = {
   [QUEUES.solvency]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
   [QUEUES.feed]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 180 },
   [QUEUES.rewards]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 300 },
+  [QUEUES.drops]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
 };
 
 let workerBoss: PgBoss | undefined;

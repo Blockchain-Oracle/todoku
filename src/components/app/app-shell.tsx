@@ -37,7 +37,8 @@ function isFocused(pathname: string) {
     pathname.startsWith("/app/pay/") ||
     pathname.startsWith("/app/orders/") ||
     pathname.startsWith("/app/agent/bulk") ||
-    pathname.startsWith("/app/agent/print")
+    pathname.startsWith("/app/agent/print") ||
+    pathname === "/app/drops/new"
   );
 }
 

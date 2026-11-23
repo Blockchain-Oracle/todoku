@@ -131,7 +131,8 @@ function FinishedTop({ view }: { view: OrderView }) {
   const { address } = useConnection();
   const identity = useIdentity(view.payer);
   const payerName = identity.data?.qieName ?? shortAddress(view.payer);
-  const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
+  // A drop claim's payer is the drop's funder: the number is the claimer's, so it never prefills or saves (C13).
+  const isPayer = address?.toLowerCase() === view.payer.toLowerCase() && !view.drop;
   // "Buy again" starts with the same number for the wallet that paid (it signs in to read it); a gift starts fresh.
   const again =
     isPayer && !view.demoLine
@@ -228,7 +229,8 @@ function ReclaimCard({ view, onDone }: { view: OrderView; onDone: () => void }) 
   const now = useNow(15_000);
   const at = new Date(view.reclaimableAt!).getTime();
   const open = now > 0 && now >= at;
-  const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
+  // A drop claim's payer is the drop's funder: the number is the claimer's, so it never prefills or saves (C13).
+  const isPayer = address?.toLowerCase() === view.payer.toLowerCase() && !view.drop;
   const slow = view.status === "needs_review" || view.status === "failed";
 
   if (!open && !slow) return null;

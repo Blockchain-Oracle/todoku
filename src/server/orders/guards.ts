@@ -135,6 +135,8 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
         eq(orders.payer, payer),
         gte(orders.createdAt, since),
         sql`${orders.status} not in ('quoted', 'expired')`,
+        // Drop claims are paid from a pot the funder already paid into (C13): they aren't new spending.
+        sql`${orders.surface} <> 'drop'`,
       ),
     );
   const live = await db()
@@ -146,7 +148,7 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
       total: sql<string>`sum(${orders.amountQusdc})`,
     })
     .from(orders)
-    .where(and(eq(orders.payer, payer), eq(orders.status, "quoted"), sql`${orders.quoteExpiresAt} > now()`))
+    .where(and(eq(orders.payer, payer), eq(orders.status, "quoted"), sql`${orders.quoteExpiresAt} > now()`, sql`${orders.surface} <> 'drop'`))
     .groupBy(orders.recipientHash, orders.serviceId, orders.amountLocal);
   const asking = new Set(current.map(lineKey));
   if (live.some((q) => asking.has(lineKey(q)) && q.copies >= MAX_LIVE_COPIES)) {

@@ -11,6 +11,7 @@ import type { OrderView } from "@/server/orders/view";
 import type { RewardsSummary } from "@/server/rewards";
 import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
 import type { AgentDashboard, AgentProfile, Qualification, SaleItem, ShopReceipts } from "@/server/agents";
+import type { DropDetail, DropListItem, DropPublic } from "@/server/drops";
 
 /**
  * Query keys and fetchers in one place (plan: lib/query-keys.ts via queryOptions). Stale times follow the plan:
@@ -264,3 +265,31 @@ export const shopReceiptsQuery = (ids: string[], wallet: string | undefined, ena
     retry: noRetryWhenSignedOut,
     staleTime: 10_000,
   });
+
+// ── Drops (C13) ──────────────────────────────────────────────────────────────────────────────────
+
+/** A drop as anyone sees it, plus every claim for its signed-in funder. Refreshes while it's live. */
+export const dropQuery = (id: string, signedIn = false) =>
+  queryOptions({
+    queryKey: ["drop", id, signedIn],
+    queryFn: () => getPrivateJson<{ drop: DropPublic; detail: DropDetail | null }>(`/api/drops/${id}`),
+    refetchInterval: (query) => (query.state.data?.drop.status === "ended" || query.state.data?.drop.status === "lapsed" ? false : 5_000),
+  });
+
+export const dropsQuery = (wallet: string | undefined, signedIn: boolean) =>
+  queryOptions({
+    queryKey: ["drops", wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<{ drops: DropListItem[] }>("/api/drops"),
+    enabled: Boolean(wallet) && signedIn,
+    retry: noRetryWhenSignedOut,
+    staleTime: 10_000,
+  });
+
+/** The claim this wallet already has on a drop, if any. */
+export const dropClaimQuery = (id: string, wallet: string | undefined) =>
+  queryOptions({
+    queryKey: ["drop-claim", id, wallet?.toLowerCase()],
+    queryFn: () => getJson<{ claim: { status: string } | null }>(`/api/drops/${id}/claim?wallet=${wallet}`),
+    enabled: Boolean(wallet),
+  });
+

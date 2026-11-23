@@ -91,6 +91,8 @@ async function ownOrder(orderId: string, wallet: string) {
   const [order] = await db().select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order) throw new BeneficiaryError("not_found", "Order not found");
   if (order.payer !== wallet.toLowerCase()) throw new BeneficiaryError("forbidden", "Only the wallet that paid can do this");
+  // A drop's funder is the payer of every claim, but the numbers belong to the claimers (C13).
+  if (order.surface === "drop") throw new BeneficiaryError("forbidden", "Drop claims can't be saved or bought again");
   return order;
 }
 

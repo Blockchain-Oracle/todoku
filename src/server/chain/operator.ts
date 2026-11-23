@@ -127,7 +127,10 @@ async function flushPending(signer: string, escrow: Address): Promise<void> {
 
 export type OperatorResult = "confirmed" | "skipped";
 
-export async function runOperatorJob(job: OperatorJob): Promise<OperatorResult> {
+export async function runOperatorJob(job: OperatorJob): Promise<OperatorResult | "void"> {
+  // Drops (C13) have their own transactions, signed on the same lane.
+  if (job.action === "claim") return (await import("@/server/drops")).runDropClaim(job.orderId);
+  if (job.action === "reclaim_pot") return (await import("@/server/drops")).runPotReturn(job.orderId);
   const order = await orderById(job.orderId);
   if (!order) return "skipped";
   const wantStatus = job.action === "release" ? "delivered" : "failed";

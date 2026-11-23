@@ -45,10 +45,12 @@ const LOCK = sql`select pg_advisory_xact_lock(hashtext('todoku:rewards'))`;
  */
 export async function accrueRewards(
   orderId: string,
-): Promise<{ cashback?: string; referral?: string; shop?: string } | null> {
+): Promise<{ cashback?: string; referral?: string; shop?: string; drip?: string } | null> {
   const order = await orderById(orderId);
   if (!order || order.status !== "released") return null;
-  const terms = (order.terms ?? {}) as RewardTermsSnapshot;
+  const terms = (order.terms ?? {}) as RewardTermsSnapshot & { drop?: { claimer?: string } };
+  // A drop claim earns no cashback (the funder paid for a gift); its claimer may get gas to get started.
+  if (terms.drop?.claimer) return accrueGasDrip(order, terms.drop.claimer);
   // Orders quoted before the programme existed carry no reward terms and earn nothing.
   if (!terms.rewards) return null;
   const commission = commissionLocal(terms, Number(order.amountLocal));
@@ -163,7 +165,7 @@ async function earn(
     .limit(1);
   if (existing) return existing.status;
 
-  const today = sql`${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral', 'shop') and ${rewards.status} not in ('void', 'skipped')`;
+  const today = sql`${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral', 'shop', 'gas_drip') and ${rewards.status} not in ('void', 'skipped')`;
   const sums = { local: sql<string>`coalesce(sum(${rewards.amountLocal}), 0)`, wei: sql<string>`coalesce(sum(${rewards.amountWei}), 0)` };
   const [mine] = await tx.select(sums).from(rewards).where(and(eq(rewards.wallet, input.wallet), today));
   const [all] = await tx.select(sums).from(rewards).where(today);
@@ -365,7 +367,67 @@ export async function accrueMissedRewards(): Promise<number> {
     )
     .limit(50);
   for (const { id } of missed) await accrueRewards(id).catch(() => null);
-  return missed.length;
+  // Drop claims (C13): the claimer's one-time gas drip, once the claim is released.
+  const claims = await db()
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "released"),
+        eq(orders.surface, "drop"),
+        sql`${orders.settledAt} > now() - interval '7 days'`,
+        sql`not exists (select 1 from ${rewards} r where r.wallet = ${orders.claimer} and r.kind = 'gas_drip')`,
+        sql`not exists (select 1 from ${rewards} r where r.order_id = ${orders.id} and r.kind = 'gas_drip_skipped')`,
+      ),
+    )
+    .limit(50);
+  for (const { id } of claims) await accrueRewards(id).catch(() => null);
+  return missed.length + claims.length;
+}
+
+/**
+ * A drop claimer's first QIE (C13): once per wallet, and only when the wallet has less than the drip, so the next
+ * bill they pay themselves has its network fee covered. Paid by the rewards lane with the other rewards.
+ */
+async function accrueGasDrip(order: NonNullable<Awaited<ReturnType<typeof orderById>>>, claimer: string): Promise<{ drip?: string } | null> {
+  const wei = parseEther(String(REWARDS.gasDripQie));
+  const wallet = claimer.toLowerCase();
+  const balance = await publicClient()
+    .getBalance({ address: getAddress(wallet) })
+    .catch(() => null);
+  const [rate, qie] = await Promise.all([currentRate(order.currency as RateCurrency), rewardQiePerUsd()]);
+  const local = qie > 0 ? (REWARDS.gasDripQie / qie) * rate.localPerUsd : 0;
+  return db().transaction(async (tx) => {
+    await tx.execute(LOCK);
+    const [now] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, order.id)).limit(1);
+    if (now?.status !== "released") return null;
+    // Once per wallet and once per phone number (new wallets are free; numbers aren't), within the programme's cap.
+    const [had] = await tx.execute(sql`
+      select 1 from ${rewards} r join ${orders} o on o.id = r.order_id
+      where r.kind = 'gas_drip' and (r.wallet = ${wallet} or o.recipient_hash = ${order.recipientHash}) limit 1`).then((r) => r.rows);
+    if (had) return null;
+    const [all] = await tx
+      .select({ wei: sql<string>`coalesce(sum(${rewards.amountWei}), 0)` })
+      .from(rewards)
+      .where(sql`${rewards.createdAt} > now() - interval '24 hours' and ${rewards.kind} in ('cashback', 'referral', 'shop', 'gas_drip') and ${rewards.status} not in ('void', 'skipped')`);
+    const overCap = BigInt(all?.wei ?? "0") + wei > parseEther(String(REWARDS.programDailyQie));
+    const funded = overCap || (balance !== null && balance >= wei);
+    await tx
+      .insert(rewards)
+      .values({
+        wallet,
+        // A wallet that already holds enough QIE gets no drip; the row stops this order being looked at again.
+        kind: funded ? "gas_drip_skipped" : "gas_drip",
+        orderId: order.id,
+        amountLocal: (funded ? 0 : local).toFixed(2),
+        currency: order.currency,
+        amountWei: funded ? "0" : wei.toString(),
+        status: funded ? "skipped" : "pending",
+        note: overCap ? "programme daily cap" : funded ? "wallet already had QIE" : "drop claim",
+      })
+      .onConflictDoNothing();
+    return funded ? null : { drip: wei.toString() };
+  });
 }
 
 // ── What screens show ───────────────────────────────────────────────────────────────────────────

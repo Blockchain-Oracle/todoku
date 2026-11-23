@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- local logos */
-import { ArrowRight, BadgeCheck, Gem, Layers, Plus, Printer, Store } from "lucide-react";
+import { ArrowRight, BadgeCheck, Gem, Layers, PenLine, Plus, Printer, QrCode, RotateCcw, Store, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -133,6 +133,71 @@ export function Shops() {
         </Link>
       </div>
       <SampleReceipt />
+    </div>
+  );
+}
+
+// ── Drops ──────────────────────────────────────────────────────────────────────────────────────
+
+/** [04] Drops (C13): airtime for a whole group, funded once, claimed with a signature, the rest comes back. */
+export function Drops() {
+  return (
+    <div className="grid items-center gap-10 rounded-[36px] bg-blush p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
+      <SampleDrop />
+      <div className="space-y-8">
+        <SectionHead n="04" eyebrow="Drops" title="Gift airtime to a whole group." second="Each person claims their own.">
+          <p>
+            Fund it once in QIE and share one link. Everyone claims with their own number and one signature, with no gas
+            and no app to install. Whatever nobody claims comes back to you when it ends.
+          </p>
+        </SectionHead>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          <ShopPoint icon={Users} title="One per person">One claim per number and per wallet, or verified QIE IDs only.</ShopPoint>
+          <ShopPoint icon={QrCode} title="A link or a QR">Share it in a group chat, or show the code in a room.</ShopPoint>
+          <ShopPoint icon={PenLine} title="A signature, no gas">Claiming costs nothing. New wallets get a little QIE to start.</ShopPoint>
+          <ShopPoint icon={RotateCcw} title="The rest comes back">Unclaimed money returns to your wallet on its own at the end.</ShopPoint>
+        </ul>
+        <Link
+          href="/app/drops/new"
+          className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
+        >
+          Start a drop <ArrowRight className="size-4" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** What a drop looks like to the people it's for (the real gift card's layout, with an example drop). */
+function SampleDrop() {
+  return (
+    <div className="relative mx-auto w-full max-w-sm">
+      <span aria-hidden className="absolute -right-3 -top-3 z-10 rotate-[6deg] rounded-full bg-live px-2.5 py-1 text-[11px] font-semibold text-white">
+        Example drop
+      </span>
+      <figure className="relative overflow-hidden rounded-[30px] bg-ink p-6 text-ink-foreground shadow-[0_30px_60px_-30px_rgb(22_22_23/0.7)]">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-[radial-gradient(closest-side,rgb(255_90_31/0.35),transparent)]" />
+        <div className="relative flex items-center justify-between">
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-foreground/65">
+            <span className="size-2 rounded-full bg-live" /> Airtime drop
+          </p>
+          <span className="flex -space-x-1.5">
+            {["mtn", "airtel", "glo", "9mobile"].map((n) => (
+              <img key={n} src={`/logos/${n}.png`} alt="" className="size-7 rounded-full bg-white ring-2 ring-ink" />
+            ))}
+          </span>
+        </div>
+        <p className="relative mt-5 font-display text-[1.45rem] font-semibold tracking-[-0.03em]">Your group&apos;s name here</p>
+        <p className="relative mt-1 text-sm text-ink-foreground/65">from your.qie</p>
+        <p className="relative mt-6 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-foreground/55">Each person gets</p>
+        <p className="amount relative font-display text-[2.6rem] font-semibold leading-none tracking-[-0.05em]">₦500</p>
+        <p className="relative mt-1 text-sm text-ink-foreground/70">Any network airtime</p>
+        <div className="relative mt-5 h-2 overflow-hidden rounded-full bg-ink-foreground/10">
+          <div className="h-full w-[40%] rounded-full bg-live" />
+        </div>
+        <p className="relative mt-2 text-xs text-ink-foreground/65">Claimed with one signature · no gas</p>
+        <figcaption className="sr-only">An example drop</figcaption>
+      </figure>
     </div>
   );
 }

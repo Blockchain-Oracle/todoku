@@ -28,6 +28,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
   const order = await orderById(p.data.id);
   if (!order) return Response.json({ error: "not_found" }, { status: 404 });
+  // A drop claim is paid from its pot by the operator, never by a hash someone posts here (C13).
+  if (order.surface === "drop") return Response.json({ error: "not_payable" }, { status: 409 });
 
   const txHash = b.data.txHash.toLowerCase() as Hex;
   // A bulk sale is one payment for every line of the batch (C10): they all wait for it together.
