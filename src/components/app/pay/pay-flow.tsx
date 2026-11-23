@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -16,7 +15,9 @@ import { useConnectSheet } from "../connect-sheet";
 import { SignInCard } from "../sign-in-card";
 import { AmountStep } from "./amount-step";
 import { NETWORKS, PhoneStep, serviceFor } from "./phone-step";
+import { PayHeader } from "./pay-header";
 import { PlanStep } from "./plan-step";
+import { RecipientLine } from "./recipient-line";
 import { type ReviewRequest, ReviewSheet } from "./review-sheet";
 
 /**
@@ -73,17 +74,7 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
 
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5 pb-[env(safe-area-inset-bottom)] md:min-h-0">
-      <header className="flex items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={back}
-          aria-label="Back"
-          className="-ml-2 grid size-10 place-items-center rounded-full transition-colors hover:bg-muted"
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">{TITLES[kind]}</h1>
-      </header>
+      <PayHeader title={TITLES[kind]} onBack={back} />
 
       {/* The URL is read in the browser only; the static page renders without it. */}
       <Suspense fallback={null}>
@@ -112,10 +103,9 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
           ) : kind === "airtime" ? (
             <AmountStep
               service={service}
-              phone={phone}
+              recipient={<RecipientLine service={service} phone={phone} onChange={() => setStep("number")} />}
               amount={amount}
               onAmount={setAmount}
-              onChangeRecipient={() => setStep("number")}
               onReview={() => openReview({ service, phone, amountLocal: Number(amount) })}
             />
           ) : (
@@ -147,7 +137,8 @@ function networkOf(serviceId: string): NgNetwork | null {
   return (NETWORKS as readonly string[]).includes(network) ? (network as NgNetwork) : null;
 }
 
-function PrefillFromUrl({ onPrefill }: { onPrefill: (prefill: Prefill) => void }) {
+/** "Buy again" (`?again=`) or a saved recipient (`?saved=`): asks for the number once the wallet is signed in. */
+export function PrefillFromUrl({ onPrefill }: { onPrefill: (prefill: Prefill) => void }) {
   const params = useSearchParams();
   const source = { again: params.get("again"), saved: params.get("saved") };
   const { address } = useConnection();

@@ -14,7 +14,7 @@ import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { formatNaira, shortAddress } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
-import { orderTimeline, orderTitle, planLabel, recipientLabel, statusLabel } from "@/lib/order-copy";
+import { orderDetail, orderTimeline, orderTitle, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { orderQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
@@ -26,6 +26,7 @@ import { SaveRecipientButton } from "../saved-recipients";
 import { OrderTimeline } from "./order-timeline";
 import { ReceiptTicket } from "./receipt-ticket";
 import { SupportCard } from "./support-card";
+import { TokenCard } from "./token-card";
 
 /**
  * The order page (C5): follows the order every 2 seconds until nothing more will happen. In progress it shows the
@@ -78,6 +79,9 @@ export function OrderScreen({ id }: { id: string }) {
         ) : null}
       </div>
 
+      {/* The token or PINs first: it's what the payer came back for. */}
+      <TokenCard view={view} />
+
       {finished ? <FinishedTop view={view} /> : <ProgressTop view={view} />}
 
       <section aria-label="Updates" className="rounded-3xl border border-border p-5">
@@ -109,8 +113,8 @@ function ProgressTop({ view }: { view: OrderView }) {
       <OperatorLogo name={view.service.name} logo={view.service.logo} className="size-14" />
       <p className="amount mt-1 font-display text-5xl font-extrabold tracking-tight">{formatNaira(view.amountLocal)}</p>
       <p className="text-sm text-muted-foreground">
-        {orderTitle(view)}
-        {view.planName ? ` · ${planLabel(view.planName)}` : ""} to {recipientLabel(view)}
+        {[orderTitle(view), orderDetail(view)].filter(Boolean).join(" · ")}
+        {recipientLabel(view) ? ` to ${recipientLabel(view)}` : ""}
       </p>
       <span className={cn("mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", PILL[tone])}>
         {tone === "progress" ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}
@@ -139,7 +143,12 @@ function FinishedTop({ view }: { view: OrderView }) {
           </Link>
         </Button>
       </div>
-      {isPayer && !view.demoLine && DELIVERED.has(view.status) ? <SaveRecipientButton orderId={view.id} /> : null}
+      {isPayer && !view.demoLine && view.service.kind !== "exam" && DELIVERED.has(view.status) ? (
+        <SaveRecipientButton
+          orderId={view.id}
+          noun={view.service.kind === "electricity" ? "meter" : view.service.kind === "tv" && view.service.id !== "ng-tv-showmax" ? "card" : "number"}
+        />
+      ) : null}
     </div>
   );
 }

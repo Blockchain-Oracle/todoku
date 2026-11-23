@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${orderTitle(view)} · ${formatNaira(view.amountLocal)} · ${statusLabel(view.status).label}`;
   return {
     title,
-    description: `Paid with QIE on Todoku. ${statusLabel(view.status).label} to ${recipientLabel(view)}.`,
+    description: `Paid with QIE on Todoku. ${statusLabel(view.status).label}${recipientLabel(view) ? ` to ${recipientLabel(view)}` : ""}.`,
     robots: { index: false },
   };
 }

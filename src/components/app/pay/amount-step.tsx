@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LIMITS, PAY, QUOTE } from "@/config/constants";
@@ -12,11 +13,10 @@ import { pricesQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
 import { Keypad, applyKey } from "./keypad";
-import { RecipientLine } from "./recipient-line";
 
 /**
- * Airtime amount (Fuse's amount screen, Refero 858e208b): the naira amount large, what it is in QIE under it,
- * quick amounts, then the number pad on phones or a plain field on desktop.
+ * A free naira amount (Fuse's amount screen, Refero 858e208b): airtime and electricity. The amount large, what it
+ * is in QIE under it, quick amounts, then the number pad on phones or a plain field on desktop.
  */
 
 /** The largest naira amount one order can carry at today's rate (the order cap is in QUSDC). */
@@ -27,37 +27,50 @@ export function maxNairaPerOrder(ngnPerUsd: number): number {
 
 export function AmountStep({
   service,
-  phone,
+  recipient,
   amount,
   onAmount,
-  onChangeRecipient,
   onReview,
+  presets = PAY.airtimePresetsNgn,
+  min: minOverride,
+  minCopy,
+  hint = "Airtime goes straight to the number",
+  note,
 }: {
   service: ServiceEntry;
-  phone: string;
+  /** Who it's for, usually a RecipientLine with a Change link. */
+  recipient: ReactNode;
   amount: string;
   onAmount: (amount: string) => void;
-  onChangeRecipient: () => void;
   onReview: () => void;
+  presets?: readonly number[];
+  /** The smallest amount, when the account sets one (a meter's minimum purchase). */
+  min?: number;
+  /** What to say when the amount is under `min`. */
+  minCopy?: string;
+  /** Under the amount when nothing is wrong and no price is known yet. */
+  hint?: string;
+  /** Anything the payer should know before paying (debt on the meter, what's owed). */
+  note?: ReactNode;
 }) {
   const desktop = useIsDesktop();
   const prices = useQuery(pricesQuery());
   const value = Number(amount || "0");
-  const min = service.minLocal ?? 1;
+  const min = Math.max(minOverride ?? 0, service.minLocal ?? 1);
   const max = prices.data ? maxNairaPerOrder(prices.data.ngnPerUsd) : null;
   const qie =
     prices.data && value > 0 ? value / prices.data.ngnPerUsd / prices.data.qieUsd : null;
 
   const problem =
     value > 0 && value < min
-      ? `The smallest ${service.shortName} top-up is ${formatNaira(min)}`
+      ? (minCopy ?? `The smallest ${service.shortName} ${service.kind === "airtime" ? "top-up" : "payment"} is ${formatNaira(min)}`)
       : max !== null && value > max
         ? `Up to ${formatNaira(max)} in one order`
         : null;
 
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <RecipientLine service={service} phone={phone} onChange={onChangeRecipient} />
+      {recipient}
 
       <div className="flex flex-col items-center gap-1 py-4 text-center">
         {desktop ? (
@@ -84,12 +97,14 @@ export function AmountStep({
           </p>
         )}
         <p className={cn("text-sm", problem ? "text-destructive" : "text-muted-foreground")}>
-          {problem ?? (qie !== null ? `≈ ${qie.toFixed(qie < 10 ? 3 : 2)} ${qieSymbol}` : "Airtime goes straight to the number")}
+          {problem ?? (qie !== null ? `≈ ${qie.toFixed(qie < 10 ? 3 : 2)} ${qieSymbol}` : hint)}
         </p>
       </div>
 
-      <div className="grid grid-cols-5 gap-1.5">
-        {PAY.airtimePresetsNgn.map((preset) => (
+      {note}
+
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${presets.length}, minmax(0, 1fr))` }}>
+        {presets.map((preset) => (
           <button
             key={preset}
             type="button"

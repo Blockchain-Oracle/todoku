@@ -8,13 +8,14 @@ import { publicClient } from "@/server/chain/client";
 import { activeNetwork } from "@/server/chain/network";
 import { db } from "@/server/db/client";
 import { deliveries, orderEvents } from "@/server/db/schema";
+import type { DeliveryDetails } from "@/server/providers/vtpass/outcome";
 
 import { ESCROWED_STATUSES, type OrderStatus, TERMINAL_STATUSES } from "./machine";
 import type { OrderRow } from "./transition";
 
 /**
  * What the order page and its 2-second poll see. Never the recipient in full, never the token or PIN
- * (bearer secrets: those come only through the signed-in receipt in S07).
+ * (bearer secrets: only the signed-in payer reads them, through /api/orders/[id]/secret).
  */
 
 const reclaimDelays = new Map<string, number>();
@@ -58,8 +59,17 @@ export interface OrderView {
   /** When the payer may take the money back themselves, while the escrow still holds it. */
   reclaimableAt: string | null;
   failureReason: string | null;
+  /** A token or PINs are waiting for the payer (fetched separately, signed in: /api/orders/[id]/secret). */
   hasToken: boolean;
   units: string | null;
+  /** Electricity: prepaid or postpaid. */
+  meterType: string | null;
+  /** TV: renew or change; with `quantity` months for a change. */
+  subscriptionType: string | null;
+  /** Months of a bouquet, or number of exam PINs. */
+  quantity: number | null;
+  /** Receipt details from the DisCo (units, debt taken, tariff); never the token. */
+  details: DeliveryDetails | null;
   tx: { pay: string | null; settle: string | null };
   events: { status: string; at: string }[];
 }
@@ -115,6 +125,10 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     failureReason: order.failureReason,
     hasToken: Boolean(delivery?.secretEnc),
     units: delivery?.units ?? null,
+    meterType: order.meterType,
+    subscriptionType: order.subscriptionType,
+    quantity: order.quantity,
+    details: (delivery?.details as DeliveryDetails | null) ?? null,
     tx: {
       pay: order.payTxHash ? explorerTxUrl(network, order.payTxHash) : null,
       settle: order.settledTxHash ? explorerTxUrl(network, order.settledTxHash) : null,

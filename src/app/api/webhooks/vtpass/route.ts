@@ -6,6 +6,7 @@ import { after, connection } from "next/server";
 import { db } from "@/server/db/client";
 import { webhookEvents } from "@/server/db/schema";
 import { deliveryByRequestId, requery } from "@/server/delivery";
+import { redactSecrets } from "@/server/providers/vtpass/outcome";
 
 /**
  * POST /api/webhooks/vtpass: VTpass "transaction-update" callbacks (rails-integration.md §1.8).
@@ -33,7 +34,8 @@ export async function POST(request: Request) {
 
   const [stored] = await db()
     .insert(webhookEvents)
-    .values({ provider: "vtpass", bodySha256, requestId, body: body as object })
+    // Stored without tokens or PINs: the follow-up requery puts them in the encrypted vault.
+    .values({ provider: "vtpass", bodySha256, requestId, body: redactSecrets(body) as object })
     .onConflictDoNothing()
     .returning({ id: webhookEvents.id });
 

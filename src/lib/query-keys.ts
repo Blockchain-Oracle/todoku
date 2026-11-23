@@ -1,11 +1,13 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
-import { POLLING } from "@/config/constants";
+import { BILLS, POLLING } from "@/config/constants";
+import type { VerifyResult } from "@/lib/bills";
 import type { PlanView } from "@/lib/plans";
 import type { Beneficiary, Prefill } from "@/server/beneficiaries";
 import type { DemoLineInfo } from "@/server/demo-line";
 import type { HistoryFilter, HistoryPage } from "@/server/orders/history";
 import type { OrderView } from "@/server/orders/view";
+import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
 
 /**
  * Query keys and fetchers in one place (plan: lib/query-keys.ts via queryOptions). Stale times follow the plan:
@@ -136,4 +138,59 @@ export const pricesQuery = () =>
     queryFn: () => getJson<PricesResponse>("/api/prices"),
     staleTime: 30_000,
     refetchInterval: 60_000,
+  });
+
+const NOT_CHECKED: Omit<VerifyResult, "problem"> = {
+  ok: false,
+  holderName: null,
+  address: null,
+  minimumAmount: null,
+  arrears: null,
+  outstanding: null,
+  canVend: null,
+  status: null,
+  dueDate: null,
+  currentBouquet: null,
+  currentBouquetCode: null,
+  renewalAmount: null,
+  balance: null,
+};
+
+/**
+ * Verify before pay (C2): who a meter, smartcard or JAMB profile belongs to. Asked once the number is complete;
+ * an answer is good for a few minutes. Problems come back as data (the card shows them), never as errors.
+ */
+export const verifyQuery = (input: { serviceId: string; number: string; type?: string; enabled: boolean }) =>
+  queryOptions({
+    queryKey: ["verify", input.serviceId, input.type ?? null, input.number],
+    queryFn: async (): Promise<VerifyResult> => {
+      try {
+        const response = await fetch("/api/verify", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ service: input.serviceId, number: input.number, type: input.type }),
+        });
+        const json = (await response.json().catch(() => null)) as Partial<VerifyResult> | null;
+        if (response.ok && json) return { ...NOT_CHECKED, problem: null, ...json };
+        return { ...NOT_CHECKED, problem: json?.problem ?? "provider_unavailable" };
+      } catch {
+        // Offline or the request died: the card offers a retry instead of spinning.
+        return { ...NOT_CHECKED, problem: "provider_unavailable" };
+      }
+    },
+    enabled: input.enabled,
+    // A good answer is reused for a few minutes; a problem is asked again next time.
+    staleTime: (query) => (query.state.data?.ok ? BILLS.verifyCacheSeconds * 1000 : 0),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** The token, key-change codes or PINs of a delivered order: only for the signed-in wallet that paid. */
+export const secretQuery = (orderId: string, wallet: string | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["order-secret", orderId, wallet?.toLowerCase()],
+    queryFn: () => getPrivateJson<DeliveryVault>(`/api/orders/${orderId}/secret`),
+    enabled: enabled && Boolean(wallet),
+    retry: noRetryWhenSignedOut,
+    staleTime: Number.POSITIVE_INFINITY,
   });

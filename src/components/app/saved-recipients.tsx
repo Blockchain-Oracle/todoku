@@ -70,14 +70,27 @@ export function SavedRow() {
 
 /** Pay screen: saved numbers as chips under the number field. */
 export function SavedPhoneChips({ onPick, active }: { onPick: (b: Beneficiary) => void; active: string }) {
+  return <SavedChips kind="phone" onPick={onPick} active={active} />;
+}
+
+/** Saved numbers, meters or smartcards as one-tap chips on a pay screen. Hidden when there are none. */
+export function SavedChips({
+  kind,
+  onPick,
+  active,
+}: {
+  kind: Beneficiary["kind"];
+  onPick: (b: Beneficiary) => void;
+  active: string;
+}) {
   const saved = useSavedRecipients();
-  const phones = saved.data?.filter((b) => b.kind === "phone") ?? [];
-  if (!phones.length) return null;
+  const rows = saved.data?.filter((b) => b.kind === kind) ?? [];
+  if (!rows.length) return null;
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-muted-foreground">Saved</p>
       <div className="flex flex-wrap gap-2">
-        {phones.map((b) => (
+        {rows.map((b) => (
           <button
             key={b.id}
             type="button"
@@ -123,7 +136,7 @@ export function SavedManager() {
         <Skeleton className="mt-3 h-14 w-full rounded-2xl" />
       ) : !saved.data?.length ? (
         <p className="mt-1 text-sm text-muted-foreground">
-          After an order arrives, tap &ldquo;Save number&rdquo; on its page to pay it again in one tap.
+          After an order arrives, tap &ldquo;Save&rdquo; on its page to pay that number, meter or card again in one tap.
         </p>
       ) : (
         <ul className="mt-2 divide-y divide-border">
@@ -158,8 +171,11 @@ export function SavedManager() {
   );
 }
 
-/** Order page: "Save number" for the wallet that paid, once the order is finished. Signs in first if needed. */
-export function SaveRecipientButton({ orderId }: { orderId: string }) {
+/**
+ * Order page: "Save number" (or meter, or card) for the wallet that paid, once the order is finished. Signs in
+ * first if needed.
+ */
+export function SaveRecipientButton({ orderId, noun = "number" }: { orderId: string; noun?: "number" | "meter" | "card" }) {
   const session = useWalletSession();
   const queryClient = useQueryClient();
   const saved = useQuery(savedForOrderQuery(orderId, session.signedIn));
@@ -198,7 +214,7 @@ export function SaveRecipientButton({ orderId }: { orderId: string }) {
         ) : (
           <BookmarkPlus className="size-4" />
         )}
-        {isSaved ? "Saved for next time" : session.pending ? "Confirm in wallet…" : "Save number"}
+        {isSaved ? "Saved for next time" : session.pending ? "Confirm in wallet…" : `Save ${noun}`}
       </Button>
       {save.error ? <p className="mt-1 text-center text-sm text-destructive">{save.error.message}</p> : null}
     </div>

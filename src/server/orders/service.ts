@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { type Address, type Hex, getAddress, isAddress } from "viem";
 
-import { DEMO_LINE, QUOTE } from "@/config/constants";
+import { BILLS, DEMO_LINE, QUOTE } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { type ServiceEntry, serviceById } from "@/config/services";
 import { encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
@@ -12,6 +12,7 @@ import { db } from "@/server/db/client";
 import { orderEvents, orders } from "@/server/db/schema";
 import { demoLine } from "@/server/demo-line";
 import { identityFor } from "@/server/identity/qie-id";
+import { isCompleteRecipient, recipientDigits } from "@/lib/bills";
 import { isNgPhoneService, normalizeNgPhone, isValidNgPhone } from "@/lib/phone";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
@@ -113,6 +114,34 @@ function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
 
+const RECIPIENT_NOUN: Record<ServiceEntry["recipient"], string> = {
+  phone: "phone number",
+  meter: "meter number",
+  smartcard: "smartcard number",
+  jamb_profile: "JAMB profile code",
+  none: "number",
+};
+
+/** DStv and GOtv sell renewals of the bouquet on the card (VTpass `subscription_type: renew`). */
+const RENEWABLE = new Set(["dstv", "gotv"]);
+
+/**
+ * WAEC PINs come in any number up to the cap; everything else is one. TV is one bouquet period per order: the
+ * sandbox ignores `quantity` (2026-11-23: quantity 3 was recorded as 1 and charged the amount sent), so how live
+ * prices several months is unconfirmed, and the escrow must hold exactly what VTpass charges. Longer periods are
+ * their own bouquets (GOtv Lite 3 months / 1 year, Showmax 3 and 6 months).
+ */
+function quantityFor(service: ServiceEntry, req: QuoteRequest): number | null {
+  const wanted = req.quantity ?? 1;
+  if (service.kind === "exam" && service.recipient === "none") {
+    if (!Number.isInteger(wanted) || wanted < 1 || wanted > BILLS.examMaxQuantity) {
+      throw new QuoteError("bad_request", `Choose between 1 and ${BILLS.examMaxQuantity} PINs`);
+    }
+    return wanted;
+  }
+  return null;
+}
+
 export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
   const env = serverEnv();
   let req = request;
@@ -148,48 +177,76 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
   // ── What exactly is being bought ────────────────────────────────────────────────────────────────
   // One canonical form per recipient, whatever the surface sent (+234…, spaces, dashes), so the repeat and in-flight
   // checks see the same number every time.
+  const sandbox = env.VTPASS_ENV === "sandbox";
   const recipient =
     service.recipient === "none"
       ? ""
       : isNgPhoneService(service)
         ? normalizeNgPhone(req.recipient ?? "")
         : digitsOnly(req.recipient ?? "");
-  if (isNgPhoneService(service) && !isValidNgPhone(recipient, { sandbox: env.VTPASS_ENV === "sandbox" })) {
+  if (isNgPhoneService(service) && !isValidNgPhone(recipient, { sandbox })) {
     throw new QuoteError("bad_request", "Enter a valid Nigerian mobile number");
   }
-  if (service.recipient !== "none" && recipient.length < 6) {
-    throw new QuoteError("bad_request", "Enter a valid number");
+  const meterType = service.kind === "electricity" ? (req.meterType ?? "prepaid") : undefined;
+  if (recipientDigits(service) && !isCompleteRecipient(service, recipient, meterType)) {
+    throw new QuoteError("bad_request", `Enter a valid ${RECIPIENT_NOUN[service.recipient]}`);
+  }
+
+  // VTpass records a phone with every order (and may text the token or PIN to it). Phone services use the
+  // recipient; meters, smartcards and exam PINs need the buyer's own number.
+  const contactPhone = isNgPhoneService(service) ? recipient : normalizeNgPhone(req.contactPhone ?? "");
+  if (!isValidNgPhone(contactPhone, { sandbox })) {
+    throw new QuoteError("bad_request", "Enter a phone number for the SMS");
+  }
+
+  const quantity = quantityFor(service, req);
+  const renew = service.kind === "tv" && req.subscriptionType === "renew";
+  if (renew && !RENEWABLE.has(service.providerServiceId)) {
+    throw new QuoteError("bad_request", "Choose a bouquet");
   }
 
   let amountLocal: number;
   let planName: string | null = null;
-  if (service.planBased && req.subscriptionType !== "renew") {
+  if (service.planBased && !renew) {
     if (!req.planCode) throw new QuoteError("bad_request", "Choose a plan");
     const plan = (await getPlans(service.providerServiceId)).find((p) => p.code === req.planCode);
     if (!plan) throw new QuoteError("bad_request", "That plan is no longer available");
-    amountLocal = plan.amount * (req.quantity ?? 1);
+    amountLocal = plan.amount * (quantity ?? 1);
     planName = plan.name;
   } else {
     amountLocal = Number(req.amountLocal);
-    if (!Number.isFinite(amountLocal) || amountLocal <= 0) throw new QuoteError("bad_request", "Enter an amount");
+    if (!renew && (!Number.isFinite(amountLocal) || amountLocal <= 0)) throw new QuoteError("bad_request", "Enter an amount");
   }
   amountLocal = Math.round(amountLocal * 100) / 100;
   if (!service.planBased && service.minLocal && amountLocal < service.minLocal) {
-    throw new QuoteError("below_minimum", `The minimum for ${service.name} is ${service.minLocal}`);
+    throw new QuoteError("below_minimum", `The minimum for ${service.name} is ₦${service.minLocal.toLocaleString("en-NG")}`);
   }
 
   // ── Verify before pay (add-on 1) ────────────────────────────────────────────────────────────────
   let holderMasked: string | null = null;
   if (service.verifiable && recipient) {
-    const type = service.kind === "electricity" ? (req.meterType ?? "prepaid") : undefined;
+    const type =
+      service.kind === "electricity"
+        ? (req.meterType ?? "prepaid")
+        : service.recipient === "jamb_profile"
+          ? req.planCode
+          : undefined;
     const verified = await verifyRecipient(service.providerServiceId, recipient, type);
     if (verified.problem === "provider_unavailable") throw new QuoteError("provider_unavailable", "Can't check this right now");
     if (verified.problem === "not_found") throw new QuoteError("recipient_not_found", "We couldn't find this account");
     if (verified.problem === "cannot_vend") throw new QuoteError("cannot_vend", "This account can't be topped up right now");
     if (verified.minimumAmount && amountLocal < verified.minimumAmount) {
-      throw new QuoteError("below_minimum", `The minimum for this account is ${verified.minimumAmount}`);
+      throw new QuoteError(
+        "below_minimum",
+        `The minimum for this meter is ₦${verified.minimumAmount.toLocaleString("en-NG")}`,
+      );
     }
-    if (req.subscriptionType === "renew" && verified.renewalAmount) amountLocal = verified.renewalAmount;
+    if (renew) {
+      // A renewal is always the provider's own price for the bouquet on the card, never one the browser sent.
+      if (!verified.renewalAmount) throw new QuoteError("bad_request", "Renewal isn't available for this card. Choose a bouquet");
+      amountLocal = verified.renewalAmount;
+      planName = verified.currentBouquet ? `Renew ${verified.currentBouquet}` : "Renewal";
+    }
     holderMasked = maskName(verified.holderName);
   }
 
@@ -249,12 +306,12 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     expiry: BigInt(expiry),
   });
 
-  const contactPhone = service.recipient === "phone" ? recipient : digitsOnly(req.contactPhone ?? "");
   const terms = {
     rate: { localPerUsd: rate.localPerUsd, marginBps: rate.marginBps, source: rate.source },
     limits: { verified: identity.verified },
     commission: service.commission,
     commissionCap: service.commissionCap ?? null,
+    commissionFlat: service.commissionFlat ?? null,
     swap: req.asset === "QIE" ? { maxQieWei: maxQieWei?.toString(), costPct: swapCostPct } : null,
   };
 
@@ -271,16 +328,16 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
       kind: service.kind,
       provider: service.provider,
       providerServiceId: service.providerServiceId,
-      variationCode: req.planCode ?? (service.kind === "electricity" ? (req.meterType ?? "prepaid") : null),
+      variationCode: renew ? null : (req.planCode ?? (service.kind === "electricity" ? (req.meterType ?? "prepaid") : null)),
       variationName: planName,
-      subscriptionType: req.subscriptionType ?? null,
+      subscriptionType: service.kind === "tv" ? (renew ? "renew" : "change") : null,
       meterType: service.kind === "electricity" ? (req.meterType ?? "prepaid") : null,
-      quantity: req.quantity ?? null,
+      quantity,
       recipientEnc: encrypt(recipient || "-"),
       recipientHash,
       recipientLast4: recipient ? last4(recipient) : "",
       holderMasked,
-      contactPhoneEnc: contactPhone ? encrypt(contactPhone) : null,
+      contactPhoneEnc: encrypt(contactPhone),
       amountLocal: amountLocal.toFixed(2),
       currency,
       amountQusdc,

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAY, QUOTE } from "@/config/constants";
 import type { ServiceEntry } from "@/config/services";
+import type { MeterType } from "@/lib/bills";
 import { type Quote, approvalAmount, usePay } from "@/hooks/use-pay";
 import { useNow } from "@/hooks/use-now";
 import { QUOTE_EXPIRED_COPY, stepLabel } from "@/hooks/use-tx-flow";
@@ -33,12 +34,38 @@ import { OperatorLogo } from "./operator-logo";
 
 export interface ReviewRequest {
   service: ServiceEntry;
-  phone: string;
+  /** Airtime and data: the number. */
+  phone?: string;
   amountLocal?: number;
   plan?: PlanView;
   /** A gift to the Todoku demo line (C22): the server knows the number; the sheet shows only its last digits. */
   demoLine?: { last4: string };
+  /** Electricity, TV and exam PINs: what the quote needs besides the service and amount. */
+  bill?: BillRequest;
+  /** The who-and-what card for bills ("TESTMETER1" / "Ikeja Electric prepaid · •••• 1111"). */
+  who?: { title: string; subtitle: string };
 }
+
+export interface BillRequest {
+  /** Meter, smartcard or JAMB profile; none for WAEC PINs. */
+  recipient?: string;
+  meterType?: MeterType;
+  subscriptionType?: "renew" | "change";
+  /** Months of a bouquet or number of PINs. */
+  quantity?: number;
+  planCode?: string;
+  /** Where VTpass texts the token or PIN. */
+  contactPhone: string;
+}
+
+/** What the order goes to, in the words a repeat or in-flight warning uses. */
+const RECIPIENT_WORD: Record<ServiceEntry["recipient"], string> = {
+  phone: "number",
+  meter: "meter",
+  smartcard: "card",
+  jamb_profile: "profile",
+  none: "PIN",
+};
 
 class QuoteFailure extends Error {
   constructor(
@@ -100,9 +127,21 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
   const [attempt, setAttempt] = useState(0);
   const now = useNow(1_000);
 
-  const { service, phone, plan, demoLine } = request;
+  const { service, phone, plan, demoLine, bill, who } = request;
+  const word = RECIPIENT_WORD[service.recipient];
   const quote = useQuery({
-    queryKey: ["quote", service.id, demoLine ? "demo-line" : phone, request.amountLocal, plan?.code, asset, confirmRepeat, address, attempt],
+    queryKey: [
+      "quote",
+      service.id,
+      demoLine ? "demo-line" : (phone ?? null),
+      bill ? JSON.stringify(bill) : null,
+      request.amountLocal,
+      plan?.code,
+      asset,
+      confirmRepeat,
+      address,
+      attempt,
+    ],
     queryFn: () =>
       requestQuote(
         demoLine
@@ -110,9 +149,13 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           : {
               payer: address,
               serviceId: service.id,
-              recipient: phone,
+              recipient: bill ? bill.recipient : phone,
               amountLocal: request.amountLocal,
-              planCode: plan?.code,
+              planCode: bill?.planCode ?? plan?.code,
+              meterType: bill?.meterType,
+              subscriptionType: bill?.subscriptionType,
+              quantity: bill?.quantity,
+              contactPhone: bill?.contactPhone,
               asset,
               confirmRepeat,
             },
@@ -157,14 +200,15 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
         <div className="min-w-0 flex-1">
           <p className="amount truncate font-semibold">
-            {demoLine ? "Todoku demo line" : formatNgPhone(phone)}
+            {who?.title ?? (demoLine ? "Todoku demo line" : formatNgPhone(phone ?? ""))}
           </p>
           <p className="truncate text-sm text-muted-foreground">
-            {plan
-              ? `${service.shortName} data · ${[plan.size, validityLabel(plan.validityDays)].filter(Boolean).join(", ") || plan.name}`
-              : demoLine
-                ? `${service.name} airtime gift · •••• ${demoLine.last4}`
-                : `${service.name} airtime`}
+            {who?.subtitle ??
+              (plan
+                ? `${service.shortName} data · ${[plan.size, validityLabel(plan.validityDays)].filter(Boolean).join(", ") || plan.name}`
+                : demoLine
+                  ? `${service.name} airtime gift · •••• ${demoLine.last4}`
+                  : `${service.name} airtime`)}
           </p>
         </div>
       </section>
@@ -259,7 +303,12 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
       {/* What could stop it */}
       {failure?.code === "possible_duplicate" ? (
         <Notice tone="warning" icon={AlertTriangle} title="You just bought this">
-          <p>The same amount went to this number in the last 24 hours. Pay again only if you meant to.</p>
+          <p>
+            {service.recipient === "none"
+              ? "You bought the same PINs in the last 24 hours."
+              : `The same amount went to this ${word} in the last 24 hours.`}{" "}
+            Pay again only if you meant to.
+          </p>
           <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setConfirmRepeat(true)}>
             Pay again anyway
           </Button>
@@ -268,7 +317,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         <Notice
           tone="danger"
           icon={AlertTriangle}
-          title={demoLine && failure.code === "in_flight" ? "Your last gift is on its way" : failureTitle(failure.code)}
+          title={demoLine && failure.code === "in_flight" ? "Your last gift is on its way" : failureTitle(failure.code, word)}
         >
           <p>{demoLine && failure.code === "in_flight" ? "Send another once it has arrived." : `${failure.message}.`}</p>
           <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setAttempt((n) => n + 1)}>
@@ -350,10 +399,16 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
   );
 }
 
-function failureTitle(code: string): string {
+function failureTitle(code: string, word: string): string {
   switch (code) {
     case "in_flight":
-      return "An order for this number is on its way";
+      return `An order for this ${word} is on its way`;
+    case "recipient_not_found":
+      return `We couldn't find this ${word}`;
+    case "cannot_vend":
+      return `This ${word} can't be paid right now`;
+    case "below_minimum":
+      return "Below the minimum";
     case "over_daily_cap":
     case "over_order_cap":
       return "Over the limit";

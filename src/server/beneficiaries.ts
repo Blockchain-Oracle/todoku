@@ -177,6 +177,8 @@ export interface Prefill {
   kind: string;
   recipient: string;
   meterType: string | null;
+  /** The phone the last order's SMS went to ("Buy again" only; saved recipients don't keep it). */
+  contactPhone: string | null;
 }
 
 /** "Buy again" from an order, or a tap on a saved recipient: what the pay screen starts with. */
@@ -184,7 +186,14 @@ export async function prefillFor(source: { orderId?: string; beneficiaryId?: str
   if (source.orderId) {
     const order = await ownOrder(source.orderId, wallet);
     if (order.surface === "demo_line") throw new BeneficiaryError("bad_request", "Gifts to the demo line start fresh");
-    return { serviceId: order.serviceId, kind: order.kind, recipient: decrypt(order.recipientEnc), meterType: order.meterType };
+    return {
+      serviceId: order.serviceId,
+      kind: order.kind,
+      // Exam PINs without a recipient store "-".
+      recipient: decrypt(order.recipientEnc).replace(/^-$/, ""),
+      meterType: order.meterType,
+      contactPhone: order.contactPhoneEnc ? decrypt(order.contactPhoneEnc) : null,
+    };
   }
   if (source.beneficiaryId) {
     const [row] = await db()
@@ -200,6 +209,7 @@ export async function prefillFor(source: { orderId?: string; beneficiaryId?: str
       kind: service?.kind ?? "airtime",
       recipient: decrypt(row.recipientEnc),
       meterType: row.meterType,
+      contactPhone: null,
     };
   }
   throw new BeneficiaryError("bad_request", "Nothing to start from");

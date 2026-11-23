@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import { z } from "zod";
 
+import { BILLS } from "@/config/constants";
 import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
+import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
  * POST /api/quotes: price and sign one order. The client then pays it with `payWithQIE` / `payWithQUSDC`
@@ -44,6 +46,13 @@ const STATUS: Record<string, number> = {
 
 export async function POST(request: Request): Promise<Response> {
   await connection();
+  const limited = rateLimit(`quotes:${clientIp(request)}`, BILLS.quotesPerMinute, 60_000);
+  if (!limited.ok) {
+    return Response.json(
+      { error: { code: "rate_limited", message: "Too many tries. Wait a minute" } },
+      { status: 429, headers: { "retry-after": String(limited.retryAfterSeconds) } },
+    );
+  }
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json({ error: { code: "bad_request", message: "Check the details and try again" } }, { status: 400 });

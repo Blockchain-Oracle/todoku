@@ -144,6 +144,41 @@ export const PAY = {
   vtpassSandboxNumbers: ["201000000000", "500000000000", "400000000000", "300000000000"] as const,
 } as const;
 
+// ── Electricity, TV and exam PINs (S06, C2, C14) ─────────────────────────────────────────────────
+export const BILLS = {
+  /** Wait this long after the last keystroke before checking a meter, smartcard or JAMB profile. */
+  verifyDebounceMs: 400,
+  /** A successful check is reused for this long, so the quote doesn't ask VTpass again a second later. */
+  verifyCacheSeconds: 5 * 60,
+  /** Checks allowed per visitor (IP) per minute: a name lookup must not become a directory. */
+  verifyPerMinute: 30,
+  /** Quick amounts on the electricity keypad, in naira. */
+  electricityPresetsNgn: [2_000, 5_000, 10_000, 20_000] as const,
+  /** Prepaid meters have 11 or 13 digits; postpaid account numbers 10 to 13 (VTpass sandbox and DisCo samples). */
+  meterDigits: { min: 10, max: 13 },
+  prepaidMeterLengths: [11, 13] as const,
+  /** Postpaid account numbers vary in length, so they are checked only after a longer pause in typing. */
+  postpaidVerifyDebounceMs: 1_200,
+  /** Quotes allowed per visitor per minute (each one checks the account with the biller). */
+  quotesPerMinute: 30,
+  /** DStv and GOtv smartcards / IUC numbers have 10 digits, StarTimes 11. */
+  smartcardDigits: { min: 10, max: 11 },
+  /** A JAMB profile code has 10 digits (sent by text after "NIN" to 55019). */
+  jambProfileDigits: 10,
+  /** Most WAEC result checker PINs in one order. */
+  examMaxQuantity: 10,
+  /**
+   * VTpass sandbox accounts that verify and deliver (rails-integration.md §1.5; checked 2026-11-23). Offered as
+   * one-tap "test" chips only where this deployment runs on the sandbox.
+   */
+  sandboxIds: {
+    prepaidMeter: "1111111111111",
+    postpaidMeter: "1010101010101",
+    smartcard: "1212121212",
+    jambProfile: "0123456789",
+  },
+} as const;
+
 // ── Wallet sign-in (SIWE, EIP-4361) ──────────────────────────────────────────────────────────────
 export const SESSION = {
   cookieName: "todoku_session",

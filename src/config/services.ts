@@ -3,7 +3,9 @@
  * VTpass serviceIDs and commission rates: context/build/rails-integration.md §1.5 and §1.9 (read 2026-11-20).
  * Live plan lists (data bundles, TV bouquets, exam PIN types) come from the provider at runtime.
  * Logos and airtime minimums: VTpass's public catalogue (`services?identifier=airtime|data|tv-subscription|
- * electricity-bill`, read 2026-11-21), the same product images VTpass shows its resellers.
+ * electricity-bill`, read 2026-11-21), the same product images VTpass shows its resellers. Electricity minimums:
+ * the live catalogue's `minimium_amount`, read 2026-11-23 (a meter's own `Min_Purchase_Amount` can be higher).
+ * DisCo coverage: each DisCo's VTpass documentation page (rails-integration.md §1.5).
  */
 
 export type ServiceKind = "airtime" | "data" | "electricity" | "tv" | "exam";
@@ -38,6 +40,10 @@ export interface ServiceEntry {
   planBased: boolean;
   /** Smallest free amount the provider accepts, in local currency (VTpass `minimium_amount`). */
   minLocal?: number;
+  /** Flat provider commission per order (exam PINs), in local currency. */
+  commissionFlat?: number;
+  /** Where a DisCo serves, so people pick the right one. */
+  areas?: string;
 }
 
 const airtime = (
@@ -77,6 +83,8 @@ const disco = (
   name: string,
   shortName: string,
   commission: number,
+  minLocal: number,
+  areas: string,
   commissionCap?: number,
 ): ServiceEntry => ({
   id: `ng-power-${id}`,
@@ -93,6 +101,8 @@ const disco = (
   requiresSecret: true, // prepaid meters; postpaid orders override this per order (no token is issued)
   verifiable: true,
   planBased: false,
+  minLocal,
+  areas,
 });
 
 const tv = (id: string, serviceId: string, name: string, logo: string | null, commission: number): ServiceEntry => ({
@@ -122,23 +132,23 @@ export const SERVICES: readonly ServiceEntry[] = [
   data("glo", "glo-data", "Glo", "glo.png", 0.04),
   data("9mobile", "etisalat-data", "T2 (9mobile)", "9mobile.png", 0.04),
 
-  disco("ikedc", "ikeja-electric", "Ikeja Electric", "IKEDC", 0.01, 1_500),
-  disco("ekedc", "eko-electric", "Eko Electric", "EKEDC", 0.01),
-  disco("aedc", "abuja-electric", "Abuja Electric", "AEDC", 0.012, 1_300),
-  disco("kedco", "kano-electric", "Kano Electric", "KEDCO", 0.01),
-  disco("phed", "portharcourt-electric", "Port Harcourt Electric", "PHED", 0.011),
-  disco("jed", "jos-electric", "Jos Electric", "JED", 0.009),
-  disco("ibedc", "ibadan-electric", "Ibadan Electric", "IBEDC", 0.011),
-  disco("kaedco", "kaduna-electric", "Kaduna Electric", "KAEDCO", 0.015),
-  disco("eedc", "enugu-electric", "Enugu Electric", "EEDC", 0.014),
-  disco("bedc", "benin-electric", "Benin Electric", "BEDC", 0.015),
-  disco("aba", "aba-electric", "Aba Power", "ABA", 0.017),
-  disco("yedc", "yola-electric", "Yola Electric", "YEDC", 0.012),
+  disco("ikedc", "ikeja-electric", "Ikeja Electric", "IKEDC", 0.01, 100, "Ikeja, Ikorodu, Oshodi, Shomolu, Abule Egba, Akowonjo", 1_500),
+  disco("ekedc", "eko-electric", "Eko Electric", "EKEDC", 0.01, 1_000, "Lagos Island, Lekki, Ajah, Apapa, Festac, Ojo, Mushin, Orile"),
+  disco("aedc", "abuja-electric", "Abuja Electric", "AEDC", 0.012, 900, "FCT Abuja, Kogi, Niger, Nasarawa", 1_300),
+  disco("kedco", "kano-electric", "Kano Electric", "KEDCO", 0.01, 500, "Kano, Katsina, Jigawa"),
+  disco("phed", "portharcourt-electric", "Port Harcourt Electric", "PHED", 0.011, 200, "Rivers, Bayelsa, Cross River, Akwa Ibom"),
+  disco("jed", "jos-electric", "Jos Electric", "JED", 0.009, 1_000, "Plateau, Bauchi, Benue, Gombe"),
+  disco("ibedc", "ibadan-electric", "Ibadan Electric", "IBEDC", 0.011, 2_000, "Oyo, Ogun, Osun, Kwara"),
+  disco("kaedco", "kaduna-electric", "Kaduna Electric", "KAEDCO", 0.015, 1_100, "Kaduna, Kebbi, Sokoto, Zamfara"),
+  disco("eedc", "enugu-electric", "Enugu Electric", "EEDC", 0.014, 1_000, "Enugu, Anambra, Ebonyi, Imo, Abia"),
+  disco("bedc", "benin-electric", "Benin Electric", "BEDC", 0.015, 500, "Edo, Delta, Ondo, Ekiti"),
+  disco("aba", "aba-electric", "Aba Power", "ABA", 0.017, 100, "Aba, Abia"),
+  disco("yedc", "yola-electric", "Yola Electric", "YEDC", 0.012, 500, "Adamawa, Taraba, Borno, Yobe"),
 
   tv("dstv", "dstv", "DStv", "dstv.png", 0.015),
   tv("gotv", "gotv", "GOtv", "gotv.png", 0.015),
   tv("startimes", "startimes", "StarTimes", "startimes.png", 0.02),
-  tv("showmax", "showmax", "Showmax", null, 0),
+  tv("showmax", "showmax", "Showmax", "showmax.png", 0),
 
   {
     id: "ng-exam-waec",
@@ -148,8 +158,10 @@ export const SERVICES: readonly ServiceEntry[] = [
     providerServiceId: "waec",
     name: "WAEC result checker",
     shortName: "WAEC",
-    logo: null,
-    commission: 0, // VTpass pays a flat ₦250 per PIN; handled as a flat margin
+    logo: "waec.png",
+    commission: 0,
+    // VTpass pays a flat amount per order, whatever the number of PINs (sandbox 2026-11-23: ₦100 on 1, 2 and 3 PINs).
+    commissionFlat: 100,
     recipient: "none",
     requiresSecret: true,
     verifiable: false,
@@ -163,8 +175,9 @@ export const SERVICES: readonly ServiceEntry[] = [
     providerServiceId: "jamb",
     name: "JAMB e-PIN",
     shortName: "JAMB",
-    logo: null,
+    logo: "jamb.png",
     commission: 0,
+    commissionFlat: 100,
     recipient: "jamb_profile",
     requiresSecret: true,
     verifiable: true,

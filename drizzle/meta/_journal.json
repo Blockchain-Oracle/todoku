@@ -43,6 +43,13 @@
       "when": 1795427741473,
       "tag": "0005_unique_talisman",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795449159690,
+      "tag": "0006_classy_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }

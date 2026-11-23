@@ -1,3 +1,5 @@
+import { BILLS } from "@/config/constants";
+
 import { vtpass } from "./client";
 
 /**
@@ -51,11 +53,18 @@ export interface VerifiedRecipient {
   address: string | null;
   minimumAmount: number | null;
   arrears: number | null;
+  /** Postpaid: what the account owes the DisCo. */
+  outstanding: number | null;
   canVend: boolean | null;
+  /** TV: ACTIVE, SUSPENDED, …; null when the provider doesn't say. */
   status: string | null;
+  /** TV: when the subscription runs out, as YYYY-MM-DD. */
   dueDate: string | null;
   currentBouquet: string | null;
+  currentBouquetCode: string | null;
   renewalAmount: number | null;
+  /** StarTimes: money left on the decoder's wallet. */
+  balance: number | null;
   /** Why verification failed, in our own words. */
   problem: "not_found" | "cannot_vend" | "provider_unavailable" | null;
 }
@@ -66,26 +75,75 @@ function pick(content: Record<string, unknown>, ...keys: string[]): unknown {
 }
 
 function num(value: unknown): number | null {
-  const n = Number(String(value ?? "").replace(/[^0-9.\-]/g, ""));
-  return value === null || value === "" || !Number.isFinite(n) ? null : n;
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(String(value).replace(/[^0-9.\-]/g, ""));
+  return Number.isFinite(n) ? n : null;
 }
 
+function text(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim();
+  return s && !/^n\/?a$/i.test(s) ? s : null;
+}
+
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+/** DStv answers "2025-02-06T00:00:00", GOtv "02-FEB-25": both → "2025-02-06". */
+export function normalizeDueDate(raw: unknown): string | null {
+  const value = text(raw);
+  if (!value) return null;
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const dmy = value.match(/^(\d{1,2})[-\s/]([A-Za-z]{3})[-\s/](\d{2,4})$/);
+  if (dmy) {
+    const month = MONTHS.indexOf(dmy[2].toUpperCase());
+    if (month < 0) return null;
+    const year = dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3]);
+    return `${year}-${String(month + 1).padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  }
+  return null;
+}
+
+type VerifyCache = Map<string, { at: number; result: VerifiedRecipient }>;
+const verifyGlobals = globalThis as unknown as { __todokuVerifyCache?: VerifyCache };
+const verifyCache: VerifyCache = (verifyGlobals.__todokuVerifyCache ??= new Map());
+
+/**
+ * Who a meter, smartcard or JAMB profile belongs to, before anyone pays (add-on 1). A good answer is kept for
+ * `BILLS.verifyCacheSeconds`, so the quote a moment later doesn't ask VTpass again; failures are never kept.
+ */
 export async function verifyRecipient(
   providerServiceId: string,
   billersCode: string,
   type?: string,
 ): Promise<VerifiedRecipient> {
+  const key = `${providerServiceId}|${type ?? ""}|${billersCode}`;
+  const cached = verifyCache.get(key);
+  if (cached && Date.now() - cached.at < BILLS.verifyCacheSeconds * 1000) return cached.result;
+
+  const result = await askVtpass(providerServiceId, billersCode, type);
+  if (result.ok) {
+    verifyCache.set(key, { at: Date.now(), result });
+    if (verifyCache.size > 2_000) verifyCache.delete(verifyCache.keys().next().value!);
+  }
+  return result;
+}
+
+async function askVtpass(providerServiceId: string, billersCode: string, type?: string): Promise<VerifiedRecipient> {
   const empty: VerifiedRecipient = {
     ok: false,
     holderName: null,
     address: null,
     minimumAmount: null,
     arrears: null,
+    outstanding: null,
     canVend: null,
     status: null,
     dueDate: null,
     currentBouquet: null,
+    currentBouquetCode: null,
     renewalAmount: null,
+    balance: null,
     problem: null,
   };
 
@@ -93,25 +151,32 @@ export async function verifyRecipient(
   const body = response.body as { code?: string; content?: Record<string, unknown> } | null;
   if (!response.ok || !body) return { ...empty, problem: "provider_unavailable" };
 
+  // Any other code (biller down, a bad request) says nothing about the number: "try again", never "not found".
+  if (body.code !== "000") return { ...empty, problem: "provider_unavailable" };
   const content = body.content ?? {};
-  const wrong = String(pick(content, "WrongBillersCode") ?? "").toLowerCase() === "true" || content.error;
-  const holderName = (pick(content, "Customer_Name", "Customer_name", "customerName") as string | null) ?? null;
-  if (body.code !== "000" || wrong || !holderName) return { ...empty, problem: "not_found" };
+  // A wrong number answers code 000 with `error` (and, for meters, WrongBillersCode: true).
+  const wrong = String(pick(content, "WrongBillersCode") ?? "").toLowerCase() === "true" || Boolean(content.error);
+  const holderName = text(pick(content, "Customer_Name", "Customer_name", "customerName"));
+  if (wrong || !holderName) return { ...empty, problem: "not_found" };
 
   const canVendRaw = pick(content, "Can_Vend");
   const canVend = canVendRaw === null ? null : String(canVendRaw).toLowerCase() === "yes";
+  const minimum = num(pick(content, "Min_Purchase_Amount", "Minimum_Amount"));
 
   return {
     ok: canVend !== false,
     holderName,
-    address: (pick(content, "Address", "Customer_Address") as string | null) ?? null,
-    minimumAmount: num(pick(content, "Min_Purchase_Amount", "Minimum_Amount")),
+    address: text(pick(content, "Address", "Customer_Address")),
+    minimumAmount: minimum && minimum > 0 ? minimum : null,
     arrears: num(pick(content, "Customer_Arrears")),
+    outstanding: num(pick(content, "Outstanding_Amount")),
     canVend,
-    status: (pick(content, "Status") as string | null) ?? null,
-    dueDate: (pick(content, "Due_Date") as string | null) ?? null,
-    currentBouquet: (pick(content, "Current_Bouquet") as string | null) ?? null,
+    status: text(pick(content, "Status")),
+    dueDate: normalizeDueDate(pick(content, "Due_Date")),
+    currentBouquet: text(pick(content, "Current_Bouquet")),
+    currentBouquetCode: text(pick(content, "Current_Bouquet_Code")),
     renewalAmount: num(pick(content, "Renewal_Amount")),
+    balance: num(pick(content, "Balance")),
     problem: canVend === false ? "cannot_vend" : null,
   };
 }

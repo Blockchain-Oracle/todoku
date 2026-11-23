@@ -191,9 +191,14 @@ export const deliveries = pgTable(
     innerStatus: text("inner_status"),
     outcome: text("outcome"),
     providerTransactionId: text("provider_transaction_id"),
-    /** AES-GCM ciphertext of the token / PIN. */
+    /**
+     * AES-GCM ciphertext of the delivery vault (JSON: token, key-change codes, PIN cards). Rows from before S06 hold
+     * the bare token instead.
+     */
     secretEnc: text("secret_enc"),
     units: text("units"),
+    /** Receipt details that are not secret: units, debt taken, tariff, the DisCo's reference. */
+    details: jsonb("details"),
     attempts: integer("attempts").notNull().default(0),
     nextRequeryAt: timestamp("next_requery_at", { withTimezone: true }),
     createdAt: createdAt(),

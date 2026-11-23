@@ -105,3 +105,18 @@ export function validityLabel(days: number | null): string | null {
   if (days % 365 === 0) return days === 365 ? "1 year" : `${days / 365} years`;
   return `${days} days`;
 }
+
+/**
+ * TV bouquet names without the price VTpass writes into them: "DStv Padi N1,850" → "DStv Padi",
+ * "Nova - 900 Naira - 1 Month" → "Nova · 1 Month", "Full - 6 months - 14,700" → "Full · 6 months".
+ * The price shown is always `variation_amount`.
+ */
+export function bouquetLabel(name: string): string {
+  return name
+    .replace(/\s*[-–]?\s*N\s?[\d,]+(?:\.\d+)?\b/g, "")
+    .replace(/\s*-\s*[\d,]+\s*Naira\b/gi, "")
+    .replace(/\s*-\s*[\d,]{4,}\s*$/, "")
+    .replace(/\s+-\s+/g, " · ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}

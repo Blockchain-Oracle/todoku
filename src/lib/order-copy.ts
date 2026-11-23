@@ -1,5 +1,5 @@
 import { qusdcSymbol } from "@/lib/network";
-import { describePlan, validityLabel } from "@/lib/plans";
+import { bouquetLabel, describePlan, validityLabel } from "@/lib/plans";
 import type { OrderView } from "@/server/orders/view";
 
 /**
@@ -36,8 +36,18 @@ export function statusLabel(status: OrderView["status"]): { label: string; tone:
   }
 }
 
+/** What was being bought, in a word for failure lines: a top-up, a payment, a subscription, PINs. */
+const NOUN: Record<string, { thing: string; to: string }> = {
+  airtime: { thing: "top-up", to: "number" },
+  data: { thing: "top-up", to: "number" },
+  electricity: { thing: "payment", to: "meter" },
+  tv: { thing: "subscription", to: "card" },
+  exam: { thing: "PIN purchase", to: "profile" },
+};
+
 /** Why an order wasn't delivered, naming the operator or biller. */
-export function failureCopy(reason: string | null, provider: string): string {
+export function failureCopy(reason: string | null, provider: string, kind = "airtime"): string {
+  const { thing, to } = NOUN[kind] ?? NOUN.airtime;
   switch (reason) {
     case "provider_not_configured":
     case "provider_paused":
@@ -47,17 +57,17 @@ export function failureCopy(reason: string | null, provider: string): string {
       return `${provider} isn't taking orders right now, so nothing was sent.`;
     case "provider_failed":
     case "not_processed":
-      return `${provider} said the top-up failed.`;
+      return `${provider} said the ${thing} failed.`;
     case "reversed":
-      return `${provider} reversed the top-up.`;
+      return `${provider} reversed the ${thing}.`;
     case "no_record":
-      return `${provider} has no record of the top-up.`;
+      return `${provider} has no record of the ${thing}.`;
     case "invalid_request":
     case "below_minimum":
     case "above_maximum":
-      return `${provider} didn't accept this amount for this number.`;
+      return `${provider} didn't accept this amount for this ${to}.`;
     case "account_problem":
-      return `${provider} couldn't serve this number right now.`;
+      return `${provider} couldn't serve this ${to} right now.`;
     case "duplicate":
       return `${provider} treated it as a repeat of an earlier order.`;
     default:
@@ -65,16 +75,38 @@ export function failureCopy(reason: string | null, provider: string): string {
   }
 }
 
-/** Who it went to, never in full: "•••• 4567", or "the Todoku demo line" for a gift (C22). */
-export function recipientLabel(view: Pick<OrderView, "demoLine" | "recipientLast4">): string {
-  return view.demoLine ? "the Todoku demo line" : `•••• ${view.recipientLast4}`;
+/**
+ * Who it went to, never in full: "•••• 4567", "the Todoku demo line" for a gift (C22), or null for WAEC PINs,
+ * which go to no one but the buyer.
+ */
+export function recipientLabel(view: Pick<OrderView, "demoLine" | "recipientLast4">): string | null {
+  if (view.demoLine) return "the Todoku demo line";
+  return view.recipientLast4 ? `•••• ${view.recipientLast4}` : null;
 }
 
-/** "MTN airtime", "Airtel data · 1.5GB, 30 days", "Ikeja Electric". */
-export function orderTitle(view: Pick<OrderView, "service" | "planName">): string {
+/** "MTN airtime", "Airtel data", "Ikeja Electric", "DStv", "3 WAEC PINs". */
+export function orderTitle(view: Pick<OrderView, "service"> & { quantity?: number | null }): string {
   if (view.service.kind === "airtime") return `${view.service.name} airtime`;
   if (view.service.kind === "data") return `${view.service.name} data`;
+  if (view.service.kind === "exam" && (view.quantity ?? 1) > 1) {
+    return `${view.quantity} ${view.service.name.split(" ")[0]} PINs`;
+  }
   return view.service.name;
+}
+
+/** "MTN airtime to •••• 4567", "3 WAEC PINs". */
+export function orderLine(view: Pick<OrderView, "service" | "demoLine" | "recipientLast4"> & { quantity?: number | null }): string {
+  const to = recipientLabel(view);
+  return to ? `${orderTitle(view)} to ${to}` : orderTitle(view);
+}
+
+/** The plan line under a title: a data plan's size and validity, a bouquet's name, a meter's type. */
+export function orderDetail(view: Pick<OrderView, "service" | "planName" | "meterType">): string | null {
+  if (view.service.kind === "electricity") return view.meterType === "postpaid" ? "Postpaid" : "Prepaid";
+  if (!view.planName) return null;
+  if (view.service.kind === "tv") return bouquetLabel(view.planName);
+  if (view.service.kind === "exam") return view.planName;
+  return planLabel(view.planName);
 }
 
 export interface TimelineStep {
@@ -135,7 +167,7 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
   } else if (FAILED.has(s) || s === "reclaimed") {
     deliver = {
       title: s === "reclaimed" ? "Not delivered" : `${provider} couldn't deliver`,
-      description: s === "reclaimed" ? undefined : failureCopy(view.failureReason, provider),
+      description: s === "reclaimed" ? undefined : failureCopy(view.failureReason, provider, view.service.kind),
       at: eventAt("failed"),
       state: "failed",
     };

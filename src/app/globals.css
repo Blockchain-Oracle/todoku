@@ -35,6 +35,8 @@
   --color-chart-1: var(--chart-1);
   --color-chart-delivered: var(--chart-delivered);
   --color-chart-refunded: var(--chart-refunded);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -107,6 +109,9 @@
   /* Scorecard outcomes (validated with the dataviz palette checks, light surface). */
   --chart-delivered: #2f6b05;
   --chart-refunded: #3991d8;
+  /* The dark card that holds tokens and PINs (a wallet's recovery-phrase card). */
+  --ink: #0e0f0c;
+  --ink-foreground: #ffffff;
   --radius: 1rem;
   --sidebar: #f7f8f6;
   --sidebar-foreground: #0e0f0c;
@@ -156,6 +161,8 @@
   /* Scorecard outcomes, dark surface (#141414): tritan ΔE 7.6, so the chart always carries a legend, gaps and a table. */
   --chart-delivered: #57a82a;
   --chart-refunded: #3a7fc8;
+  --ink: #262824;
+  --ink-foreground: #f6f8f4;
   --sidebar: #0a0a0a;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #ffffff;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyVtpass, cleanSecret } from "./outcome";
+import { classifyVtpass, cleanSecret, deliveryMismatch, redactSecrets } from "./outcome";
 import { buildRequestId, isRequestIdFromPastDay, lagosStamp } from "./request-id";
 
 const today = new Date("2026-11-20T15:30:00Z"); // 16:30 in Lagos
@@ -114,4 +114,107 @@ describe("VTpass outcomes", () => {
     };
     expect(classifyVtpass(waec, { ...pay, requiresSecret: true }).secret).toBe("WRN1:1234");
   });
+
+  // Real VTpass sandbox answers, 2026-11-23 (scratchpad s06 probes).
+  it("reads a WAEC order's cards, not the long purchased_code string", () => {
+    const body = {
+      code: "000",
+      content: { transactions: { status: "delivered", quantity: 2 } },
+      purchased_code: "Serial No:WRN182135587, pin: 373820665258||Serial No:WRN182135588, pin: 373827897584",
+      cards: [
+        { Serial: "WRN182135587", Pin: "373820665258" },
+        { Serial: "WRN182135588", Pin: "373827897584" },
+      ],
+    };
+    const result = classifyVtpass(body, { ...pay, requiresSecret: true });
+    expect(result.kind).toBe("delivered");
+    expect(result.vault).toEqual({
+      token: null,
+      kcts: [],
+      resetToken: null,
+      configureToken: null,
+      pins: [
+        { serial: "WRN182135587", pin: "373820665258" },
+        { serial: "WRN182135588", pin: "373827897584" },
+      ],
+    });
+    expect(result.secret).toBe("WRN182135587:373820665258, WRN182135588:373827897584");
+  });
+
+  it("keeps a prepaid token with its receipt details and drops N/A key-change codes", () => {
+    const body = {
+      code: "000",
+      content: { transactions: { status: "delivered" } },
+      purchased_code: "Token : 26362054405982757802",
+      token: "Token : 26362054405982757802",
+      tokenAmount: 1860.47,
+      units: "79.9 kWh",
+      tariff: "R2 SINGLE PHASE RESIDENTIAL",
+      debtAmount: 0,
+      taxAmount: 0,
+      exchangeReference: "40532461",
+      kct1: "N/A",
+      kct2: "N/A",
+      resetToken: "N/A",
+    };
+    const result = classifyVtpass(body, { ...pay, requiresSecret: true });
+    expect(result.vault).toMatchObject({ token: "26362054405982757802", kcts: [], resetToken: null });
+    expect(result.details).toMatchObject({
+      units: "79.9 kWh",
+      tokenAmount: 1860.47,
+      debtAmount: 0,
+      tariff: "R2 SINGLE PHASE RESIDENTIAL",
+      exchangeReference: "40532461",
+    });
+  });
+
+  it("finds the token and key-change codes inside a requery's extras", () => {
+    const body = {
+      code: "000",
+      content: {
+        transactions: {
+          status: "delivered",
+          extras: { token: "Token : 1111 2222 3333 4444 5555", kct1: "7777", kct2: "8888", units: "12 kWh" },
+        },
+      },
+    };
+    const result = classifyVtpass(body, { ...pay, source: "requery", requiresSecret: true });
+    expect(result.kind).toBe("delivered");
+    expect(result.vault?.token).toBe("1111 2222 3333 4444 5555");
+    expect(result.vault?.kcts).toEqual(["7777", "8888"]);
+    expect(result.units).toBe("12 kWh");
+  });
+
+  it("delivers a postpaid payment without a token", () => {
+    const body = {
+      code: "000",
+      content: { transactions: { status: "delivered" } },
+      purchased_code: "",
+      customerName: "NP NGEMA",
+      exchangeReference: "0971120581015673",
+      balance: null,
+    };
+    const result = classifyVtpass(body, { ...pay, requiresSecret: false });
+    expect(result.kind).toBe("delivered");
+    expect(result.vault).toBeNull();
+    expect(result.details?.exchangeReference).toBe("0971120581015673");
+  });
+
+  it("holds a delivery whose charge or PIN count doesn't match the order", () => {
+    const waec = { amountLocal: "2700.00", quantity: 3, kind: "exam" };
+    const pins = (n: number) => ({ token: null, kcts: [], resetToken: null, configureToken: null, pins: Array.from({ length: n }, (_, i) => ({ serial: `S${i}`, pin: `${i}` })) });
+    expect(deliveryMismatch(waec, { charged: 2700, vault: pins(3) })).toBeNull();
+    expect(deliveryMismatch(waec, { charged: 8100, vault: pins(3) })).toEqual({ charged: 8100, expected: 2700 });
+    expect(deliveryMismatch(waec, { charged: 2700, vault: pins(1) })).toEqual({ pins: 1, quantity: 3 });
+    expect(deliveryMismatch({ amountLocal: "2000.00", quantity: null, kind: "electricity" }, { charged: null, vault: null })).toBeNull();
+    const body = { code: "000", content: { transactions: { status: "delivered", amount: "2000" } } };
+    expect(classifyVtpass(body, { ...pay, requiresSecret: false }).charged).toBe(2000);
+  });
+
+  it("strips tokens and PINs from a stored webhook body", () => {
+    const body = { type: "transaction-update", data: { purchased_code: "Token : 1", token: "Token : 1", cards: [{ Pin: "9" }], content: { transactions: { extras: { kct1: "7" }, amount: 5 } } } };
+    expect(JSON.stringify(redactSecrets(body))).not.toMatch(/Token : 1|"9"|"7"/);
+    expect((redactSecrets(body) as { data: { content: { transactions: { amount: number } } } }).data.content.transactions.amount).toBe(5);
+  });
 });
+

@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Clock, RotateCcw } from "lucide-react";
 import { formatUnits } from "viem";
 
 import { formatNaira } from "@/lib/format";
-import { SETTLEMENT_LABEL, orderTitle, planLabel, recipientLabel, settlement, statusLabel } from "@/lib/order-copy";
+import { SETTLEMENT_LABEL, orderDetail, orderLine, settlement, statusLabel } from "@/lib/order-copy";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
 
@@ -77,7 +77,7 @@ export function ReceiptTicket({
           </span>
           <p className="mt-3 font-display text-2xl font-extrabold tracking-tight">{label}</p>
           <p className="text-sm text-muted-foreground">
-            {orderTitle(view)} to {recipientLabel(view)}
+            {orderLine(view)}
           </p>
         </div>
 
@@ -95,12 +95,12 @@ export function ReceiptTicket({
               "—"
             )}
           </Field>
-          <Field label={view.planName ? "Plan" : "Network"}>
+          <Field label={PRODUCT_LABEL[view.service.kind] ?? "Service"}>
             <span className="flex items-center gap-1.5">
               {view.service.logo ? (
                 <img src={`/logos/${view.service.logo}`} alt="" className="size-5 rounded-full" />
               ) : null}
-              <span className="truncate">{view.planName ? planLabel(view.planName) : view.service.name}</span>
+              <span className="truncate">{productValue(view)}</span>
             </span>
           </Field>
           <Field label="Paid with" align="right">
@@ -146,3 +146,27 @@ function TxLink({ href, label }: { href: string; label: string }) {
     </a>
   );
 }
+
+const PRODUCT_LABEL: Record<string, string> = {
+  airtime: "Network",
+  data: "Plan",
+  electricity: "Meter",
+  tv: "Bouquet",
+  exam: "PINs",
+};
+
+/** "MTN", "1.5GB · 30 days", "IKEDC · Prepaid", "DStv Padi", "3 × WASSCE/GCE". */
+function productValue(view: OrderView): string {
+  const detail = orderDetail(view);
+  switch (view.service.kind) {
+    case "airtime":
+      return view.service.name;
+    case "electricity":
+      return `${view.service.name} · ${detail}`;
+    case "exam":
+      return `${view.quantity ?? 1} × ${detail ?? view.service.name}`;
+    default:
+      return detail ?? view.service.name;
+  }
+}
+

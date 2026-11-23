@@ -3,7 +3,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, Download, Loader2, ReceiptText, RotateCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
@@ -82,15 +83,22 @@ export function OrdersScreen() {
           body="Your orders, tokens and saved numbers stay private to your wallet."
         />
       ) : (
-        <History wallet={address} />
+        // The service filter can come from the link ("Find a token" opens electricity); read in the browser only.
+        <Suspense fallback={<ListSkeleton />}>
+          <History wallet={address} />
+        </Suspense>
       )}
     </div>
   );
 }
 
 function History({ wallet }: { wallet: string }) {
+  const params = useSearchParams();
   const [filter, setFilter] = useState<HistoryFilter>("all");
-  const [kind, setKind] = useState("");
+  const [kind, setKind] = useState<string>(() => {
+    const wanted = params.get("kind") ?? "";
+    return KINDS.some((k) => k.value === wanted) ? wanted : "";
+  });
   const now = useNow(60_000);
   const history = useInfiniteQuery({
     ...historyQuery(wallet, filter, kind || undefined),

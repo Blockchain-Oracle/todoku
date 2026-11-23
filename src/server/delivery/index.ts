@@ -2,14 +2,21 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzl
 
 import { DELIVERY, REFUND_REASON } from "@/config/constants";
 import { serviceById } from "@/config/services";
-import { decrypt, encrypt } from "@/server/crypto/pii";
+import { decrypt } from "@/server/crypto/pii";
 import { db } from "@/server/db/client";
 import { deliveries, killSwitches, orders } from "@/server/db/schema";
 import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
 import { type OrderRow, orderById, transitionOrder } from "@/server/orders/transition";
 import { isVtpassConfigured, vtpass } from "@/server/providers/vtpass/client";
-import { type VtpassOutcome, type VtpassReason, classifyVtpass } from "@/server/providers/vtpass/outcome";
+import {
+  type VtpassOutcome,
+  type VtpassReason,
+  classifyVtpass,
+  deliveryMismatch,
+} from "@/server/providers/vtpass/outcome";
 import { buildRequestId, isRequestIdFromPastDay } from "@/server/providers/vtpass/request-id";
+
+import { sealVault } from "./vault";
 
 /**
  * Delivery: buy the item for an order the escrow holds, then turn the provider's answer into a release, a refund,
@@ -143,19 +150,25 @@ function payParams(order: OrderRow, requestId: string) {
         subscriptionType: (order.subscriptionType as "renew" | "change" | null) ?? "change",
         quantity: order.quantity ?? undefined,
       };
-    case "exam":
+    case "exam": {
+      // VTpass reads `amount` as the price of ONE PIN and multiplies it by `quantity` (sandbox 2026-11-23: amount
+      // 2700 with quantity 3 was charged 8100). Send the unit price, so it charges exactly what the escrow holds.
+      const quantity = order.quantity ?? 1;
       return {
         ...base,
+        amount: Math.round((amount / quantity) * 100) / 100,
         billersCode: recipient === "-" ? undefined : recipient,
         variationCode: order.variationCode ?? undefined,
-        quantity: order.quantity ?? 1,
+        quantity,
       };
+    }
     default:
       return base;
   }
 }
 
 export type VendResult = "dispatched" | "skipped" | "deferred" | "failed";
+
 
 /** The vend job. Safe to run twice: a second run finds the dispatched delivery and only requeries. */
 export async function vend(orderId: string): Promise<VendResult> {
@@ -317,7 +330,9 @@ export async function applyOutcome(deliveryId: string, outcome: VtpassOutcome): 
       outcome: outcome.kind,
       providerTransactionId: outcome.transactionId ?? delivery.providerTransactionId,
       units: outcome.units ?? delivery.units,
-      ...(outcome.secret ? { secretEnc: encrypt(outcome.secret) } : {}),
+      ...(outcome.details ? { details: outcome.details } : {}),
+      // Only a delivered answer's token is the buyer's: a pending or reversed echo is never kept or shown.
+      ...(outcome.kind === "delivered" && outcome.vault ? { secretEnc: sealVault(outcome.vault) } : {}),
     })
     .where(eq(deliveries.id, delivery.id));
 
@@ -327,6 +342,23 @@ export async function applyOutcome(deliveryId: string, outcome: VtpassOutcome): 
 
   switch (outcome.kind) {
     case "delivered": {
+      // Delivered, but not what was paid for (VTpass charged another amount, or fewer PINs came back): the money
+      // stays in the escrow and an operator decides, instead of releasing on a mismatch.
+      const mismatch = deliveryMismatch(order, outcome);
+      if (mismatch && ["delivering", "needs_review"].includes(order.status)) {
+        if (order.status === "delivering") {
+          await transitionOrder({
+            orderId: order.id,
+            from: ["delivering"],
+            to: "needs_review",
+            actor: "delivery",
+            detail: { ...detail, mismatch },
+            patch: { failureReason: "amount_mismatch" },
+          });
+        }
+        console.error(`[delivery] order ${order.id} delivered with a mismatch: ${JSON.stringify(mismatch)}`);
+        return;
+      }
       const moved = await transitionOrder({
         orderId: order.id,
         from: ["delivering", "needs_review", "failed"],
