@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCircle2, ExternalLink, Gift, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { OperatorLogo } from "@/components/app/pay/operator-logo";
@@ -48,6 +49,8 @@ export default function ScorecardPage() {
 const updated = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
 
 async function ScorecardBody() {
+  // Request time only: the build has no database. The numbers are still cached for a minute (`scorecard()`).
+  await connection();
   const s = await scorecard();
   const finished = s.totals.delivered + s.totals.refunded + s.totals.reclaimed;
   return (
