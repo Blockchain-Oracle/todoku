@@ -9,6 +9,19 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Long-running Postgres job queue; keep it as a plain Node dependency instead of bundling it.
   serverExternalPackages: ["pg-boss"],
+  // The AI app sign-in page must never be framed by another site (clickjacking the wallet approval).
+  async headers() {
+    return [
+      {
+        source: "/oauth/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

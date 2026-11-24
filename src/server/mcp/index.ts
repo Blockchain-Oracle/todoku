@@ -1,24 +1,32 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { McpServer } from "@modelcontextprotocol/server";
 import { type Address, encodeFunctionData, erc20Abi, getAddress, isAddress, toHex } from "viem";
 import { z } from "zod";
 
 import { MCP, PAY } from "@/config/constants";
-import { clientEnv } from "@/config/env";
+import { clientEnv, serverEnv } from "@/config/env";
 import { SERVICES, type ServiceEntry, serviceById } from "@/config/services";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
+import { type BillCard, EDIT_KEY_META, formatNaira, recipientLabel } from "@/lib/bill-card";
 import { isCompleteRecipient } from "@/lib/bills";
-import { describePlan } from "@/lib/plans";
 import { statusLabel } from "@/lib/order-copy";
+import { describePlan } from "@/lib/plans";
+import { listBeneficiaries } from "@/server/beneficiaries";
 import { publicClient } from "@/server/chain/client";
 import { activeChainId, settlementToken } from "@/server/chain/network";
 import { maskName } from "@/server/crypto/pii";
+import { orderHistory } from "@/server/orders/history";
 import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
 import { orderById, transitionOrder } from "@/server/orders/transition";
-import { type OrderView, orderView } from "@/server/orders/view";
-import { createPayLink, payLinkView } from "@/server/pay-links";
+import { orderView } from "@/server/orders/view";
+import { createPayLink, payLinkView, replacePayLink } from "@/server/pay-links";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { rateLimit } from "@/server/rate-limit";
+
+import { cardFromOrder, cardFromPayLink, cardText } from "./card";
+import { BILL_CARD_HTML } from "./generated/bill-card-html";
 
 /**
  * The agent endpoint (C17): Todoku as an MCP server, so an AI agent can pay a Nigerian bill for someone. It never
@@ -31,14 +39,82 @@ const INSTRUCTIONS = [
   "Todoku pays Nigerian airtime, data, electricity, TV and exam PINs with the QIE coin. The money waits in an escrow on QIE until the bill arrives, and comes back on its own if it doesn't.",
   "Flow: list_services (pick a service; pass serviceId to see its plans) → verify_recipient (meters, smartcards and JAMB profiles: the holder's name, the minimum, what's due) → quote → order_status.",
   "quote returns a pay link for a person to open and pay. To pay from a wallet you control, pass `payer`: you get the unsigned transaction(s) to sign within the quote's lifetime instead.",
+  "Hosts that draw MCP Apps show quote and order_status as a Todoku card (QR code, Open to pay, live progress to Delivered, and Edit to change the amount, number or plan before anyone pays); when it shows, point the person to it instead of repeating the link.",
+  "Signing in is optional. my_orders and my_recipients (and quote with savedRecipientId) ask the person to connect Todoku with their wallet first; after that, pay links are made in their name. A sign-in never moves money.",
   "Never ask anyone for a private key. Amounts are in naira.",
 ].join("\n\n");
 
+/** The in-chat card (MCP Apps). Bump the suffix when a change to the card would break old chats' results. */
+const BILL_CARD_URI = "ui://todoku/bill-card-v1.html";
+const CARD_META = {
+  ui: { resourceUri: BILL_CARD_URI },
+  // Older spellings some hosts still read (the 2025 key and ChatGPT's alias).
+  "ui/resourceUri": BILL_CARD_URI,
+  "openai/outputTemplate": BILL_CARD_URI,
+};
+const MCP_APP_MIME = "text/html;profile=mcp-app";
+
+const appOrigin = () => new URL(clientEnv.NEXT_PUBLIC_APP_URL).origin;
+
+/** Todoku's logo for hosts that show a server's icon. */
+function serverInfo() {
+  const origin = appOrigin();
+  return {
+    name: "todoku",
+    title: "Todoku",
+    version: "1.1.0",
+    websiteUrl: origin,
+    icons: [
+      { src: `${origin}/brand/todoku-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+      { src: `${origin}/brand/todoku-192.png`, mimeType: "image/png", sizes: ["192x192"] },
+    ],
+  };
+}
+
+/**
+ * A bill card answer: plain lines for the model and text-only hosts, the card (plus extras) for the drawn card, and
+ * the Edit key in `_meta`, which hosts hand to the card but not to the model.
+ */
+function cardResult(card: BillCard, extra: Record<string, unknown> = {}, editKey?: string) {
+  return {
+    content: [{ type: "text" as const, text: cardText(card) }],
+    structuredContent: { ...card, ...extra },
+    ...(editKey ? { _meta: { [EDIT_KEY_META]: editKey } } : {}),
+  };
+}
+
 const KINDS = ["airtime", "data", "electricity", "tv", "exam"] as const;
 
-/** One JSON answer, as text for any client and as structured content for clients that read it. */
-function result(data: Record<string, unknown>) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }], structuredContent: data };
+/** Tools that need a signed-in wallet. The route answers 401 for them without a token, which starts the sign-in. */
+export const PERSONAL_TOOLS: ReadonlySet<string> = new Set(["my_orders", "my_recipients"]);
+
+export function needsSignIn(tool: string, args: unknown): boolean {
+  if (PERSONAL_TOOLS.has(tool)) return true;
+  return tool === "quote" && typeof (args as { savedRecipientId?: unknown } | null)?.savedRecipientId === "string";
+}
+
+/**
+ * The card's Edit is keyed to the chat that made the pay link: an HMAC of the link id that only quote and update_bill
+ * hand out (order_status never does), so someone who was only sent the link can't change it.
+ */
+function editKeyFor(payLinkId: string): string | undefined {
+  const secret = serverEnv().SESSION_SECRET;
+  if (!secret) return undefined;
+  return createHmac("sha256", secret).update(`pay-link-edit:${payLinkId}`).digest("base64url").slice(0, 32);
+}
+
+function editKeyMatches(payLinkId: string, key: string): boolean {
+  const expected = editKeyFor(payLinkId);
+  if (!expected) return false;
+  const a = Buffer.from(key);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** One JSON answer, as text for any client (after an optional plain line) and as structured content. */
+function result(data: Record<string, unknown>, lead?: string) {
+  const json = JSON.stringify(data, null, 2);
+  return { content: [{ type: "text" as const, text: lead ? `${lead}\n${json}` : json }], structuredContent: data };
 }
 
 function failure(message: string) {
@@ -78,9 +154,30 @@ const billFields = {
   confirmRepeat: z.boolean().optional().describe("Set true when the same amount to the same recipient within 24 hours is intended"),
 };
 
-/** One server per request (stateless). `ip` scopes the rate limits to the caller. */
-export function createTodokuMcpServer(ip: string): McpServer {
-  const server = new McpServer({ name: "todoku", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+/**
+ * One server per request (stateless). `ip` scopes the rate limits to the caller; `wallet` is the signed-in wallet
+ * (from a verified token), or null.
+ */
+export function createTodokuMcpServer(ip: string, wallet: string | null = null): McpServer {
+  const signedIn = wallet && isAddress(wallet) ? getAddress(wallet) : null;
+  const server = new McpServer(serverInfo(), { instructions: INSTRUCTIONS });
+
+  server.registerResource(
+    "bill-card",
+    BILL_CARD_URI,
+    { title: "Todoku bill card", description: "A bill with its QR code, Open to pay and live progress", mimeType: MCP_APP_MIME },
+    async (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: MCP_APP_MIME,
+          text: BILL_CARD_HTML,
+          // Operator logos load from Todoku; status comes through order_status, so no network access is asked for.
+          _meta: { ui: { prefersBorder: false, csp: { resourceDomains: [appOrigin()] }, permissions: { clipboardWrite: {} } } },
+        },
+      ],
+    }),
+  );
 
   server.registerTool(
     "list_services",
@@ -162,27 +259,39 @@ export function createTodokuMcpServer(ip: string): McpServer {
     {
       title: "Price a bill",
       description:
-        "Price a bill and return how to pay it. Without payer: a pay link (valid 72 hours) for a person to open and pay with QIE. With payer: the unsigned transaction(s) for that wallet to sign before the price expires (about a minute).",
+        "Price a bill and return how to pay it. Without payer: a pay link (valid 72 hours) for a person to open and pay with QIE (made in the signed-in wallet's name when there is one). With payer: the unsigned transaction(s) for that wallet to sign before the price expires (about a minute).",
       inputSchema: z.object({
         ...billFields,
+        savedRecipientId: z.string().uuid().optional().describe("A saved number from my_recipients, instead of recipient (needs sign-in)"),
         note: z.string().max(80).optional().describe("Pay link only: a short note shown to the payer"),
         payer: z.string().optional().describe("The wallet that will sign and pay; omit to get a pay link"),
         asset: z.enum(["QIE", "QUSDC"]).optional().describe("With payer: pay in QIE (default, one transaction) or QUSDC (approve, then pay)"),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: CARD_META,
     },
     async (input) => {
-      if (!rateLimit(`mcp-quote:${ip}`, MCP.quotesPerMinute, 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
+      const caller = signedIn ? `wallet:${signedIn.toLowerCase()}` : ip;
+      if (!rateLimit(`mcp-quote:${caller}`, MCP.quotesPerMinute, 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
         return failure("rate_limited: wait a minute");
       }
       const service = serviceById(input.serviceId);
       if (!service) return failure(`unknown_service: ${input.serviceId}`);
+      let recipient = input.recipient;
+      let meterType = input.meterType;
+      if (input.savedRecipientId) {
+        if (!signedIn) return failure("sign_in_required: connect Todoku with your wallet to use saved numbers");
+        const saved = (await listBeneficiaries(signedIn)).find((b) => b.id === input.savedRecipientId);
+        if (!saved) return failure("not_found: no such saved number for this wallet");
+        recipient = saved.recipient;
+        meterType = meterType ?? ((saved.meterType as "prepaid" | "postpaid" | null) ?? undefined);
+      }
       const line = {
         serviceId: input.serviceId,
-        recipient: input.recipient,
+        recipient,
         amountLocal: input.amountNaira,
         planCode: input.planCode,
-        meterType: input.meterType,
+        meterType,
         subscriptionType: input.subscriptionType,
         quantity: input.quantity,
         contactPhone: input.contactPhone,
@@ -190,16 +299,14 @@ export function createTodokuMcpServer(ip: string): McpServer {
       };
       try {
         if (!input.payer) {
-          const link = await createPayLink({ ...line, note: input.note }, null);
+          const link = await createPayLink({ ...line, note: input.note }, signedIn);
           const view = await payLinkView(link.id);
-          return result({
-            payUrl: `${clientEnv.NEXT_PUBLIC_APP_URL}/p/${link.id}`,
-            payLinkId: link.id,
-            amountNaira: link.amountLocal,
-            holder: view?.holderMasked ?? null,
-            expiresAt: view?.expiresAt ?? null,
-            next: "Send payUrl to the person paying. Check it with order_status { payLinkId }.",
-          });
+          if (!view) return failure("Something went wrong on Todoku's side. Try again in a moment.");
+          return cardResult(
+            cardFromPayLink(view),
+            { next: "Give payUrl to the person paying (or let them use the card). Follow it with order_status { payLinkId }." },
+            editKeyFor(link.id),
+          );
         }
         if (!isAddress(input.payer)) return failure("bad_request: payer must be a wallet address");
         const payer = getAddress(input.payer);
@@ -231,7 +338,8 @@ export function createTodokuMcpServer(ip: string): McpServer {
             // let go at once so it holds nothing while the agent waits.
             await transitionOrder({ orderId: quote.orderId, from: ["quoted"], to: "expired", actor: "mcp", detail: { reason: "approve_first" } });
             const approve = (amount * BigInt(10_000 + PAY.approveBufferBps) + 9_999n) / 10_000n;
-            return result({
+            return result(
+              {
               approveFirst: true,
               amountNaira: quote.amountLocal,
               steps: [
@@ -241,7 +349,9 @@ export function createTodokuMcpServer(ip: string): McpServer {
                 },
               ],
               next: "Send this approval from payer, wait until it is confirmed, then call quote again with the same details.",
-            });
+              },
+              `Approve first: ${payer} must let the escrow take QUSDC (the one transaction below), wait until it is confirmed, then call quote again with the same details.`,
+            );
           }
         }
         const steps = [
@@ -254,15 +364,26 @@ export function createTodokuMcpServer(ip: string): McpServer {
             ),
           },
         ];
-        return result({
-          orderId: quote.orderId,
-          amountNaira: quote.amountLocal,
-          amountQusdc: quote.amountQusdc,
-          maxQieWei: quote.maxQieWei ?? null,
-          expiresAt: new Date(quote.expiry * 1000).toISOString(),
-          steps,
-          next: "Sign and send each step in order from payer before expiresAt, then follow order_status { orderId }.",
-        });
+        const order = await orderById(quote.orderId);
+        if (!order) return failure("Something went wrong on Todoku's side. Try again in a moment.");
+        const card = await cardFromOrder(await orderView(order));
+        const expiresAt = new Date(quote.expiry * 1000).toISOString();
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `${cardText(card)}\nSign and send the transaction in steps from ${payer} before ${expiresAt}, then follow order_status { orderId: "${quote.orderId}" }.\n${JSON.stringify({ steps }, null, 2)}`,
+            },
+          ],
+          structuredContent: {
+            ...card,
+            amountQusdc: quote.amountQusdc,
+            maxQieWei: quote.maxQieWei ?? null,
+            expiresAt,
+            steps,
+            next: "Sign and send each step in order from payer before expiresAt, then follow order_status { orderId }.",
+          },
+        };
       } catch (error) {
         return failureFor(error);
       }
@@ -273,12 +394,14 @@ export function createTodokuMcpServer(ip: string): McpServer {
     "order_status",
     {
       title: "Follow an order",
-      description: "Where an order or a pay link stands: paid, delivering, delivered or refunded, with the public receipt. Tokens and PINs are never returned here.",
+      description: "Where an order or a pay link stands: waiting for payment, delivering, delivered or refunded, with the public receipt. Tokens and PINs are never returned here.",
       inputSchema: z.object({
         orderId: z.string().uuid().optional(),
         payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/).optional(),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
+      // The card calls this tool itself to stay current, so the model and the card both see it.
+      _meta: CARD_META,
     },
     async ({ orderId, payLinkId }) => {
       try {
@@ -289,43 +412,142 @@ export function createTodokuMcpServer(ip: string): McpServer {
     },
   );
 
+  server.registerTool(
+    "update_bill",
+    {
+      title: "Change a pay link",
+      description:
+        "Used by the Todoku card's Edit button: change an unpaid pay link's amount, number, plan or note. It makes a fresh link (checked again) and closes the old one. Needs the editKey the card got from quote.",
+      inputSchema: z.object({
+        payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/),
+        editKey: z.string().max(64),
+        amountNaira: z.number().positive().max(10_000_000).optional(),
+        recipient: z.string().max(32).optional(),
+        planCode: z.string().max(64).optional(),
+        note: z.string().max(80).nullable().optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      // Only the card calls this; hosts keep it out of the model's tool list.
+      _meta: { ui: { resourceUri: BILL_CARD_URI, visibility: ["app"] } },
+    },
+    async (input) => {
+      const caller = signedIn ? `wallet:${signedIn.toLowerCase()}` : ip;
+      if (!rateLimit(`mcp-quote:${caller}`, MCP.quotesPerMinute, 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
+        return failure("rate_limited: wait a minute");
+      }
+      if (!editKeyMatches(input.payLinkId, input.editKey)) return failure("forbidden: this card can't change that pay link");
+      try {
+        const fresh = await replacePayLink(input.payLinkId, {
+          recipient: input.recipient,
+          amountLocal: input.amountNaira,
+          planCode: input.planCode,
+          note: input.note,
+        });
+        const view = await payLinkView(fresh.id);
+        if (!view) return failure("Something went wrong on Todoku's side. Try again in a moment.");
+        return cardResult(cardFromPayLink(view), { replaced: input.payLinkId }, editKeyFor(fresh.id));
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "my_orders",
+    {
+      title: "My orders",
+      description:
+        "The signed-in wallet's latest orders, newest first: what, which number (last digits), how much, and where each stands. Needs sign-in (Todoku asks the person to connect their wallet). For one order's card, call order_status with its orderId.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(MCP.myOrdersMax).optional(),
+        filter: z.enum(["all", "active", "delivered", "refunded"]).optional(),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ limit, filter }) => {
+      if (!signedIn) return failure("sign_in_required: connect Todoku with your wallet first");
+      try {
+        const page = await orderHistory(signedIn, { filter: filter ?? "all", limit: limit ?? 10 });
+        const orders = page.items.map((item) => ({
+          orderId: item.id,
+          service: item.service.name,
+          kind: item.kind,
+          recipient: recipientLabel(serviceById(item.service.id)?.recipient ?? "phone", item.recipientLast4),
+          plan: item.planName,
+          amountNaira: item.amountLocal,
+          status: statusLabel(item.status).label,
+          at: item.createdAt,
+        }));
+        const lines = orders.map(
+          (o) => `- ${o.service} ${o.kind}, ${o.recipient}${o.plan ? `, ${o.plan}` : ""}: ${formatNaira(o.amountNaira)}, ${o.status} on ${o.at.slice(0, 10)} (orderId ${o.orderId})`,
+        );
+        return {
+          content: [{ type: "text" as const, text: orders.length ? `Latest orders:\n${lines.join("\n")}` : "No orders from this wallet yet." }],
+          structuredContent: { wallet: signedIn, orders },
+        };
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "my_recipients",
+    {
+      title: "My saved numbers",
+      description:
+        "Numbers the signed-in wallet saved (phones, meters, TV cards), with labels like Mum or Shop. Needs sign-in. Pass savedRecipientId to quote to pay one without typing the number; the full number never leaves Todoku.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => {
+      if (!signedIn) return failure("sign_in_required: connect Todoku with your wallet first");
+      try {
+        const recipients = (await listBeneficiaries(signedIn)).map((b) => ({
+          savedRecipientId: b.id,
+          label: b.label,
+          serviceId: b.service.id,
+          service: b.service.name,
+          kind: b.service.kind,
+          recipient: recipientLabel(b.kind, b.last4),
+          holder: b.holderMasked,
+          lastUsedAt: b.lastUsedAt,
+        }));
+        const lines = recipients.map((r) => `- ${r.label}: ${r.service} ${r.kind}, ${r.recipient}${r.holder ? ` (${r.holder})` : ""} (savedRecipientId ${r.savedRecipientId}, serviceId ${r.serviceId})`);
+        return {
+          content: [{ type: "text" as const, text: recipients.length ? `Saved numbers:\n${lines.join("\n")}` : "No saved numbers yet. They are saved from the receipt after a payment." }],
+          structuredContent: { recipients },
+        };
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
   return server;
 }
 
-/** order_status: an order (by id) or a pay link (by id), in public terms only. */
+/** order_status: an order (by id) or a pay link (by id), in public terms only, as a bill card. */
 async function orderStatus(orderId: string | undefined, payLinkId: string | undefined) {
   if (payLinkId) {
-    const view = await payLinkView(payLinkId);
+    let view = await payLinkView(payLinkId);
     if (!view) return failure("not_found: no such pay link");
-    return result({
-      payLink: payLinkId,
-      status: view.status,
-      amountNaira: view.amountLocal,
-      expiresAt: view.expiresAt,
-      payment: view.payment
-        ? {
-            orderId: view.payment.orderId,
-            status: statusLabel(view.payment.status as OrderView["status"]).label,
-            receiptUrl: `${clientEnv.NEXT_PUBLIC_APP_URL}/r/${view.payment.receiptSlug}`,
-          }
-        : null,
-    });
+    // An edited link points at its replacement: follow it, so an old card (or the model) sees the bill that's live.
+    for (let hops = 0; view.replacedBy && hops < 5; hops++) {
+      const next = await payLinkView(view.replacedBy);
+      if (!next) break;
+      view = next;
+    }
+    return cardResult(cardFromPayLink(view), { linkStatus: view.status, ...(view.id !== payLinkId ? { replacedLink: payLinkId } : {}) });
   }
   if (!orderId) return failure("bad_request: pass orderId or payLinkId");
   const order = await orderById(orderId);
   if (!order) return failure("not_found: no such order");
   const view = await orderView(order);
-  return result({
-    orderId,
-    status: statusLabel(view.status).label,
+  return cardResult(await cardFromOrder(view), {
     state: view.status,
-    finished: view.terminal,
-    amountNaira: view.amountLocal,
-    service: view.service.name,
-    recipientLast4: view.recipientLast4 || null,
     paidAt: view.paidAt,
     deliveredAt: view.deliveredAt,
-    receiptUrl: `${clientEnv.NEXT_PUBLIC_APP_URL}/r/${view.receiptSlug}`,
     transactions: view.tx,
   });
 }

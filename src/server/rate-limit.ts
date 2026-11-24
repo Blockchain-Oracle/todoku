@@ -3,7 +3,7 @@
  * request; a restart only forgets the current minute.
  */
 
-type Windows = Map<string, { start: number; count: number }>;
+type Windows = Map<string, { start: number; count: number; windowMs: number }>;
 const globals = globalThis as unknown as { __todokuRateWindows?: Windows };
 const windows: Windows = (globals.__todokuRateWindows ??= new Map());
 
@@ -11,9 +11,9 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: t
   const now = Date.now();
   const current = windows.get(key);
   if (!current || now - current.start >= windowMs) {
-    windows.set(key, { start: now, count: 1 });
+    windows.set(key, { start: now, count: 1, windowMs });
     if (windows.size > 10_000) {
-      for (const [k, w] of windows) if (now - w.start >= windowMs) windows.delete(k);
+      for (const [k, w] of windows) if (now - w.start >= w.windowMs) windows.delete(k);
     }
     return { ok: true };
   }

@@ -578,6 +578,8 @@ export const payLinks = pgTable(
     telegramCards: jsonb("telegram_cards").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     createdAt: createdAt(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Set when the asker edited the bill (the agent card's Edit): the link that took this one's place. */
+    replacedBy: text("replaced_by"),
   },
   (t) => [index("pay_links_requester_idx").on(t.requester, t.createdAt)],
 );
@@ -639,4 +641,80 @@ export const reminders = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("reminders_order_kind_uidx").on(t.orderId, t.kind), index("reminders_due_idx").on(t.remindAt)],
+);
+
+// ── Agent sign-in (OAuth for the MCP endpoint, S13b) ───────────────────────────────────────────────
+
+/** Apps that sign in: Client ID Metadata Documents (cached) and dynamically registered clients. */
+export const oauthClients = pgTable("oauth_clients", {
+  /** The metadata document's URL, or `dcr_<random>` for a registered client. */
+  clientId: text("client_id").primaryKey(),
+  /** `cimd` or `dcr`. */
+  kind: text("kind").notNull(),
+  /** What the app calls itself; shown next to the host we checked, never alone. */
+  name: text("name"),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** One sign-in attempt: made by /oauth/authorize, signed by the wallet, then turned into one code. */
+export const oauthRequests = pgTable("oauth_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: text("client_id").notNull(),
+  /** How the app is shown on the page and in the account list, e.g. "Claude (claude.ai)". */
+  clientLabel: text("client_label").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  state: text("state"),
+  codeChallenge: text("code_challenge").notNull(),
+  resource: text("resource").notNull(),
+  scopes: jsonb("scopes").$type<string[]>().notNull(),
+  nonce: text("nonce").notNull(),
+  /** Set when the sign-in message is made for a wallet. */
+  wallet: text("wallet"),
+  message: text("message"),
+  codeHash: text("code_hash").unique(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  /** 10 minutes to sign in; then 60 seconds for the app to collect the code. */
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/** A connected AI app: one per sign-in. Disconnecting it ends every token under it. */
+export const oauthGrants = pgTable(
+  "oauth_grants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    wallet: text("wallet").notNull(),
+    clientId: text("client_id").notNull(),
+    clientLabel: text("client_label").notNull(),
+    scopes: jsonb("scopes").$type<string[]>().notNull(),
+    resource: text("resource").notNull(),
+    /** The sign-in request it came from: a reused code ends the grant. */
+    requestId: uuid("request_id").notNull().unique(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("oauth_grants_wallet_idx").on(t.wallet)],
+);
+
+/** Access and refresh tokens, kept only as SHA-256 hashes. */
+export const oauthTokens = pgTable(
+  "oauth_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    grantId: uuid("grant_id")
+      .notNull()
+      .references(() => oauthGrants.id),
+    /** `access` or `refresh`. */
+    kind: text("kind").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Refresh tokens work once; a second use means it leaked, and the whole grant ends. */
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("oauth_tokens_grant_idx").on(t.grantId)],
 );

@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "contracts/out/**",
     "contracts/cache/**",
     "contracts/lib/**",
+    // The bundled in-chat bill card (scripts/build-widget.mjs).
+    "src/server/mcp/generated/**",
   ]),
 ]);
 

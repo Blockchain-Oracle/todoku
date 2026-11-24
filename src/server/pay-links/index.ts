@@ -1,15 +1,15 @@
 import { randomBytes } from "node:crypto";
 
-import { and, desc, eq, isNotNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, notInArray, or } from "drizzle-orm";
 import { type Address, getAddress, zeroAddress } from "viem";
 
-import { PAY_LINK } from "@/config/constants";
-import { serviceById } from "@/config/services";
+import { PAY_LINK, QUOTE } from "@/config/constants";
+import { ngNetworkForPhone, serviceById } from "@/config/services";
 import { encrypt, last4 } from "@/server/crypto/pii";
 import { db } from "@/server/db/client";
 import { orders, payLinks } from "@/server/db/schema";
 import { identityFor } from "@/server/identity/qie-id";
-import { CURRENCY_BY_COUNTRY, type QuoteLine, QuoteError, prepareLine } from "@/server/orders/service";
+import { CURRENCY_BY_COUNTRY, type QuoteLine, QuoteError, payLinkLine, prepareLine } from "@/server/orders/service";
 
 /**
  * Pay-for-me (C16): anyone, with or without a wallet, turns a bill into a link (`/p/<id>`) for someone else to pay.
@@ -31,6 +31,10 @@ export interface PayLinkView {
   requester: string | null;
   expiresAt: string;
   status: "open" | "paid" | "expired";
+  /** The link that replaced this one when the asker edited the bill. */
+  replacedBy: string | null;
+  /** An earlier payment was refunded, so the link is open again. */
+  refundedBefore: boolean;
   /** The payment that settled it (its receipt is public). */
   payment: { orderId: string; receiptSlug: string; status: string; payer: string; payerName: string | null } | null;
 }
@@ -83,6 +87,13 @@ export async function payLinkView(id: string): Promise<PayLinkView | null> {
     .orderBy(desc(orders.createdAt))
     .limit(1);
 
+  const [refunded] = paid
+    ? []
+    : await db()
+        .select({ id: orders.id })
+        .from(orders)
+        .where(and(eq(orders.payLinkId, id), isNotNull(orders.paidAt), inArray(orders.status, ["refunded", "reclaimed"])))
+        .limit(1);
   const [requesterId, payerId] = await Promise.all([
     link.requester ? identityFor(getAddress(link.requester)).catch(() => null) : null,
     paid ? identityFor(getAddress(paid.payer)).catch(() => null) : null,
@@ -102,6 +113,8 @@ export async function payLinkView(id: string): Promise<PayLinkView | null> {
     requester: link.requester ? getAddress(link.requester) : null,
     expiresAt: link.expiresAt.toISOString(),
     status: paid ? "paid" : expired ? "expired" : "open",
+    replacedBy: link.replacedBy ?? null,
+    refundedBefore: Boolean(refunded),
     payment: paid
       ? {
           orderId: paid.id,
@@ -115,3 +128,71 @@ export async function payLinkView(id: string): Promise<PayLinkView | null> {
 }
 
 export { QuoteError };
+
+/**
+ * The asker changed the bill before anyone paid (the in-chat card's Edit, S13b). The fresh link is made first, with the
+ * same checks as any link; only then is the old one closed, under its row lock and only if nobody holds a price for
+ * it or has a payment on the way (counting the grace a late payment still gets). If that fails, the fresh link is
+ * closed instead and the old one stays exactly as it was.
+ */
+export async function replacePayLink(
+  id: string,
+  changes: { recipient?: string; amountLocal?: number; planCode?: string; note?: string | null },
+): Promise<{ id: string; amountLocal: number }> {
+  const base = await payLinkLine(id);
+  const [link] = await db().select().from(payLinks).where(eq(payLinks.id, id)).limit(1);
+  if (!link) throw new QuoteError("link_closed", "This pay link doesn’t exist");
+
+  let serviceId = base.serviceId;
+  const service = serviceById(serviceId);
+  const recipient = changes.recipient?.replace(/\D/g, "") || base.recipient;
+  if (service && changes.recipient && (service.kind === "airtime" || service.kind === "data") && service.country === "NG") {
+    // A number on another network: airtime follows it; data plans belong to one network, so ask for a new plan.
+    const network = ngNetworkForPhone(recipient ?? "");
+    const current = serviceId.replace(/^ng-(airtime|data)-/, "");
+    if (network && network !== current) {
+      if (service.kind === "airtime") serviceId = `ng-airtime-${network}`;
+      else throw new QuoteError("bad_request", `That number is on ${network.toUpperCase()}. Ask again for a ${network.toUpperCase()} plan.`);
+    }
+  }
+  const line: QuoteLine & { note?: string } = {
+    ...base,
+    serviceId,
+    recipient,
+    // Phone bills text the number itself; keep any separate contact number the asker gave for meters and cards.
+    contactPhone: service?.recipient === "phone" ? recipient : base.contactPhone,
+    amountLocal: changes.amountLocal ?? base.amountLocal,
+    planCode: changes.planCode ?? base.planCode,
+    // Picking a new bouquet is a change, not a renewal.
+    subscriptionType: service?.kind === "tv" && changes.planCode ? "change" : base.subscriptionType,
+    note: changes.note === undefined ? (link.note ?? undefined) : (changes.note ?? undefined),
+  };
+  const fresh = await createPayLink(line, link.requester ? getAddress(link.requester) : null);
+
+  try {
+    await db().transaction(async (tx) => {
+      const [locked] = await tx.select({ expiresAt: payLinks.expiresAt }).from(payLinks).where(eq(payLinks.id, id)).for("update");
+      if (!locked || locked.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has closed");
+      const graceCutoff = new Date(Date.now() - QUOTE.expiryGraceSeconds * 1000);
+      const [busy] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.payLinkId, id),
+            or(
+              and(eq(orders.status, "quoted"), gt(orders.quoteExpiresAt, graceCutoff)),
+              notInArray(orders.status, ["quoted", "expired", "refunded", "reclaimed", "failed"]),
+            ),
+          ),
+        )
+        .limit(1);
+      if (busy) throw new QuoteError("link_closed", "Someone is paying this right now. Wait for them to finish.");
+      await tx.update(payLinks).set({ expiresAt: new Date(), replacedBy: fresh.id }).where(eq(payLinks.id, id));
+    });
+  } catch (error) {
+    await db().update(payLinks).set({ expiresAt: new Date() }).where(eq(payLinks.id, fresh.id));
+    throw error;
+  }
+  return fresh;
+}

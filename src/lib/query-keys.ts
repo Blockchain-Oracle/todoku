@@ -340,3 +340,20 @@ export const telegramQuery = (wallet: string | undefined, waiting: boolean) =>
     staleTime: 60_000,
     refetchInterval: waiting ? 2_000 : false,
   });
+
+export interface ConnectedApp {
+  id: string;
+  label: string;
+  connectedAt: string;
+  lastUsedAt: string | null;
+}
+
+/** AI apps connected to the signed-in wallet through Todoku's agent sign-in (S13b). */
+export const connectedAppsQuery = (wallet: string | undefined, signedIn: boolean) =>
+  queryOptions({
+    queryKey: ["connected-apps", wallet?.toLowerCase()],
+    queryFn: async () => (await getPrivateJson<{ apps: ConnectedApp[] }>("/api/account/connections")).apps,
+    enabled: Boolean(wallet) && signedIn,
+    retry: noRetryWhenSignedOut,
+    staleTime: 30_000,
+  });

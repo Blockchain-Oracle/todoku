@@ -520,7 +520,13 @@ async function quoteLines(input: {
     if (input.payLinkId) {
       // A pay link is paid by one person (C16): while someone else holds a live price for it or their payment is on
       // its way, nobody else gets one. The row lock makes two payers at the same instant take turns.
-      await tx.select({ id: payLinks.id }).from(payLinks).where(eq(payLinks.id, input.payLinkId)).for("update");
+      const [link] = await tx
+        .select({ expiresAt: payLinks.expiresAt })
+        .from(payLinks)
+        .where(eq(payLinks.id, input.payLinkId))
+        .for("update");
+      // Closed meanwhile (edited by the asker, or out of time): this price must not go out.
+      if (!link || link.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has closed");
       const [busy] = await tx
         .select({ id: orders.id })
         .from(orders)
@@ -646,7 +652,7 @@ async function quoteLines(input: {
 const PAID_LINK_STATUSES_EXCLUDED = ["quoted", "awaiting_payment", "expired", "refunded", "reclaimed"];
 
 /** A pay-for-me link's bill as a quote line (C16), refused once the link has expired or someone has paid it. */
-async function payLinkLine(id: string): Promise<QuoteLine> {
+export async function payLinkLine(id: string): Promise<QuoteLine> {
   const [link] = await db().select().from(payLinks).where(eq(payLinks.id, id)).limit(1);
   if (!link) throw new QuoteError("link_closed", "This pay link doesn’t exist");
   if (link.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has expired");

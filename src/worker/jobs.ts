@@ -5,6 +5,7 @@ import { publishFeedIfDue } from "@/server/rates/feed";
 import { accrueMissedRewards, payoutRewards } from "@/server/rewards";
 import { requery, vend } from "@/server/delivery";
 import { tendDrops } from "@/server/drops";
+import { purgeExpired } from "@/server/oauth/grants";
 import { notifyOps, notifyOrder, sendDueReminders } from "@/server/telegram/notices";
 import {
   type OperatorJob,
@@ -24,6 +25,7 @@ import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "
 
 const EVERY_MINUTE = "* * * * *";
 const EVERY_FIVE_MINUTES = "*/5 * * * *";
+const DAILY = "17 3 * * *";
 
 function logged<T>(name: string, fn: (data: T) => Promise<unknown>) {
   return async (jobs: { data: T }[]) => {
@@ -95,6 +97,7 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     QUEUES.telegramOps,
     logged(QUEUES.telegramOps, (d: TelegramOpsJob) => notifyOps(d).then((r) => r?.sent && { kind: d.kind, ...r })),
   );
+  await boss.work(QUEUES.oauthPurge, logged(QUEUES.oauthPurge, () => purgeExpired().then(() => null)));
   await boss.work(
     QUEUES.telegramReminders,
     logged(QUEUES.telegramReminders, () => sendDueReminders().then((r) => (r && (r.sent || r.moved) ? r : null))),
@@ -113,6 +116,7 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     await boss.schedule(name, EVERY_MINUTE);
   }
   await boss.schedule(QUEUES.feed, EVERY_FIVE_MINUTES);
+  await boss.schedule(QUEUES.oauthPurge, DAILY);
   // Recover anything a previous run left behind straight away, not a minute from now.
   await boss.send(QUEUES.sweep, {});
   await boss.send(QUEUES.feed, {});

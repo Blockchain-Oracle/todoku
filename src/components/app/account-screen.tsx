@@ -16,6 +16,7 @@ import { useConnectSheet } from "./connect-sheet";
 import { AddressAvatar, IdentityBadges, useIdentity } from "./identity";
 import { SavedManager } from "./saved-recipients";
 import { LoadError } from "./load-error";
+import { ConnectedAppsCard } from "./connected-apps-card";
 import { TelegramCard } from "./telegram-card";
 
 const QIE_ID_URL = "https://id.qie.digital/";
@@ -33,6 +34,7 @@ export function AccountScreen() {
           <WalletCard address={address} walletName={connector?.name ?? "Wallet"} />
           <QieIdCard address={address} />
           <TelegramCard />
+          <ConnectedAppsCard />
           <SavedManager />
         </>
       ) : (

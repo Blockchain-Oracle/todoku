@@ -31,6 +31,8 @@ export const KNOWN_SWITCHES = [
   { key: "asset:QIE", label: "Paying with QIE" },
   { key: "asset:QUSDC", label: "Paying with QUSDC" },
   { key: "surface:demo_line", label: "Gifts to the demo line" },
+  { key: "surface:mcp", label: "AI agents (the MCP endpoint)" },
+  { key: "surface:mcp_auth", label: "New AI app sign-ins" },
 ] as const;
 
 export interface OpsOrderRow {

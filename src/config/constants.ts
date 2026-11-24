@@ -381,8 +381,11 @@ export const TELEGRAM = {
 
 // ── Agent endpoint (C17) ──
 export const MCP = {
-  /** MCP requests per minute from one caller. */
-  requestsPerMinute: 60,
+  /**
+   * MCP requests per minute from one IP. Hosted chat apps (claude.ai, ChatGPT) call from shared IPs, and each open
+   * bill card checks its status every few seconds, so this is set for a crowd, not a person.
+   */
+  requestsPerMinute: 300,
   /** Provider name checks per minute from one caller. */
   verifyPerMinute: 10,
   /** Quotes (pay links or wallet transactions) per minute from one caller. */
@@ -394,6 +397,48 @@ export const MCP = {
   verifyPerMinuteAll: 60,
   /** Plans listed for one service. */
   plansShown: 60,
+  /** MCP requests per minute from one signed-in wallet (its own bucket, whatever IP the host calls from). */
+  requestsPerWalletPerMinute: 120,
+  /** Status checks per minute from one caller (open cards poll them), counted apart from everything else. */
+  statusChecksPerMinute: 600,
+  /** Everything from one IP per minute, before any token lookup or body read. */
+  ipCeilingPerMinute: 1_500,
+  /** Orders `my_orders` returns at most. */
+  myOrdersMax: 20,
+} as const;
+
+// ── Agent sign-in (OAuth for the MCP endpoint, S13b) ──
+export const OAUTH = {
+  /** The one scope: see this wallet's orders and saved numbers, and make pay links in its name. Never spending. */
+  scope: "account",
+  /** Time to finish signing in on the page. */
+  requestTtlSeconds: 10 * 60,
+  /** Time for the app to collect its code after the wallet signs. */
+  codeTtlSeconds: 60,
+  accessTtlSeconds: 60 * 60,
+  refreshTtlSeconds: 30 * 24 * 60 * 60,
+  /**
+   * Hosts whose client metadata documents we fetch, matched exactly (Claude, Claude Code, ChatGPT and Codex publish
+   * theirs there). Each group is one company: an app's codes may only go back to its own group's sites, or to the
+   * user's own computer.
+   */
+  cimdHostGroups: [
+    ["claude.ai", "claude.com"],
+    ["chatgpt.com"],
+  ],
+  /** Limits on fetching a client metadata document. */
+  cimdMaxBytes: 5_120,
+  cimdTimeoutMs: 5_000,
+  /** Refetch a cached client metadata document after this long. */
+  cimdCacheSeconds: 24 * 60 * 60,
+  /** A refresh token used again within this long of its first use is a race between two calls, not a leak. */
+  refreshReuseGraceSeconds: 30,
+  /** Registered apps that never connected anyone are forgotten after this long. */
+  unusedClientDays: 30,
+  /** New dynamically registered clients per IP per hour. */
+  registrationsPerIpPerHour: 10,
+  /** Sign-in page and token calls per IP per minute. */
+  requestsPerIpPerMinute: 60,
 } as const;
 
 export const LOAN = {

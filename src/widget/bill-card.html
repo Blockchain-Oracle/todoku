@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Todoku bill</title>
+<style>
+/* Todoku's tokens (src/app/globals.css), light by default; the host's theme flips them through data-theme. */
+:root{
+  --bg:#ffffff;--fg:#161617;--body:#454340;--mute:#66635e;--line:#ddd7cc;--soft:#f2efe9;--chip:#ece8e0;
+  --live:#ff5a1f;--done:#1e7a4e;--done-soft:#dbe9d4;--refund:#2f5da8;--refund-soft:#dce5f2;--warn:#5a3d00;--warn-soft:#f6e3b4;
+  --btn:#161617;--btn-fg:#f2efe9;
+  --font:var(--font-sans,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#1c1c1a;--fg:#f2efe9;--body:#bfbab2;--mute:#a29e97;--line:#2e2d2a;--soft:#22211f;--chip:#262522;
+  --live:#ff6a33;--done:#5bc18a;--done-soft:#1f2e25;--refund:#8fb0e6;--refund-soft:#1e2633;--warn:#f2d58c;--warn-soft:#3a3020;
+  --btn:#f2efe9;--btn-fg:#141413;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1c1c1a;--fg:#f2efe9;--body:#bfbab2;--mute:#a29e97;--line:#2e2d2a;--soft:#22211f;--chip:#262522;
+  --live:#ff6a33;--done:#5bc18a;--done-soft:#1f2e25;--refund:#8fb0e6;--refund-soft:#1e2633;--warn:#f2d58c;--warn-soft:#3a3020;
+  --btn:#f2efe9;--btn-fg:#141413;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent}
+body{font:14px/1.45 var(--font);color:var(--fg);-webkit-font-smoothing:antialiased;padding:2px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px;max-width:560px;animation:enter .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.head{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:50%;background:#fff;object-fit:contain;flex:none;box-shadow:0 0 0 1px var(--line)}
+.mono{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--chip);font-weight:650;color:var(--fg)}
+.who{min-width:0;flex:1}
+.name{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kind{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--chip);color:var(--body);font-size:11px;font-weight:600;vertical-align:2px}
+.sub{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark{width:26px;height:26px;flex:none;border-radius:7px}
+.amount{font-size:30px;line-height:1.1;font-weight:680;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.plan{color:var(--body);font-size:13px;margin-top:2px}
+.note{margin:0;padding:8px 12px;border-radius:12px;background:var(--soft);color:var(--body);font-size:13px}
+/* Three steps, after the 21st.dev Order Status Card timeline, laid flat to keep the card short. */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.steps li{display:grid;gap:6px;font-size:12px;color:var(--mute)}
+.steps li::before{content:"";height:4px;border-radius:4px;background:var(--line)}
+.steps li.done{color:var(--fg)}.steps li.done::before{background:var(--done)}
+.steps li.now{color:var(--fg);font-weight:600}.steps li.now::before{background:linear-gradient(90deg,var(--live) 0 50%,var(--line) 50%);background-size:200% 100%;animation:run 1.4s linear infinite}
+.refund .steps li.done:last-child::before,.refund .steps li.now:last-child::before{background:var(--refund)}
+@keyframes run{from{background-position:100% 0}to{background-position:0 0}}
+.status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:13px;background:var(--chip);color:var(--fg)}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.live .pill{color:var(--live)}.live .pill i{animation:pulse 1.4s ease-in-out infinite}
+.ok .pill{background:var(--done-soft);color:var(--done)}
+.refund .pill{background:var(--refund-soft);color:var(--refund)}
+.slow .pill{background:var(--warn-soft);color:var(--warn)}
+@keyframes pulse{50%{opacity:.35}}
+.detail{color:var(--mute);font-size:13px}
+.pay{display:flex;gap:14px;align-items:center;padding:12px;border-radius:14px;background:var(--soft)}
+.qr{flex:none;width:132px;height:132px;padding:8px;border-radius:12px;background:#fff}
+.qr svg{display:block;width:100%;height:100%}
+.pay-side{display:grid;gap:10px;min-width:0}
+.pay-side p{margin:0;color:var(--body);font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;transition:transform .12s ease,opacity .12s ease}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btn-fg)}
+.ghost{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.link{font-size:12px;color:var(--mute);word-break:break-all;user-select:all}
+.tick{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--done);color:var(--bg);animation:pop .4s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+/* Edit: change the bill before anyone pays. */
+.text-btn{margin-left:auto;min-height:32px;padding:0 10px;border-radius:999px;background:transparent;color:var(--body);display:inline-flex;align-items:center;gap:6px;font-size:13px;box-shadow:inset 0 0 0 1px var(--line)}
+.text-btn:hover{color:var(--fg)}
+.flash{font-size:12px;font-weight:600;color:var(--done);animation:enter .25s ease both}
+.edit{display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--soft);animation:enter .25s ease both}
+.field{display:grid;gap:6px;font-size:12px;font-weight:600;color:var(--body)}
+.field input,.field select{font:inherit;font-size:15px;font-weight:500;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;width:100%;outline:none;transition:border-color .12s ease,box-shadow .12s ease}
+.field input:focus,.field select:focus{border-color:var(--fg);box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 22%,transparent)}
+.field input::placeholder{color:var(--mute)}
+.money{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding-left:12px}
+.money:focus-within{border-color:var(--fg);box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 22%,transparent)}
+.money b{font-size:20px;font-weight:650;color:var(--mute)}
+.money input{border:0;box-shadow:none!important;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;background:transparent;padding-left:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:-4px}
+.chip{min-height:34px;padding:0 12px;border-radius:999px;background:var(--bg);color:var(--fg);font-size:13px;font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.chip.on{background:var(--btn);color:var(--btn-fg);box-shadow:none}
+.form-error{margin:0;min-height:0;color:#c2412d;font-size:13px}
+.form-error:empty{display:none}
+.hint{margin:0;color:var(--mute);font-size:12px}
+button[disabled]{opacity:.55;cursor:default}
+.skeleton{display:grid;gap:12px}.skeleton div{height:14px;border-radius:7px;background:var(--chip);animation:pulse 1.4s ease-in-out infinite}
+.error{color:var(--body)}
+@media (max-width:400px){.pay{flex-direction:column;align-items:stretch}.qr{margin:0 auto;width:168px;height:168px}.actions button{flex:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="root" aria-live="polite"><article class="card"><div class="skeleton"><div style="width:55%"></div><div style="width:35%;height:28px"></div><div></div></div></article></main>
+<script type="module">/*__BUNDLE__*/</script>
+</body>
+</html>

@@ -51,3 +51,6 @@ contracts/broadcast/*/31337
 # Local development chain (anvil runs with QIE testnet's chain id 1983); real testnet deploys are recorded in the docs
 contracts/broadcast/*/1983
 .taste-skill/
+
+# the bundled MCP Apps card (scripts/build-widget.mjs)
+/src/server/mcp/generated/

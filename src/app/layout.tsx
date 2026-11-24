@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(clientEnv.NEXT_PUBLIC_APP_URL),
   title: { default: "Todoku", template: "%s · Todoku" },
   description: "Pay airtime, data, electricity and TV with QIE. If it doesn’t arrive, your money comes back on its own.",
-  icons: { icon: "/favicon.ico" },
+  // favicon.ico, icon.png and apple-icon.png in this folder become the site icons (also what favicon lookups find).
 };
 
 export const viewport: Viewport = {
