@@ -405,8 +405,8 @@ export interface RecordNumbers {
   deliveredRate: number | null;
   deliverP50: number | null;
   refundP50: number | null;
+  refundP90: number | null;
   matches: boolean;
-  referenceRefundHours: number;
 }
 
 function ago(iso: string, now: number): string {
@@ -451,7 +451,7 @@ export function RecordSection({
         {
           label: "Median refund",
           value: formatDuration(numbers.refundP50),
-          note: `${numbers.referenceRefundHours} h on the app we measured`,
+          note: numbers.refundP90 !== null ? `9 in 10 within ${formatDuration(numbers.refundP90)}` : undefined,
         },
         {
           label: "Matches the escrow’s events",

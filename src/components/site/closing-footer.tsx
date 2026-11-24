@@ -25,6 +25,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
       { href: "/#how", label: "How it works" },
       { href: "/scorecard", label: "Scorecard" },
       { href: "/docs", label: "Docs" },
+      { href: "/deck", label: "The deck" },
       { href: "/app/try", label: "Try it with ₦100" },
       { href: "/app/rewards", label: "QIE back and invites" },
     ],

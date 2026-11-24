@@ -324,8 +324,6 @@ export const SCORECARD = {
   revalidateSeconds: 60,
   /** Days in the trend chart. */
   trendDays: 30,
-  /** The published reference bar: AbaPay's median refund on Celo, measured from its contract's events. */
-  referenceMedianRefundHours: 1.4,
 } as const;
 
 // ── Naira rate feed on QIE (C18, add-on 10) ──────────────────────────────────────────────────────

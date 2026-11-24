@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- Todoku demo video cover. Render: node .github/assets/render-banner.mjs -->
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Funnel+Display:wght@600&amp;family=Funnel+Sans:wght@500&amp;display=block');
+      .display { font-family: 'Funnel Display', sans-serif; font-weight: 600; }
+      .body { font-family: 'Funnel Sans', sans-serif; font-weight: 500; }
+    </style>
+    <pattern id="px" width="22" height="22" patternUnits="userSpaceOnUse"><rect x="8" y="8" width="6" height="6" fill="#ff8a57" /></pattern>
+    <radialGradient id="glow" cx="0.5" cy="1.08" r="0.8">
+      <stop offset="0" stop-color="#ff6a33" stop-opacity="0.6" />
+      <stop offset="0.45" stop-color="#c2410c" stop-opacity="0.22" />
+      <stop offset="1" stop-color="#161617" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="fieldMask" cx="0.5" cy="1" r="0.9">
+      <stop offset="0" stop-color="#fff" /><stop offset="0.6" stop-color="#fff" stop-opacity="0.45" /><stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </radialGradient>
+    <mask id="field"><rect width="1920" height="1080" fill="url(#fieldMask)" /></mask>
+    <clipPath id="s1"><rect x="1080" y="232" width="360" height="779" rx="36" /></clipPath>
+    <clipPath id="s2"><rect x="1474" y="172" width="360" height="779" rx="36" /></clipPath>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="24" stdDeviation="32" flood-color="#000" flood-opacity="0.55" /></filter>
+  </defs>
+  <rect width="1920" height="1080" fill="#161617" />
+  <rect width="1920" height="1080" fill="url(#glow)" />
+  <rect width="1920" height="1080" fill="url(#px)" mask="url(#field)" opacity="0.5" />
+
+  <text x="120" y="170" class="display" font-size="64" letter-spacing="-2.4" fill="#f6efe6">todoku</text>
+  <circle cx="334" cy="124" r="9" fill="#ff5a1f" />
+
+  <text class="display" font-size="92" letter-spacing="-3.5" fill="#f6efe6">
+    <tspan x="114" y="420">One bill delivered.</tspan>
+    <tspan x="114" y="520">One refunded</tspan>
+    <tspan x="114" y="620">in seconds.</tspan>
+  </text>
+  <text x="118" y="712" class="body" font-size="34" fill="#b9aea4">Paid with QIE, held by an escrow on QIE.</text>
+
+  <!-- Play button -->
+  <g transform="translate(118 790)">
+    <rect width="470" height="112" rx="56" fill="#ff6a33" />
+    <circle cx="56" cy="56" r="38" fill="#161617" />
+    <path d="M44 34 L44 78 L80 56 Z" fill="#ff8a57" />
+    <text x="116" y="69" class="display" font-size="38" fill="#161617">Watch the demo</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="1068" y="220" width="384" height="803" rx="48" fill="#0b0b0c" />
+    <image x="1080" y="232" width="360" height="779" preserveAspectRatio="xMidYMin slice" clip-path="url(#s1)" href="../../public/docs/shots/phone/order-delivered.webp" />
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="1462" y="160" width="384" height="803" rx="48" fill="#0b0b0c" />
+    <image x="1474" y="172" width="360" height="779" preserveAspectRatio="xMidYMin slice" clip-path="url(#s2)" href="../../public/docs/shots/phone/order-refunded.webp" />
+  </g>
+</svg>

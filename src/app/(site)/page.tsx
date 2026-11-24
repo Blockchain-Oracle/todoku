@@ -10,7 +10,6 @@ import { Moments } from "@/components/landing/moments";
 import { PayWindow } from "@/components/landing/pay-window";
 import { BuiltOnQie, Drops, Faq, How, RecordSection, Rewards, Shops, Statement } from "@/components/landing/sections";
 import { PayHeroStats } from "@/components/ui/pay-hero";
-import { SCORECARD } from "@/config/constants";
 import { SERVICES, serviceById } from "@/config/services";
 import { formatDuration, formatNaira } from "@/lib/format";
 import { recentOutcomes } from "@/server/landing";
@@ -131,7 +130,7 @@ async function LiveRecord() {
               deliverP50: s.times.deliverP50,
               refundP50: s.times.refundP50,
               matches: s.reconciliation.matches,
-              referenceRefundHours: SCORECARD.referenceMedianRefundHours,
+              refundP90: s.times.refundP90,
             }
           : null
       }

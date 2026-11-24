@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   // Link previews (receipts, pay links, the landing) need absolute image URLs on the real site, not localhost.
   metadataBase: new URL(clientEnv.NEXT_PUBLIC_APP_URL),
   title: { default: "Todoku", template: "%s · Todoku" },
-  description: "Pay airtime, data, electricity and TV with QIE. If it doesn’t arrive, your money comes back on its own.",
+  description: "Buy Nigerian airtime, data, power and TV with QIE. Delivered, or your money back.",
   // favicon.ico, icon.png and apple-icon.png in this folder become the site icons (also what favicon lookups find).
 };
 

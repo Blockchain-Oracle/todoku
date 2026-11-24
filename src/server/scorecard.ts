@@ -60,7 +60,6 @@ export interface Scorecard {
     matches: boolean;
   };
   feed: { address: string; url: string; ngnPerUsd: number; updatedAt: string; round: number } | null;
-  referenceMedianRefundHours: number;
 }
 
 function rows<T>(result: { rows: unknown[] }): T[] {
@@ -236,6 +235,5 @@ export async function scorecard(): Promise<Scorecard> {
         dbC.released === chainC.released && dbC.refunded === chainC.refunded && dbC.reclaimed === chainC.reclaimed,
     },
     feed,
-    referenceMedianRefundHours: SCORECARD.referenceMedianRefundHours,
   };
 }

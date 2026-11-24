@@ -66,7 +66,7 @@ async function ScorecardBody() {
         <Stat
           label="Time to refund"
           value={formatDuration(s.times.refundP50)}
-          note={`Reference: ${s.referenceMedianRefundHours} h (AbaPay on Celo)`}
+          note={s.times.refundP90 !== null ? `9 in 10 within ${formatDuration(s.times.refundP90)}` : "Median, back on QIE"}
         />
         <Stat
           label="Orders paid"
@@ -280,10 +280,6 @@ function HowToRead() {
           <span className="font-semibold text-foreground">Time to deliver</span> runs from the moment the payment lands on QIE
           to the moment the provider confirms delivery. <span className="font-semibold text-foreground">Time to refund</span>{" "}
           runs to the refund transaction. Both are medians; &ldquo;9 in 10&rdquo; is the 90th percentile.
-        </li>
-        <li>
-          <span className="font-semibold text-foreground">The reference</span> is AbaPay’s median refund time on Celo,
-          1.4 hours, which we measured from its contract’s events. It is there to show what &ldquo;fast&rdquo; means.
         </li>
         <li>No phone, meter or card number is shown here, only counts, times and amounts.</li>
         <li>

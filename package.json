@@ -2,6 +2,7 @@
   "name": "todoku",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "node scripts/build-widget.mjs && next dev -p 3010",
     "dev:worker": "tsx --env-file=.env.local src/worker/main.ts",
