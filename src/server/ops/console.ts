@@ -193,14 +193,20 @@ export async function opsOverview() {
 
 export type OpsOverview = Awaited<ReturnType<typeof opsOverview>>;
 
+/**
+ * Flip a kill switch. Payers read the reason under "Paused for a moment", so it never names the operator's wallet;
+ * who flipped it goes to the server log instead.
+ */
 export async function setSwitch(key: string, enabled: boolean, reason: string | null, operator: string): Promise<void> {
+  const text = enabled ? (reason ?? "Paused by the Todoku team") : null;
   await db()
     .insert(killSwitches)
-    .values({ key, enabled, reason: enabled ? (reason ?? `Paused by ${operator}`) : null, automatic: false })
+    .values({ key, enabled, reason: text, automatic: false })
     .onConflictDoUpdate({
       target: killSwitches.key,
-      set: { enabled, reason: enabled ? (reason ?? `Paused by ${operator}`) : null, automatic: false, updatedAt: new Date() },
+      set: { enabled, reason: text, automatic: false, updatedAt: new Date() },
     });
+  console.info(`[ops] ${key} ${enabled ? "paused" : "running"} by ${operator}`);
 }
 
 export class OpsActionError extends Error {}

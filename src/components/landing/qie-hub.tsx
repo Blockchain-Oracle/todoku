@@ -83,7 +83,7 @@ export function QieHub() {
           <div>
             <h3 className="text-xl font-semibold tracking-[-0.02em]">The Todoku escrow</h3>
             <p className="mt-1 text-[13px] opacity-75">
-              A contract on <span translate="no">QIE</span> mainnet, chain 1990
+              A contract for <span translate="no">QIE</span> mainnet, chain 1990
             </p>
           </div>
         </div>

@@ -33,7 +33,8 @@ export const metadata: Metadata = {
     "Buy Nigerian airtime, data, electricity, TV and exam PINs with QIE. An escrow on QIE holds each payment until the bill arrives, and refunds it if it doesn’t.",
 };
 
-const BILLERS = SERVICES.filter((s) => s.country === "NG").length;
+// Each Nigerian biller once: data is sold by the same four networks as airtime (4 networks, 12 DisCos, 4 TV, 2 exams).
+const BILLERS = SERVICES.filter((s) => s.country === "NG" && s.kind !== "data").length;
 
 async function nairaPerQie(): Promise<number | null> {
   const [rate, qie] = await Promise.all([currentRate("NGN").catch(() => null), qiePerUsd().catch(() => null)]);
@@ -50,7 +51,7 @@ function qieText(naira: number, perQie: number | null): string | null {
 async function RateBadge() {
   await connection();
   const perQie = await nairaPerQie();
-  if (!perQie) return <>Live on QIE mainnet</>;
+  if (!perQie) return <>Built on QIE</>;
   return <>1 QIE = {formatNaira(perQie, { kobo: perQie < 100 })} today</>;
 }
 
@@ -145,7 +146,7 @@ export default function Landing() {
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('m-enter')" }} />
       <Hero
         badge={
-          <Suspense fallback="Live on QIE mainnet">
+          <Suspense fallback="Built on QIE">
             <RateBadge />
           </Suspense>
         }

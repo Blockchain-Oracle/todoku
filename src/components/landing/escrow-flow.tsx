@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The money's path, drawn (Magic UI's Animated Beam, 21st.dev dillionverma/animated-beam): QIE leaves the wallet,
- * QIEDEX swaps it into exact QUSDC inside the escrow on QIE, the escrow pays for the bill, and the delivery beam
+ * QIEDEX swaps it into exact QUSDC inside the escrow on QIE, Todoku delivers the bill, the escrow releases on delivery, and the delivery beam
  * reaches the phone or meter. A blue beam runs back to the wallet: the refund path. The pulses run twice when the
  * diagram is drawn and again when you point at it (tasteskill: a loop runs its rounds, then rests; restarts on hover).
  */
@@ -73,7 +73,7 @@ export function EscrowFlow() {
       className="relative mx-auto flex w-full max-w-4xl items-start justify-between px-1 pb-32 pt-10 sm:px-6 sm:pb-40"
       onPointerEnter={() => setPlay((n) => n + 1)}
       role="img"
-      aria-label="QIE goes from your wallet into the Todoku escrow on QIE, swapped to QUSDC on QIEDEX. The escrow pays for the bill and the airtime, token or subscription reaches the phone, meter or card. If the bill fails, the money goes back to your wallet."
+      aria-label="QIE goes from your wallet into the Todoku escrow on QIE, swapped to QUSDC on QIEDEX. The airtime, token or subscription reaches the phone, meter or card, and only then does the escrow release the payment to Todoku. If the bill fails, the money goes back to your wallet."
     >
       <Node nodeRef={wallet} label="Your wallet">
         <img src="/logos/qie-wallet.png" alt="" width={56} height={56} loading="lazy" decoding="async" className="size-10 object-contain sm:size-14" />

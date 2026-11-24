@@ -34,12 +34,10 @@ import { LoadError } from "../load-error";
 
 const AMOUNTS = [100, 200, 500, 1_000];
 const PEOPLE = [10, 25, 50, 100];
-const DURATIONS = [
-  { hours: 6, label: "6 hours" },
-  { hours: 24, label: "1 day" },
-  { hours: 72, label: "3 days" },
-  { hours: 168, label: "7 days" },
-];
+const DURATIONS = DROP.offeredHours.map((hours) => ({
+  hours,
+  label: hours < 24 ? `${hours} hours` : hours === 24 ? "1 day" : `${hours / 24} days`,
+}));
 const NETWORKS = ["mtn", "airtel", "glo", "9mobile"] as const;
 
 function Chip({ active, onClick, children, className }: { active: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {

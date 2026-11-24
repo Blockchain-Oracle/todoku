@@ -263,9 +263,10 @@ function Dashboard({ profile }: { profile: AgentProfile }) {
   const [selling, setSelling] = useState(false);
   const [editing, setEditing] = useState(false);
 
+  // One column on phones that may shrink to the screen (an auto track grew to its widest child, wider than a phone).
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
-      <div className="space-y-4">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
+      <div className="min-w-0 space-y-4">
       <ShopCard profile={profile} onEdit={() => setEditing(true)} />
 
       {!profile.selling ? (
@@ -318,7 +319,7 @@ function Dashboard({ profile }: { profile: AgentProfile }) {
       ) : null}
       </div>
 
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
       {dashboard.isPending ? (
         <div className="space-y-3">
           <Skeleton className="h-52 w-full rounded-3xl" />

@@ -84,7 +84,7 @@ export function How() {
     },
     {
       title: "Held on QIE",
-      body: "The escrow can only pay the biller or refund you.",
+      body: "The escrow only pays Todoku once the bill arrives. Otherwise it refunds you.",
     },
     {
       title: "Delivered, or refunded",
@@ -95,8 +95,8 @@ export function How() {
     <Section id="how" phoneScreens={2}>
       <Head title="Your money waits in an escrow on QIE, not in our account.">
         <p>
-          Anyone can watch it on the explorer: held, then paid to the biller or
-          sent back to you.
+          Anyone can watch it on the explorer: held, then released once the bill
+          arrives, or sent back to you.
         </p>
       </Head>
       <div className="mt-10 grid flex-1 items-start gap-8 lg:mt-12 lg:grid-cols-12 lg:gap-6">
@@ -331,11 +331,11 @@ export function Drops() {
             </div>
             <div>
               <dt className="lp-label">Runs for</dt>
-              <dd className="mt-0.5 font-semibold">{`${DROP.minHours} hour to ${DROP.maxDays} days`}</dd>
+              <dd className="mt-0.5 font-semibold">{`${DROP.offeredHours[0]} hours to ${DROP.maxDays} days`}</dd>
             </div>
             <div>
               <dt className="lp-label">Who can claim</dt>
-              <dd className="mt-0.5 font-semibold">Anyone, or QIE IDs</dd>
+              <dd className="mt-0.5 font-semibold">Anyone, or verified QIE IDs</dd>
             </div>
           </dl>
         </StepCard>
@@ -362,7 +362,7 @@ export function Drops() {
         <StepCard
           n={3}
           title="Each person claims"
-          body="Their own number and one signature. No gas, no app."
+          body="Their own number and one wallet signature. No gas, no sign-up."
         >
           <div className="flex h-full flex-col justify-center">
             <div className="mb-4 flex -space-x-1.5">
@@ -731,11 +731,11 @@ export function Faq() {
     },
     {
       q: "What does it cost?",
-      a: "The bill’s face value. Todoku is paid from the provider’s commission, and the swap is shown before you pay.",
+      a: "The bill’s face value plus about 1%: Todoku prices QUSDC 1% under the market rate. That and the provider’s commission are how Todoku is paid. Paying in QIE adds the swap’s cost, shown before you pay.",
     },
     {
       q: "Who holds my money while it’s on its way?",
-      a: "A contract on QIE. It can only pay the bill, refund you, or let you take it back.",
+      a: "A contract on QIE. It can only release it to Todoku once the bill arrives, refund you, or let you take it back.",
     },
     {
       q: "Which bills can I pay?",

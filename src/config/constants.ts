@@ -249,6 +249,8 @@ export const DROP = {
   /** How long a drop runs. Short on purpose: the per-claim price is fixed at funding (D37). */
   minHours: 1,
   maxDays: 7,
+  /** The run lengths the New drop screen offers (the server accepts any length from minHours to maxDays). */
+  offeredHours: [6, 24, 72, 168],
   titleMax: 40,
   messageMax: 140,
   /** A claim signature is good for this long after it was made. */

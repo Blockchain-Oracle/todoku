@@ -48,7 +48,8 @@ export async function assertNotPaused(keys: string[]): Promise<void> {
     .from(killSwitches)
     .where(and(inArray(killSwitches.key, keys), eq(killSwitches.enabled, true)))
     .limit(1);
-  if (rows.length) throw new GuardError("paused", rows[0].reason ?? `${rows[0].key} is paused`);
+  // The reason is shown to payers; without one, a plain line rather than the internal switch name.
+  if (rows.length) throw new GuardError("paused", rows[0].reason ?? "This part of Todoku is paused right now");
 }
 
 /** Naira (or local currency) already promised to orders that have not finished vending. */

@@ -186,7 +186,7 @@ function Invite({ data }: { data: RewardsSummary }) {
             Invite friends, earn {qieSymbol}
           </h2>
           <p className="text-sm text-muted-foreground">
-            After a friend’s first bill arrives, you get {share}% of what Todoku earns on every bill they pay.
+            After a friend’s first bill arrives, you get {share}% of what Todoku earns on their bills for {REWARDS.referralWindowDays} days.
           </p>
         </div>
         <Gift className="size-5 shrink-0 text-success-ink" />

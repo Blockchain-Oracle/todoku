@@ -84,7 +84,7 @@ export function ClosingFooter() {
           </div>
           <div className="flex flex-col gap-2 border-t border-border pt-5 text-[13px] text-muted-foreground md:flex-row md:justify-between">
             <p>
-              © 2026 Todoku · Built on <span translate="no">QIE</span> mainnet
+              © 2026 Todoku · Built on <span translate="no">QIE</span>
             </p>
             <p>Operator and biller names and logos belong to their owners.</p>
           </div>
