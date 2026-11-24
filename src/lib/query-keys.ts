@@ -357,3 +357,31 @@ export const connectedAppsQuery = (wallet: string | undefined, signedIn: boolean
     retry: noRetryWhenSignedOut,
     staleTime: 30_000,
   });
+
+export interface AbroadInfo {
+  open: boolean;
+  countries: {
+    code: "KE" | "GH";
+    name: string;
+    currency: string;
+    dial: string;
+    carriers: { serviceId: string; name: string; shortName: string; logo: string | null }[];
+  }[];
+}
+
+/** Airtime abroad (S14): whether it's open here, and its countries and carriers. */
+export const abroadQuery = () =>
+  queryOptions({
+    queryKey: ["abroad"],
+    queryFn: () => getJson<AbroadInfo>("/api/abroad"),
+    staleTime: 60_000,
+  });
+
+/** A carrier's live limits from Fonbnk (smallest, largest, step). */
+export const abroadLimitsQuery = (serviceId: string | null) =>
+  queryOptions({
+    queryKey: ["abroad-limits", serviceId],
+    queryFn: async () => (await getJson<{ limits: { min: number; max: number; step: number } }>(`/api/abroad?serviceId=${serviceId}`)).limits,
+    enabled: Boolean(serviceId),
+    staleTime: 5 * 60_000,
+  });

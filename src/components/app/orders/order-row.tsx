@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
-import { formatNaira } from "@/lib/format";
+import { formatLocal } from "@/lib/format";
 import { orderTitle, planLabel, statusLabel, type Tone } from "@/lib/order-copy";
 import { cn } from "@/lib/utils";
 import type { HistoryItem } from "@/server/orders/history";
@@ -63,7 +63,7 @@ export function OrderRow({ item, when = "time" }: { item: HistoryItem; when?: "t
       </span>
       <span className="flex flex-col items-end gap-1">
         <span className={cn("amount font-semibold", returned && "text-muted-foreground line-through decoration-1")}>
-          {formatNaira(item.amountLocal)}
+          {formatLocal(item.amountLocal, item.currency)}
         </span>
         <StatusPill status={item.status} />
       </span>

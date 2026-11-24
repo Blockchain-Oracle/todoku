@@ -2,7 +2,7 @@
 import { ArrowUpRight, Check, Clock, RotateCcw } from "lucide-react";
 import { formatUnits } from "viem";
 
-import { formatNaira } from "@/lib/format";
+import { formatLocal } from "@/lib/format";
 import { SETTLEMENT_LABEL, orderDetail, orderLine, settlement, statusLabel } from "@/lib/order-copy";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
@@ -88,7 +88,7 @@ export function ReceiptTicket({
         <div className="mt-6 flex items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="amount font-display text-[3.1rem] font-semibold leading-none tracking-[-0.055em]">
-              {formatNaira(view.amountLocal)}
+              {formatLocal(view.amountLocal, view.currency)}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">{orderLine(view)}</p>
           </div>

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { ImageResponse } from "next/og";
 
-import { formatNaira } from "@/lib/format";
+import { formatLocal } from "@/lib/format";
 import { googleFont } from "@/lib/og-fonts";
 import { orderLine, statusLabel } from "@/lib/order-copy";
 import { orderByReceiptSlug } from "@/server/orders/transition";
@@ -41,7 +41,7 @@ export default async function ReceiptImage({ params }: { params: Promise<{ slug:
         : { background: "#e9e4da", color: "#161617" };
   const logo = view ? await logoDataUrl(view.service.logo) : null;
 
-  const amount = view ? formatNaira(view.amountLocal) : "Receipt";
+  const amount = view ? formatLocal(view.amountLocal, view.currency) : "Receipt";
   const line = view ? orderLine(view) : "Not found";
   const footLeft = "Paid with QIE · held in an escrow on QIE";
   const footRight = "Arrives, or comes back.";

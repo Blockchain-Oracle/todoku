@@ -16,7 +16,7 @@ import {
   type VendJob,
   ensureQueues,
 } from "@/server/jobs/queues";
-import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "@/server/system/timed";
+import { checkSolvency, expireQuotes, refreshFloat, refreshFonbnkFloat, refreshRates, sweep } from "@/server/system/timed";
 
 /**
  * Worker queues: concurrency per the plan (vend 4, requery 4, operator 1) and the timed jobs.
@@ -65,7 +65,7 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   await boss.work(QUEUES.expireQuotes, logged(QUEUES.expireQuotes, () => expireQuotes().then((n) => ({ expired: n }))));
   await boss.work(QUEUES.sweep, logged(QUEUES.sweep, () => sweep()));
   await boss.work(QUEUES.rates, logged(QUEUES.rates, () => refreshRates()));
-  await boss.work(QUEUES.float, logged(QUEUES.float, () => refreshFloat().then(() => null)));
+  await boss.work(QUEUES.float, logged(QUEUES.float, () => Promise.all([refreshFloat(), refreshFonbnkFloat()]).then(() => null)));
   await boss.work(QUEUES.solvency, logged(QUEUES.solvency, () => checkSolvency().then(() => null)));
 
   await boss.work(QUEUES.feed, logged(QUEUES.feed, () => publishFeedIfDue().then((r) => (r.published ? r : null))));

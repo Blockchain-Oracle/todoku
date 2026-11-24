@@ -17,8 +17,10 @@ import { isCompleteRecipient, recipientDigits } from "@/lib/bills";
 import { isNgPhoneService, normalizeNgPhone, isValidNgPhone } from "@/lib/phone";
 import { agentState, resolveShop } from "@/server/agents";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
+import { FONBNK_COUNTRIES, airtimeCost, airtimeLimits, isFonbnkCountry, normalizeIntlPhone } from "@/server/providers/fonbnk/airtime";
+import { isFonbnkConfigured } from "@/server/providers/fonbnk/client";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
-import { type RateCurrency, currentRate, localToMicroQusdc } from "@/server/rates";
+import { type RateCurrency, currentRate, localToMicroQusdc, rateFromCost } from "@/server/rates";
 import { localToQieWei, qiePerUsd } from "@/server/rates/qie";
 import { type Tier, cashbackLocal, commissionLocal, tierFor } from "@/server/rewards/math";
 import { canBeReferred, resolveRef } from "@/server/rewards/referral";
@@ -87,6 +89,7 @@ export type QuoteErrorCode =
   | "recipient_not_found"
   | "cannot_vend"
   | "below_minimum"
+  | "above_maximum"
   | "provider_unavailable"
   | "rate_unavailable"
   | "price_unavailable"
@@ -113,6 +116,7 @@ export const QUOTE_ERROR_STATUS: Record<string, number> = {
   recipient_not_found: 422,
   cannot_vend: 422,
   below_minimum: 422,
+  above_maximum: 422,
   over_order_cap: 422,
   over_daily_cap: 422,
   possible_duplicate: 409,
@@ -260,6 +264,7 @@ export async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asse
   if (service.provider === "vtpass" && !isVtpassConfigured() && env.APP_ENV !== "development") {
     throw new QuoteError("not_configured", "This service isn’t open yet");
   }
+  if (service.provider === "fonbnk") return prepareFonbnkLine(service, line, ctx);
 
   // One canonical form per recipient, whatever the surface sent (+234…, spaces, dashes), so the repeat and in-flight
   // checks see the same number every time.
@@ -354,6 +359,46 @@ export async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asse
   };
 }
 
+/** Airtime outside Nigeria (S14): an international number, and an amount inside Fonbnk's live limits for the carrier. */
+async function prepareFonbnkLine(
+  service: ServiceEntry,
+  line: QuoteLine,
+  ctx: { surface: Surface; payer: Address },
+): Promise<PreparedLine> {
+  if (!isFonbnkConfigured()) throw new QuoteError("not_configured", "This service isn’t open yet");
+  if (!isFonbnkCountry(service.country)) throw new QuoteError("unknown_service", "Unknown service");
+  const country = FONBNK_COUNTRIES[service.country];
+  const recipient = normalizeIntlPhone(service.country, line.recipient ?? "");
+  if (!recipient) throw new QuoteError("bad_request", `Enter a valid ${country.people} mobile number`);
+  const amountLocal = Math.round(Number(line.amountLocal) * 100) / 100;
+  if (!Number.isFinite(amountLocal) || amountLocal <= 0) throw new QuoteError("bad_request", "Enter an amount");
+  let limits: { min: number; max: number };
+  try {
+    limits = await airtimeLimits(service);
+  } catch {
+    throw new QuoteError("provider_unavailable", "Can’t price this right now");
+  }
+  const money = (n: number) => `${country.currency} ${n.toLocaleString("en-US")}`;
+  if (amountLocal < limits.min) throw new QuoteError("below_minimum", `The minimum for ${service.name} is ${money(limits.min)}`);
+  if (amountLocal > limits.max) throw new QuoteError("above_maximum", `The most for ${service.name} is ${money(limits.max)}`);
+  const label = ctx.surface === "agent" ? (line.customerLabel ?? "").replace(/\s+/g, " ").trim().slice(0, AGENT.customerLabelMax) : "";
+  return {
+    service,
+    recipient,
+    recipientHash: identifierHash(recipient),
+    contactPhone: recipient,
+    quantity: null,
+    renew: false,
+    planCode: null,
+    meterType: null,
+    amountLocal,
+    planName: null,
+    holderMasked: null,
+    customerLabel: label || null,
+    confirmRepeat: Boolean(line.confirmRepeat),
+  };
+}
+
 /** The agent price needs an agent who may sell right now (C10, D32). */
 async function sellingAgent(payer: Address): Promise<AgentTerms> {
   const state = await agentState(payer);
@@ -409,10 +454,21 @@ async function quoteLines(input: {
 
   // ── Price ───────────────────────────────────────────────────────────────────────────────────────
   let rate;
-  try {
-    rate = await currentRate(currency);
-  } catch {
-    throw new QuoteError("rate_unavailable", "Prices are updating, try again in a moment");
+  if (lines[0].service.provider === "fonbnk") {
+    // Airtime abroad (S14) is priced from Fonbnk's own quote: what Todoku's balance pays, Fonbnk's fee included.
+    if (lines.length > 1) throw new QuoteError("bad_request", "Buy airtime abroad one number at a time");
+    try {
+      const cost = await airtimeCost(lines[0].service, lines[0].amountLocal);
+      rate = await rateFromCost(currency, lines[0].amountLocal, cost.usd);
+    } catch {
+      throw new QuoteError("price_unavailable", "Prices are updating, try again in a moment");
+    }
+  } else {
+    try {
+      rate = await currentRate(currency);
+    } catch {
+      throw new QuoteError("rate_unavailable", "Prices are updating, try again in a moment");
+    }
   }
   const feeLocal = 0; // D-fee: shown as "Free"; revenue is the provider commission.
   const priced = lines.map((line, i) => {
@@ -444,7 +500,11 @@ async function quoteLines(input: {
     priced.map(({ line }) => ({ recipientHash: line.recipientHash, serviceId: line.service.id, amountLocal: line.amountLocal })),
   );
   const perProvider = new Map<string, number>();
-  for (const { line } of priced) perProvider.set(line.service.provider, (perProvider.get(line.service.provider) ?? 0) + line.amountLocal);
+  // The Fonbnk float is USD (its merchant balance), so its lines count in USD; VTpass's is naira.
+  for (const { line, amountQusdc } of priced) {
+    const units = line.service.provider === "fonbnk" ? Number(amountQusdc) / 1_000_000 : line.amountLocal;
+    perProvider.set(line.service.provider, (perProvider.get(line.service.provider) ?? 0) + units);
+  }
   const lineKeys = priced.map(({ line }) => ({ recipientHash: line.recipientHash, serviceId: line.service.id, amountLocal: line.amountLocal }));
   for (const [provider, total] of perProvider) {
     await assertFloat(provider, total, { payer: payer.toLowerCase(), lines: lineKeys });

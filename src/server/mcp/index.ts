@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { MCP, PAY } from "@/config/constants";
 import { clientEnv, serverEnv } from "@/config/env";
-import { SERVICES, type ServiceEntry, serviceById } from "@/config/services";
+import { COUNTRY_CURRENCY, SERVICES, type ServiceEntry, serviceById } from "@/config/services";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { type BillCard, EDIT_KEY_META, formatNaira, recipientLabel } from "@/lib/bill-card";
 import { isCompleteRecipient } from "@/lib/bills";
@@ -23,6 +23,7 @@ import { orderView } from "@/server/orders/view";
 import { cancelPayLink, createPayLink, payLinkView, replacePayLink } from "@/server/pay-links";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
+import { fonbnkOpen } from "@/server/providers/fonbnk/open";
 import { rateLimit } from "@/server/rate-limit";
 
 import { cardFromOrder, cardFromPayLink, cardText } from "./card";
@@ -139,6 +140,8 @@ function describeService(service: ServiceEntry) {
     serviceId: service.id,
     name: service.name,
     kind: service.kind,
+    country: service.country,
+    currency: COUNTRY_CURRENCY[service.country],
     recipient: service.recipient === "none" ? null : service.recipient,
     choosesPlan: service.planBased,
     checksRecipient: service.verifiable,
@@ -149,7 +152,12 @@ function describeService(service: ServiceEntry) {
 const billFields = {
   serviceId: z.string().describe("From list_services"),
   recipient: z.string().max(32).optional().describe("Phone number, meter, smartcard or JAMB profile code (none for WAEC PINs)"),
-  amountNaira: z.number().positive().max(10_000_000).optional().describe("For airtime and electricity"),
+  amountNaira: z
+    .number()
+    .positive()
+    .max(10_000_000)
+    .optional()
+    .describe("For airtime and electricity, in the service's own currency (naira; shillings or cedis for airtime abroad)"),
   planCode: z.string().max(64).optional().describe("For data, TV and exam PINs: a code from list_services with serviceId"),
   meterType: z.enum(["prepaid", "postpaid"]).optional(),
   subscriptionType: z.enum(["renew", "change"]).optional().describe("TV: renew the current bouquet, or change to planCode"),
@@ -187,7 +195,8 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
     "list_services",
     {
       title: "List services",
-      description: "What Todoku can pay: services by kind. With serviceId, that service's plans (data bundles, TV bouquets, exam PIN types) and their codes.",
+      description:
+        "What Todoku can pay: services by kind (Nigeria; plus Kenya and Ghana airtime when open, each with its country and currency). With serviceId, that service's plans (data bundles, TV bouquets, exam PIN types) and their codes.",
       inputSchema: z.object({
         kind: z.enum(KINDS).optional(),
         serviceId: z.string().optional(),
@@ -209,7 +218,11 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
           return failureFor(error);
         }
       }
-      const services = SERVICES.filter((s) => s.country === "NG" && (!kind || s.kind === kind)).map(describeService);
+      // Airtime abroad (Kenya, Ghana through Fonbnk, S14) is listed only while it's open here.
+      const abroad = await fonbnkOpen().catch(() => false);
+      const services = SERVICES.filter((s) => (s.country === "NG" || (abroad && s.provider === "fonbnk")) && (!kind || s.kind === kind)).map(
+        describeService,
+      );
       return result({ services });
     },
   );

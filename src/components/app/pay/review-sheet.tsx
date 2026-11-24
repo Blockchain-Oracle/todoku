@@ -13,14 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormError } from "@/components/ui/form-error";
 import { AGENT, PAY, QUOTE } from "@/config/constants";
-import { type ServiceEntry, serviceById } from "@/config/services";
+import { COUNTRY_CURRENCY, type ServiceEntry, serviceById } from "@/config/services";
 import type { MeterType } from "@/lib/bills";
 import { useConnection } from "@/hooks/use-connection";
 import { type Quote, approvalAmount, usePay } from "@/hooks/use-pay";
 import { useNow } from "@/hooks/use-now";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { QUOTE_EXPIRED_COPY } from "@/hooks/use-tx-flow";
-import { formatNaira, formatToken } from "@/lib/format";
+import { formatLocal, formatNaira, formatToken } from "@/lib/format";
 import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
 import type { PlanView } from "@/lib/plans";
 import { cn } from "@/lib/utils";
@@ -323,8 +323,10 @@ function ReviewBody({
   const face = q?.amountLocal ?? request.amountLocal ?? plan?.amount ?? 0;
   const discount = q?.agent?.discountLocal ?? 0;
   const naira = Math.round((face - discount) * 100) / 100;
+  // Naira for Nigerian bills; shillings or cedis for airtime abroad (S14).
+  const currency = COUNTRY_CURRENCY[service.country];
   // An agent price can land on kobo (₦992.50): show them rather than round the amount paid.
-  const nairaText = formatNaira(naira, { kobo: !Number.isInteger(naira) });
+  const nairaText = formatLocal(naira, currency, { kobo: !Number.isInteger(naira) });
 
   return (
     <div className="space-y-3 pb-2">
@@ -347,14 +349,14 @@ function ReviewBody({
         </div>
 
         <dl className="space-y-2 border-t border-dashed border-border px-4 py-3.5 text-sm">
-          <Row label={bulk ? "Bills" : (LINE_LABEL[service.kind] ?? "Bill")} value={formatNaira(face)} />
+          <Row label={bulk ? "Bills" : (LINE_LABEL[service.kind] ?? "Bill")} value={formatLocal(face, currency)} />
           {q?.agent ? (
             <Row
               label="Agent price"
               value={<span className="text-success-ink">−{formatNaira(discount, { kobo: true })}</span>}
             />
           ) : (
-            <Row label="Our fee" value="₦0" />
+            <Row label="Our fee" value={formatLocal(0, currency)} />
           )}
           {q?.viaShop ? (
             <Row

@@ -10,7 +10,7 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import QRCode from "qrcode";
 
-import { type BillCard, EDIT_KEY_META } from "@/lib/bill-card";
+import { type BillCard, EDIT_KEY_META, formatCardMoney } from "@/lib/bill-card";
 
 type Plan = { planCode: string; name: string; amountNaira: number };
 
@@ -44,7 +44,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const KIND: Record<string, string> = { airtime: "Airtime", data: "Data", electricity: "Electricity", tv: "TV", exam: "Exam PIN" };
 const NOUN: Record<string, string> = { phone: "Phone number", meter: "Meter number", smartcard: "Smartcard number", jamb_profile: "JAMB profile code" };
 const PRESETS: Record<string, number[]> = { airtime: [200, 500, 1000, 2000, 5000], electricity: [2000, 5000, 10000, 20000] };
-const naira = (n: number) => `₦${n.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+/** Money in the card's own currency (naira, or shillings and cedis for airtime abroad). */
+const naira = (n: number, currency = card?.currency ?? "NGN") => formatCardMoney(n, currency);
 const digits = (s: string) => s.replace(/\D/g, "");
 
 const MARK =
@@ -101,8 +102,8 @@ function editBlock(c: BillCard): string {
               .join("")}</select>`
           : `<select name="plan" disabled><option>Loading plans…</option></select>`
       }</label>`
-    : `<label class="field"><span>Amount</span><div class="money"><b>₦</b><input name="amount" inputmode="decimal" autocomplete="off" value="${c.amountNaira}" aria-label="Amount in naira"></div></label>
-       <div class="chips">${(PRESETS[s.kind] ?? [])
+    : `<label class="field"><span>Amount</span><div class="money"><b>${esc(formatCardMoney(0, c.currency).replace(/[\d.,\s]+$/, ""))}</b><input name="amount" inputmode="decimal" autocomplete="off" value="${c.amountNaira}" aria-label="Amount in naira"></div></label>
+       <div class="chips">${(c.currency === "NGN" ? (PRESETS[s.kind] ?? []) : [])
          .map((v) => `<button type="button" class="chip${v === c.amountNaira ? " on" : ""}" data-amount="${v}">${naira(v)}</button>`)
          .join("")}</div>`;
   const number =

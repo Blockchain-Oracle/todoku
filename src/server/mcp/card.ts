@@ -2,7 +2,7 @@ import { getAddress } from "viem";
 
 import { clientEnv } from "@/config/env";
 import { serviceById } from "@/config/services";
-import { type BillCard, FINISHED_STAGES, formatNaira, recipientLabel, stageForOrder } from "@/lib/bill-card";
+import { type BillCard, FINISHED_STAGES, formatCardMoney, recipientLabel, stageForOrder } from "@/lib/bill-card";
 import { shortAddress } from "@/lib/format";
 import { statusLabel } from "@/lib/order-copy";
 import { identityFor } from "@/server/identity/qie-id";
@@ -50,6 +50,7 @@ export function cardFromPayLink(view: PayLinkView): BillCard {
     holder: view.holderMasked,
     plan: view.planName,
     amountNaira: view.amountLocal,
+    currency: view.currency,
     note: view.note,
     payUrl: `${appUrl()}/p/${view.id}`,
     payLinkId: view.id,
@@ -100,6 +101,7 @@ export async function cardFromOrder(view: OrderView): Promise<BillCard> {
     holder: view.holderMasked,
     plan: view.planName,
     amountNaira: view.amountLocal,
+    currency: view.currency,
     note: null,
     payUrl: null,
     payLinkId: null,
@@ -113,7 +115,7 @@ export async function cardFromOrder(view: OrderView): Promise<BillCard> {
 /** The same card in a few plain lines, for the model and for hosts that don't draw cards. */
 export function cardText(card: BillCard): string {
   const what = [card.service.name, card.plan, card.recipient].filter(Boolean).join(", ");
-  const lines = [`${what}: ${formatNaira(card.amountNaira)}. ${card.status}${card.detail ? ` (${card.detail})` : ""}.`];
+  const lines = [`${what}: ${formatCardMoney(card.amountNaira, card.currency)}. ${card.status}${card.detail ? ` (${card.detail})` : ""}.`];
   if (card.stage === "pay" && card.payUrl) {
     lines.push(`Pay link: ${card.payUrl}`);
     lines.push("The person opens it (or scans its QR code) and pays with QIE in their own wallet. If the Todoku card is showing, they can use its Open to pay button.");

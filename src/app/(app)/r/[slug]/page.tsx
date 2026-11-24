@@ -7,7 +7,7 @@ import { getAddress } from "viem";
 import { OrderTimeline } from "@/components/app/order/order-timeline";
 import { ReceiptTicket } from "@/components/app/order/receipt-ticket";
 import { Button } from "@/components/ui/button";
-import { formatNaira, shortAddress } from "@/lib/format";
+import { formatLocal, shortAddress } from "@/lib/format";
 import { orderTimeline, orderTitle, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { isTestnet, qieSymbol, qusdcSymbol } from "@/lib/network";
 import { identityFor } from "@/server/identity/qie-id";
@@ -30,7 +30,7 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const view = await load((await params).slug);
   if (!view) return { title: "Receipt" };
-  const title = `${orderTitle(view)} · ${formatNaira(view.amountLocal)} · ${statusLabel(view.status).label}`;
+  const title = `${orderTitle(view)} · ${formatLocal(view.amountLocal, view.currency)} · ${statusLabel(view.status).label}`;
   return {
     title,
     description: `Paid with QIE on Todoku. ${statusLabel(view.status).label}${recipientLabel(view) ? ` to ${recipientLabel(view)}` : ""}.`,

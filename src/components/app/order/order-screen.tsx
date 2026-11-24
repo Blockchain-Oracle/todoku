@@ -15,7 +15,7 @@ import { useCopy } from "@/hooks/use-copy";
 import { useNow } from "@/hooks/use-now";
 import { useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
-import { formatNaira, formatToken, shortAddress } from "@/lib/format";
+import { formatLocal, formatToken, shortAddress } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
 import { orderDetail, orderTimeline, orderTitle, recipientLabel, statusLabel } from "@/lib/order-copy";
 import { orderQuery } from "@/lib/query-keys";
@@ -74,7 +74,7 @@ export function OrderScreen({ id }: { id: string }) {
 
   return (
     <div className="space-y-5 pb-4">
-      <h1 className="sr-only">{`${orderTitle(view)}, ${formatNaira(view.amountLocal)}`}</h1>
+      <h1 className="sr-only">{`${orderTitle(view)}, ${formatLocal(view.amountLocal, view.currency)}`}</h1>
       {/* Read out each time the status moves (polled every 2 s until it settles). */}
       <p role="status" className="sr-only">
         {statusLabel(view.status).label}
@@ -128,7 +128,7 @@ function ProgressTop({ view }: { view: OrderView }) {
   return (
     <section className="flex flex-col items-center gap-2 rounded-[30px] border border-border bg-card px-5 py-8 text-center">
       <OperatorLogo name={view.service.name} logo={view.service.logo} className="size-14" />
-      <p className="amount mt-1 font-display text-[3.4rem] font-semibold leading-none tracking-[-0.055em]">{formatNaira(view.amountLocal)}</p>
+      <p className="amount mt-1 font-display text-[3.4rem] font-semibold leading-none tracking-[-0.055em]">{formatLocal(view.amountLocal, view.currency)}</p>
       <p className="text-sm text-muted-foreground">
         {[orderTitle(view), orderDetail(view)].filter(Boolean).join(" · ")}
         {recipientLabel(view) ? ` to ${recipientLabel(view)}` : ""}
@@ -254,7 +254,7 @@ function ShareButton({ view }: { view: OrderView }) {
     const title = `${orderTitle(view)}: ${statusLabel(view.status).label}`;
     if (canShare) {
       try {
-        await navigator.share({ title, text: `${title}, ${formatNaira(view.amountLocal)}. Paid with QIE on Todoku.`, url });
+        await navigator.share({ title, text: `${title}, ${formatLocal(view.amountLocal, view.currency)}. Paid with QIE on Todoku.`, url });
         return;
       } catch {
         // Closed the share sheet: fall through to copying the link.
@@ -318,7 +318,7 @@ function ReclaimCard({ view, onDone }: { view: OrderView; onDone: () => void }) 
       {open ? (
         <div className="mt-4">
           <Button className="w-full" size="lg" onClick={reclaim} disabled={!isPayer} loading={flow.busy}>
-            {`Take back ${formatNaira(view.amountLocal)}`}
+            {`Take back ${formatLocal(view.amountLocal, view.currency)}`}
           </Button>
           <StepStatus step={flow.step} className="mt-2 min-h-5 text-center text-sm text-muted-foreground" />
           {!isPayer ? (

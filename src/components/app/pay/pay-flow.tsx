@@ -11,11 +11,12 @@ import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { useStepFocus } from "@/hooks/use-step-focus";
 import { useStepParam } from "@/hooks/use-step-param";
-import { prefillQuery } from "@/lib/query-keys";
+import { abroadQuery, prefillQuery } from "@/lib/query-keys";
 import type { Prefill } from "@/server/beneficiaries";
 
 import { useConnectSheet } from "../connect-sheet";
 import { SignInCard } from "../sign-in-card";
+import { AbroadAirtime, CountrySwitch } from "./abroad-airtime";
 import { AmountStep } from "./amount-step";
 import { NETWORKS, PhoneStep, serviceFor } from "./phone-step";
 import { PayHeader } from "./pay-header";
@@ -47,6 +48,11 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
   const [manual, setManual] = useState<NgNetwork | null>(null);
   const [amount, setAmount] = useState("");
   const [review, setReview] = useState<ReviewRequest | null>(null);
+  // Airtime abroad (S14): Kenya and Ghana, once Fonbnk is open on this deployment.
+  const [country, setCountry] = useState<"NG" | "KE" | "GH">("NG");
+  const abroad = useQuery({ ...abroadQuery(), enabled: kind === "airtime" });
+  const abroadCountries = abroad.data?.open ? abroad.data.countries : [];
+  const abroadCountry = abroadCountries.find((c) => c.code === country) ?? null;
   // Picked before connecting: the review opens by itself once the wallet is connected.
   const [pending, setPending] = useState<ReviewRequest | null>(null);
   const shownReview = review ?? (status === "connected" ? pending : null);
@@ -94,9 +100,13 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
         <PrefillFromUrl onPrefill={applyPrefill} />
       </Suspense>
 
+      {abroadCountries.length > 0 && step === "number" ? (
+        <CountrySwitch value={country} countries={abroadCountries} onChange={setCountry} />
+      ) : null}
+
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={step}
+          key={abroadCountry ? `abroad-${abroadCountry.code}` : step}
           ref={stepFocus}
           tabIndex={-1}
           role="group"
@@ -107,7 +117,9 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
           transition={{ duration: 0.18, ease: "easeOut" }}
           className="flex flex-1 flex-col outline-none"
         >
-          {step === "number" || !service ? (
+          {abroadCountry ? (
+            <AbroadAirtime country={abroadCountry} onReview={openReview} />
+          ) : step === "number" || !service ? (
             <PhoneStep
               kind={kind}
               phone={phone}

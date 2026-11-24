@@ -4,7 +4,7 @@ import { getAddress } from "viem";
 
 import { TELEGRAM } from "@/config/constants";
 import { serverEnv } from "@/config/env";
-import { formatNaira, formatToken, shortAddress } from "@/lib/format";
+import { formatLocal, formatToken, shortAddress } from "@/lib/format";
 import { qusdcSymbol } from "@/lib/network";
 import { orderDetail, orderTitle, recipientLabel } from "@/lib/order-copy";
 import { describePlan } from "@/lib/plans";
@@ -41,7 +41,7 @@ type Keyboard = InlineKeyboard;
 function orderLineHtml(view: OrderView): string {
   const what = [orderTitle(view), orderDetail(view)].filter(Boolean).join(" · ");
   const to = recipientLabel(view);
-  return html(`${what} · ${formatNaira(view.amountLocal)}${to ? ` → ${to}` : ""}`);
+  return html(`${what} · ${formatLocal(view.amountLocal, view.currency)}${to ? ` → ${to}` : ""}`);
 }
 
 function blocked(error: unknown): boolean {
@@ -280,12 +280,12 @@ function reminderMessage(kind: string, view: OrderView, due: Date | null): { tex
   if (kind === "plan_end") {
     return {
       text: [`📶 <b>Your ${what} runs out soon</b>`, line2].join("\n"),
-      keyboard: new InlineKeyboard().url(`Buy again · ${formatNaira(view.amountLocal)}`, again).style("success"),
+      keyboard: new InlineKeyboard().url(`Buy again · ${formatLocal(view.amountLocal, view.currency)}`, again).style("success"),
     };
   }
   return {
     text: [`⏰ <b>Time to top up?</b>`, orderLineHtml(view)].join("\n"),
-    keyboard: new InlineKeyboard().url(`Buy again · ${formatNaira(view.amountLocal)}`, again).style("success").text("Later", `rmc:${view.id}`),
+    keyboard: new InlineKeyboard().url(`Buy again · ${formatLocal(view.amountLocal, view.currency)}`, again).style("success").text("Later", `rmc:${view.id}`),
   };
 }
 

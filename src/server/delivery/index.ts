@@ -1,12 +1,24 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
-import { DELIVERY, REFUND_REASON } from "@/config/constants";
+import { DELIVERY, FONBNK, REFUND_REASON } from "@/config/constants";
+import { serverEnv } from "@/config/env";
 import { serviceById } from "@/config/services";
 import { decrypt } from "@/server/crypto/pii";
 import { db } from "@/server/db/client";
 import { deliveries, killSwitches, orders } from "@/server/db/schema";
 import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
 import { type OrderRow, orderById, transitionOrder } from "@/server/orders/transition";
+import {
+  type AirtimeCost,
+  AirtimeRefused,
+  airtimeCost,
+  confirmIfWaiting,
+  createAirtimeOrder,
+  findAirtimeOrder,
+  isDefiniteRefusal,
+} from "@/server/providers/fonbnk/airtime";
+import { isFonbnkConfigured } from "@/server/providers/fonbnk/client";
+import { classifyFonbnk, refusedOutcome, unreachableOutcome } from "@/server/providers/fonbnk/outcome";
 import { isVtpassConfigured, vtpass } from "@/server/providers/vtpass/client";
 import {
   type VtpassOutcome,
@@ -243,11 +255,11 @@ export async function vend(orderId: string): Promise<VendResult> {
     await enqueueVend(order.id, new Date(Date.now() + VEND_PAUSE_RETRY_SECONDS * 1000));
     return "deferred";
   }
-  if (order.provider !== "vtpass") {
+  if (order.provider !== "vtpass" && order.provider !== "fonbnk") {
     await failBeforeDispatch(order, "provider_not_available");
     return "failed";
   }
-  if (!isVtpassConfigured()) {
+  if (!(order.provider === "fonbnk" ? isFonbnkConfigured() : isVtpassConfigured())) {
     await failBeforeDispatch(order, "provider_not_configured");
     return "failed";
   }
@@ -256,10 +268,31 @@ export async function vend(orderId: string): Promise<VendResult> {
     return "failed";
   }
 
-  const busyUntil = await sameBillerBusyUntil(order);
-  if (busyUntil) {
-    await enqueueVend(order.id, busyUntil);
-    return "deferred";
+  let fonbnkCost: AirtimeCost | null = null;
+  if (order.provider === "fonbnk") {
+    // Price with Fonbnk before anything is recorded as sent: a hiccup here only means trying again shortly.
+    const service = serviceById(order.serviceId);
+    if (!service) {
+      await failBeforeDispatch(order, "provider_not_available");
+      return "failed";
+    }
+    try {
+      fonbnkCost = await airtimeCost(service, Number(order.amountLocal));
+    } catch (error) {
+      const heldFor = (Date.now() - (order.paidAt?.getTime() ?? Date.now())) / 1000;
+      if (isDefiniteRefusal(error) || heldFor > FONBNK.deadEndFailAfterSeconds) {
+        await failBeforeDispatch(order, "provider_unavailable");
+        return "failed";
+      }
+      await enqueueVend(order.id, new Date(Date.now() + FONBNK.retryAfterSeconds * 1000));
+      return "deferred";
+    }
+  } else {
+    const busyUntil = await sameBillerBusyUntil(order);
+    if (busyUntil) {
+      await enqueueVend(order.id, busyUntil);
+      return "deferred";
+    }
   }
 
   // Stamp the dispatch (and freeze the request id) in the same transaction that moves the order to delivering.
@@ -277,8 +310,11 @@ export async function vend(orderId: string): Promise<VendResult> {
     if (retrying ? newest?.id !== latest?.id : Boolean(newest?.dispatchedAt)) return null;
 
     let row: DeliveryRow;
+    // Fonbnk's reference is the order id itself: one Fonbnk order per Todoku order, found again by it.
+    const fresh = order.provider === "fonbnk" ? order.id : buildRequestId(now);
     if (existing) {
-      const requestId = isRequestIdFromPastDay(existing.requestId, now) ? buildRequestId(now) : existing.requestId;
+      const requestId =
+        order.provider === "fonbnk" ? order.id : isRequestIdFromPastDay(existing.requestId, now) ? buildRequestId(now) : existing.requestId;
       [row] = await tx
         .update(deliveries)
         .set({ requestId, dispatchedAt: now, attempts: 1 })
@@ -287,7 +323,7 @@ export async function vend(orderId: string): Promise<VendResult> {
     } else {
       [row] = await tx
         .insert(deliveries)
-        .values({ orderId: order.id, provider: order.provider, requestId: buildRequestId(now), dispatchedAt: now, attempts: 1 })
+        .values({ orderId: order.id, provider: order.provider, requestId: fresh, dispatchedAt: now, attempts: 1 })
         .returning();
     }
     if (retrying) return row;
@@ -299,6 +335,7 @@ export async function vend(orderId: string): Promise<VendResult> {
     return row;
   });
   if (!delivery) return "skipped";
+  if (order.provider === "fonbnk" && fonbnkCost) return dispatchFonbnk(order, delivery, fonbnkCost);
 
   const response = await vtpass.pay(payParams(order, delivery.requestId));
   const outcome = classifyVtpass(response.body, {
@@ -315,6 +352,44 @@ export async function vend(orderId: string): Promise<VendResult> {
   return "dispatched";
 }
 
+/**
+ * Sends a Fonbnk airtime order (S14). A definite refusal fails the order (the escrow refunds); any other error is
+ * "unknown", and the status check looks the order up by Todoku's reference instead of sending it again.
+ */
+async function dispatchFonbnk(order: OrderRow, delivery: DeliveryRow, cost: AirtimeCost): Promise<VendResult> {
+  const service = serviceById(order.serviceId)!;
+  const phone = decrypt(order.recipientEnc);
+  const forceFailure = serverEnv().FONBNK_ENV === "sandbox" && phone.endsWith(FONBNK.sandboxFailSuffix);
+  const context = { dispatchedAt: delivery.dispatchedAt, amountLocal: Number(order.amountLocal) };
+  try {
+    const created = await createAirtimeOrder({ orderId: order.id, service, phone, payer: order.payer, cost, forceFailure });
+    await db().update(deliveries).set({ providerTransactionId: created._id }).where(eq(deliveries.id, delivery.id));
+    await applyOutcome(delivery.id, classifyFonbnk(created, context));
+  } catch (error) {
+    if (error instanceof AirtimeRefused) {
+      await applyOutcome(delivery.id, refusedOutcome(error.code));
+    } else {
+      console.warn(`[delivery] fonbnk send for ${order.id} unclear:`, error instanceof Error ? error.message : error);
+      await applyOutcome(delivery.id, classifyFonbnk(null, context));
+    }
+  }
+  return "dispatched";
+}
+
+/** The Fonbnk status check: find the order (by id, else by our reference), confirm it if it waits for us, classify. */
+async function requeryFonbnk(order: OrderRow, delivery: DeliveryRow): Promise<VtpassOutcome | null> {
+  if (!isFonbnkConfigured()) return null;
+  let found = await findAirtimeOrder(order.id, delivery.providerTransactionId);
+  if (found && !delivery.providerTransactionId) {
+    await db().update(deliveries).set({ providerTransactionId: found._id }).where(eq(deliveries.id, delivery.id));
+  }
+  const age = (Date.now() - (delivery.dispatchedAt?.getTime() ?? Date.now())) / 1000;
+  if (found?.status === "deposit_awaiting" && age > FONBNK.confirmAfterSeconds) found = await confirmIfWaiting(found);
+  const outcome = classifyFonbnk(found, { dispatchedAt: delivery.dispatchedAt, amountLocal: Number(order.amountLocal) });
+  await applyOutcome(delivery.id, outcome);
+  return outcome;
+}
+
 /** The requery job: ask the provider about a dispatched delivery. */
 export async function requery(deliveryId: string): Promise<VtpassOutcome | null> {
   const [delivery] = await db().select().from(deliveries).where(eq(deliveries.id, deliveryId)).limit(1);
@@ -324,6 +399,17 @@ export async function requery(deliveryId: string): Promise<VtpassOutcome | null>
   if (!order) return null;
   // Settled orders are only re-checked by the late-outcome audit; failed-but-unrefunded ones still listen.
   if (!["delivering", "needs_review", "failed", "refunded", "reclaimed"].includes(order.status)) return null;
+  if (order.provider === "fonbnk") {
+    try {
+      return await requeryFonbnk(order, delivery);
+    } catch (error) {
+      // Fonbnk unreachable: ask again on the ladder; silence is never an answer.
+      console.warn(`[delivery] fonbnk status for ${order.id} unavailable:`, error instanceof Error ? error.message : error);
+      const pending = unreachableOutcome();
+      await applyOutcome(delivery.id, pending);
+      return pending;
+    }
+  }
   if (!isVtpassConfigured()) return null;
 
   const response = await vtpass.requery(delivery.requestId);

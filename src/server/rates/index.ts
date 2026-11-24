@@ -1,4 +1,4 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, notLike } from "drizzle-orm";
 
 import { QUOTE } from "@/config/constants";
 import { db } from "@/server/db/client";
@@ -87,7 +87,7 @@ export async function currentRate(currency: RateCurrency): Promise<Rate> {
   const [cached] = await db()
     .select()
     .from(rateSnapshots)
-    .where(and(eq(rateSnapshots.currency, currency), gte(rateSnapshots.createdAt, freshAfter)))
+    .where(and(eq(rateSnapshots.currency, currency), gte(rateSnapshots.createdAt, freshAfter), notLike(rateSnapshots.source, "fonbnk:%")))
     .orderBy(desc(rateSnapshots.createdAt))
     .limit(1);
   if (cached) {
@@ -109,7 +109,7 @@ export async function currentRate(currency: RateCurrency): Promise<Rate> {
     const [recent] = await db()
       .select()
       .from(rateSnapshots)
-      .where(and(eq(rateSnapshots.currency, currency), gte(rateSnapshots.createdAt, usableAfter)))
+      .where(and(eq(rateSnapshots.currency, currency), gte(rateSnapshots.createdAt, usableAfter), notLike(rateSnapshots.source, "fonbnk:%")))
       .orderBy(desc(rateSnapshots.createdAt))
       .limit(1);
     if (!recent) throw new Error(`No usable ${currency} rate: ${error instanceof Error ? error.message : error}`);
@@ -132,4 +132,17 @@ export function localToMicroQusdc(amountLocal: number, rate: Pick<Rate, "localPe
   const effective = rate.localPerUsd * (1 - rate.marginBps / 10_000);
   const usd = amountLocal / effective;
   return BigInt(Math.ceil(usd * 1_000_000));
+}
+
+/**
+ * A rate taken from what one order actually costs (S14: airtime abroad is priced from Fonbnk's own quote, Fonbnk's
+ * fee included). Stored like any snapshot so the order keeps it, but never reused as a market rate.
+ */
+export async function rateFromCost(currency: RateCurrency, amountLocal: number, costUsd: number): Promise<Rate> {
+  const localPerUsd = amountLocal / costUsd;
+  const [row] = await db()
+    .insert(rateSnapshots)
+    .values({ currency, localPerUsd: localPerUsd.toFixed(6), marginBps: QUOTE.rateMarginBps, source: "fonbnk:quote" })
+    .returning();
+  return { currency, localPerUsd, marginBps: row.marginBps, source: row.source, snapshotId: row.id, fetchedAt: row.createdAt };
 }

@@ -23,6 +23,7 @@ export const KNOWN_SWITCHES = [
   { key: "global", label: "Everything (no new orders)" },
   { key: "vend_pause", label: "Sending to providers (orders stay held)" },
   { key: "provider:vtpass", label: "VTpass" },
+  { key: "provider:fonbnk", label: "Fonbnk (airtime in Kenya and Ghana)" },
   { key: "kind:airtime", label: "Airtime" },
   { key: "kind:data", label: "Data" },
   { key: "kind:electricity", label: "Electricity" },

@@ -9,6 +9,30 @@ export function formatNaira(value: number, { kobo = false }: { kobo?: boolean } 
   return (kobo ? nairaKobo : naira).format(value);
 }
 
+/** Each currency shown the way its own country writes it (Ksh 100, GH₵20). */
+const LOCALES: Record<string, string> = { NGN: "en-NG", KES: "en-KE", GHS: "en-GH", ZAR: "en-ZA" };
+const localFormats = new Map<string, Intl.NumberFormat>();
+
+/**
+ * An order's money in its own currency: naira for Nigerian bills, shillings or cedis for airtime abroad (S14).
+ * Naira is the default, so Nigerian screens read exactly as before.
+ */
+export function formatLocal(value: number, currency = "NGN", { kobo = false }: { kobo?: boolean } = {}): string {
+  if (currency === "NGN") return formatNaira(value, { kobo });
+  const key = `${currency}:${kobo}`;
+  let format = localFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALES[currency] ?? "en", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: kobo ? 2 : 0,
+      maximumFractionDigits: kobo ? 2 : 0,
+    });
+    localFormats.set(key, format);
+  }
+  return format.format(value);
+}
+
 /** Token amount with sensible precision: more digits for small balances, fewer for large ones. */
 export function formatToken(value: bigint, decimals: number, maxFraction?: number): string {
   const n = Number(formatUnits(value, decimals));

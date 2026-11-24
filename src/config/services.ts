@@ -10,6 +10,14 @@
 
 export type ServiceKind = "airtime" | "data" | "electricity" | "tv" | "exam";
 export type Country = "NG" | "KE" | "GH" | "ZA";
+
+/** The currency a country's bills are priced in. */
+export const COUNTRY_CURRENCY: Readonly<Record<Country, "NGN" | "KES" | "GHS" | "ZAR">> = {
+  NG: "NGN",
+  KE: "KES",
+  GH: "GHS",
+  ZA: "ZAR",
+};
 export type ProviderId = "vtpass" | "fonbnk";
 
 export interface ServiceEntry {
@@ -121,11 +129,39 @@ const tv = (id: string, serviceId: string, name: string, logo: string | null, co
   planBased: true,
 });
 
+/**
+ * Airtime outside Nigeria through Fonbnk (S14): bought from Todoku's Fonbnk USD balance and priced from Fonbnk's own
+ * quote, so there is no commission (Fonbnk's fee is in the price). `providerServiceId` is Fonbnk's carrier code.
+ * South Africa is left out: Fonbnk asks for the recipient's KYC there, which a top-up can't collect.
+ */
+const fonbnkAirtime = (country: "KE" | "GH", carrier: string, name: string, logo: string | null): ServiceEntry => ({
+  id: `${country.toLowerCase()}-airtime-${carrier.replace(/_/g, "")}`,
+  kind: "airtime",
+  country,
+  provider: "fonbnk",
+  providerServiceId: `${country.toLowerCase()}_${carrier}`,
+  name,
+  shortName: name.replace(/ (Kenya|Ghana)$/, ""),
+  logo,
+  commission: 0,
+  recipient: "phone",
+  requiresSecret: false,
+  verifiable: false,
+  planBased: false,
+});
+
 export const SERVICES: readonly ServiceEntry[] = [
   airtime("mtn", "mtn", "MTN", "mtn.png", 0.03, 10),
   airtime("airtel", "airtel", "Airtel", "airtel.png", 0.034, 50),
   airtime("glo", "glo", "Glo", "glo.png", 0.04, 10),
   airtime("9mobile", "etisalat", "T2 (9mobile)", "9mobile.png", 0.04, 5),
+  fonbnkAirtime("KE", "safaricom", "Safaricom", null),
+  fonbnkAirtime("KE", "airtel", "Airtel Kenya", "airtel.png"),
+  fonbnkAirtime("KE", "telkom", "Telkom Kenya", null),
+  fonbnkAirtime("GH", "mtn", "MTN Ghana", "mtn.png"),
+  // Vodafone Ghana is Telecel now; Fonbnk's code still says vodafone.
+  fonbnkAirtime("GH", "vodafone", "Telecel Ghana", null),
+  fonbnkAirtime("GH", "airtel_tigo", "AT Ghana", null),
 
   data("mtn", "mtn-data", "MTN", "mtn.png", 0.03),
   data("airtel", "airtel-data", "Airtel", "airtel.png", 0.034),

@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
-import { FLOAT, LIMITS } from "@/config/constants";
+import { FLOAT, FONBNK, LIMITS } from "@/config/constants";
 import type { ServiceEntry } from "@/config/services";
 import { db } from "@/server/db/client";
 import { killSwitches, orders, providerFloat } from "@/server/db/schema";
@@ -52,9 +52,11 @@ export async function assertNotPaused(keys: string[]): Promise<void> {
 }
 
 /** Naira (or local currency) already promised to orders that have not finished vending. */
+/** What in-flight orders hold of a provider's float: naira for VTpass, USD for Fonbnk (its merchant balance). */
 export async function reservedLocal(provider: string): Promise<number> {
+  const amount = provider === "fonbnk" ? sql`${orders.amountQusdc}::numeric / 1000000` : sql`${orders.amountLocal}`;
   const [row] = await db()
-    .select({ total: sql<string>`coalesce(sum(${orders.amountLocal}), 0)` })
+    .select({ total: sql<string>`coalesce(sum(${amount}), 0)` })
     .from(orders)
     .where(
       and(
@@ -93,7 +95,7 @@ export async function assertFloat(
   if (requote?.lines.length) {
     const asking = new Set(requote.lines.map(lineKey));
     const mine = await db()
-      .select({ recipientHash: orders.recipientHash, serviceId: orders.serviceId, amountLocal: orders.amountLocal })
+      .select({ recipientHash: orders.recipientHash, serviceId: orders.serviceId, amountLocal: orders.amountLocal, amountQusdc: orders.amountQusdc })
       .from(orders)
       .where(
         and(
@@ -103,10 +105,14 @@ export async function assertFloat(
           sql`${orders.quoteExpiresAt} > now()`,
         ),
       );
-    reserved -= mine.filter((q) => asking.has(lineKey(q))).reduce((sum, q) => sum + Number(q.amountLocal), 0);
+    const held = (q: (typeof mine)[number]) => (provider === "fonbnk" ? Number(q.amountQusdc) / 1_000_000 : Number(q.amountLocal));
+    reserved -= mine.filter((q) => asking.has(lineKey(q))).reduce((sum, q) => sum + held(q), 0);
   }
   const available = Number(float.balanceLocal) - Math.max(0, reserved);
-  const buffer = Math.max(FLOAT.minBufferNgn, amountLocal * FLOAT.bufferShare);
+  const buffer =
+    provider === "fonbnk"
+      ? Math.max(FONBNK.minBufferUsd, amountLocal * FONBNK.bufferShare)
+      : Math.max(FLOAT.minBufferNgn, amountLocal * FLOAT.bufferShare);
   if (available < amountLocal + buffer) throw new GuardError("float_low", "Provider balance is too low right now");
 }
 

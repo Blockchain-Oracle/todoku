@@ -39,7 +39,10 @@ export interface BillCard {
   recipient: string;
   holder: string | null;
   plan: string | null;
+  /** The amount in the bill's own currency (the name is from when every bill was in naira). */
   amountNaira: number;
+  /** NGN for Nigerian bills; KES or GHS for airtime abroad. */
+  currency: string;
   note: string | null;
   payUrl: string | null;
   payLinkId: string | null;
@@ -92,4 +95,11 @@ export function recipientLabel(kind: string, last4: string): string {
 
 export function formatNaira(amount: number): string {
   return `₦${amount.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+}
+
+const SYMBOLS: Record<string, string> = { NGN: "₦", KES: "Ksh ", GHS: "GH₵", ZAR: "R " };
+
+/** A card's amount in its own currency: ₦500, Ksh 100, GH₵20. */
+export function formatCardMoney(amount: number, currency = "NGN"): string {
+  return `${SYMBOLS[currency] ?? `${currency} `}${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 }

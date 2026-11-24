@@ -35,6 +35,12 @@ const serverSchema = z.object({
   FONBNK_CLIENT_ID: optionalSecret,
   FONBNK_SIGNATURE_SECRET: optionalSecret,
   FONBNK_WEBHOOK_SECRET: optionalSecret,
+  /**
+   * Fonbnk orders are made by Todoku's server for a recipient, so the IP it asks for is the server's own (Fonbnk
+   * requires a valid one). Users are named by a pseudonymous email at this domain, one per paying wallet.
+   */
+  FONBNK_USER_IP: z.ipv4().default("84.46.247.92"),
+  FONBNK_USER_EMAIL_DOMAIN: z.string().optional(),
 
   // Keys. The web app holds only the quote signer; the worker holds the operator and rewards keys.
   QUOTE_SIGNER_KEY: optionalSecret,

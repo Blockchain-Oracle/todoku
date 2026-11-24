@@ -407,6 +407,32 @@ export const MCP = {
   myOrdersMax: 20,
 } as const;
 
+// ── Fonbnk (S14): airtime outside Nigeria, paid from Todoku's Fonbnk USD merchant balance ──
+export const FONBNK = {
+  /** Fonbnk answers slowly at times; a slow call is a pending order, never a failed one. */
+  requestTimeoutMs: 30_000,
+  /** Order limits per carrier are read live and kept this long. */
+  limitsCacheSeconds: 10 * 60,
+  /** How long a Fonbnk price is trusted when pricing a Todoku quote (Fonbnk's own quote lasts longer). */
+  priceCacheSeconds: 60,
+  /**
+   * Our merchant balance pays the deposit, so a deposit that ends cancelled, expired or invalid won't come back by
+   * itself; after this long the order counts as failed and the escrow refunds the payer.
+   */
+  deadEndFailAfterSeconds: 30 * 60,
+  /** An order still waiting for our confirmation this long after creation gets confirmed by the status check. */
+  confirmAfterSeconds: 15,
+  /** Keep this much USD in the merchant balance above an order before quoting it (or this share of it). */
+  minBufferUsd: 5,
+  bufferShare: 0.1,
+  /** Sandbox only: a number ending in these digits makes Fonbnk fail the payout, so the refund path can be walked. */
+  sandboxFailSuffix: "000000",
+  /** A pricing hiccup before anything is sent: try the order again after this long. */
+  retryAfterSeconds: 60,
+  /** Tell the operators when the merchant balance drops below this (USD). */
+  alertBelowUsd: 20,
+} as const;
+
 // ── Agent sign-in (OAuth for the MCP endpoint, S13b) ──
 export const OAUTH = {
   /** The one scope: see this wallet's orders and saved numbers, and make pay links in its name. Never spending. */

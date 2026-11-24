@@ -17,7 +17,7 @@ import { FormError } from "@/components/ui/form-error";
 import { useConnection } from "@/hooks/use-connection";
 import { useUrlChoice } from "@/hooks/use-url-choice";
 import { useWalletSession } from "@/hooks/use-wallet-session";
-import { formatNaira, shortAddress } from "@/lib/format";
+import { formatLocal, formatNaira, shortAddress } from "@/lib/format";
 import { explorerUrl, qieSymbol, qusdcSymbol } from "@/lib/network";
 import { cn } from "@/lib/utils";
 import type { OpsOrderRow, OpsOverview } from "@/server/ops/console";
@@ -196,8 +196,8 @@ function Money({ data }: { data: OpsOverview }) {
             <Stat
               key={f.provider}
               label={`${f.provider} float`}
-              value={formatNaira(available)}
-              note={`${formatNaira(f.balanceLocal)} balance · ${formatNaira(f.reservedLocal)} promised`}
+              value={formatLocal(available, f.currency)}
+              note={`${formatLocal(f.balanceLocal, f.currency)} balance · ${formatLocal(f.reservedLocal, f.currency)} promised`}
             />
           );
         })}

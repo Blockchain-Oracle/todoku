@@ -1,7 +1,7 @@
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import { type Hex, getAddress } from "viem";
 
-import { DELIVERY, FLOAT, QUOTE, SWEEP } from "@/config/constants";
+import { DELIVERY, FLOAT, FONBNK, QUOTE, SWEEP } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
@@ -11,6 +11,8 @@ import { overdueDeliveries, refundReasonForFailure, refusedAwaitingRetry } from 
 import { enqueueOperator, enqueueRequery, enqueueTelegramOps, enqueueVend } from "@/server/jobs/queues";
 import { ESCROWED_STATUSES } from "@/server/orders/machine";
 import { transitionOrder } from "@/server/orders/transition";
+import { merchantBalanceUsd } from "@/server/providers/fonbnk/airtime";
+import { isFonbnkConfigured } from "@/server/providers/fonbnk/client";
 import { isVtpassConfigured, parseBalance, vtpass } from "@/server/providers/vtpass/client";
 import { refreshRate } from "@/server/rates";
 import { sampleQiePrice } from "@/server/rates/qie";
@@ -120,6 +122,31 @@ export async function refreshFloat(): Promise<number | null> {
       .where(and(eq(killSwitches.key, "provider:vtpass"), eq(killSwitches.automatic, true), eq(killSwitches.enabled, true)));
   }
   return balance;
+}
+
+/** The Fonbnk float (S14): Todoku's USD merchant balance, which pays for airtime abroad. */
+export async function refreshFonbnkFloat(): Promise<number | null> {
+  if (!isFonbnkConfigured()) return null;
+  const usd = await merchantBalanceUsd();
+  if (usd === null) return null;
+  await db()
+    .insert(providerFloat)
+    .values({ provider: "fonbnk", balanceLocal: usd.toFixed(2), currency: "USD" })
+    .onConflictDoUpdate({ target: providerFloat.provider, set: { balanceLocal: usd.toFixed(2), checkedAt: new Date() } });
+  if (usd < FONBNK.alertBelowUsd) {
+    await enqueueTelegramOps(
+      { kind: "float_low", detail: `Fonbnk balance $${usd.toFixed(2)}` },
+      { singletonKey: "float_low_fonbnk", singletonSeconds: 3_600 },
+    ).catch(() => undefined);
+  }
+  if (usd > 0) {
+    // Only a pause the float breaker set by itself is lifted here; an operator's switch stays as it is.
+    await db()
+      .update(killSwitches)
+      .set({ enabled: false, reason: null, updatedAt: new Date() })
+      .where(and(eq(killSwitches.key, "provider:fonbnk"), eq(killSwitches.automatic, true), eq(killSwitches.enabled, true)));
+  }
+  return usd;
 }
 
 /**
