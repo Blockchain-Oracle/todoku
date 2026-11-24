@@ -81,7 +81,7 @@ export function DropsScreen() {
                   <div className="flex items-start gap-3">
                     <span className="flex -space-x-1.5 pt-0.5">
                       {(d.network ? [d.network] : ["mtn", "airtel", "glo"]).map((n) => (
-                        <img key={n} src={NETWORK_LOGO[n]} alt="" className="size-8 rounded-full ring-2 ring-card" />
+                        <img width={32} height={32} decoding="async" key={n} src={NETWORK_LOGO[n]} alt="" className="size-8 rounded-full ring-2 ring-card" />
                       ))}
                     </span>
                     <div className="min-w-0 flex-1">

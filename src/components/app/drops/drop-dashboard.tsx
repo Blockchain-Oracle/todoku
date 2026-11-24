@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- local logos */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Check, Copy, Loader2, Share2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
@@ -103,10 +103,12 @@ export function DropDashboard({ id }: { id: string }) {
             ))}
           </div>
           {funding.error ? <FormError>{funding.error}</FormError> : null}
-          <Button className="w-full" size="lg" disabled={funding.busy} onClick={() => funding.fund({ dropId: drop.id, asset }).then(() => query.refetch())}>
-            {funding.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            {funding.label(`Fund ${formatNaira(drop.perClaimLocal * drop.claims)}`)}
+          <Button className="w-full" size="lg" loading={funding.busy} onClick={() => funding.fund({ dropId: drop.id, asset }).then(() => query.refetch())}>
+            {`Fund ${formatNaira(drop.perClaimLocal * drop.claims)}`}
           </Button>
+          <p role="status" className="min-h-4 text-center text-sm text-muted-foreground">
+            {funding.label("")}
+          </p>
         </section>
       ) : null}
 
@@ -149,7 +151,7 @@ export function DropDashboard({ id }: { id: string }) {
                   return (
                     <li key={c.orderId}>
                       <Link href={`/app/orders/${c.orderId}`} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-muted">
-                        <img src={NETWORK_LOGO[c.network] ?? NETWORK_LOGO.mtn} alt="" className="size-9 rounded-full" />
+                        <img width={36} height={36} decoding="async" src={NETWORK_LOGO[c.network] ?? NETWORK_LOGO.mtn} alt="" className="size-9 rounded-full" />
                         <span className="min-w-0 flex-1">
                           <span className="amount block font-semibold">•••• {c.last4}</span>
                           <span className="block truncate font-mono text-[11px] text-muted-foreground">

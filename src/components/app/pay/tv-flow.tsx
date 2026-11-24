@@ -11,6 +11,7 @@ import { FormError } from "@/components/ui/form-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BILLS } from "@/config/constants";
 import { SERVICES, type ServiceEntry, serviceById } from "@/config/services";
+import { useStepFocus } from "@/hooks/use-step-focus";
 import { useStepParam } from "@/hooks/use-step-param";
 import { formatNaira } from "@/lib/format";
 import { formatNgPhone } from "@/lib/phone";
@@ -61,6 +62,7 @@ export function TvFlow() {
   const sandbox = useVtpassSandbox();
 
   const [step, setStep] = useStepParam(STEPS);
+  const stepFocus = useStepFocus();
   const [provider, setProvider] = useState<ServiceEntry>(PROVIDERS[0]);
   const [card, setCard] = useState("");
   const [smsPhone, setSmsPhone] = useSmsPhone();
@@ -111,11 +113,15 @@ export function TvFlow() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={step}
+          ref={stepFocus}
+          tabIndex={-1}
+          role="group"
+          aria-label={step === "bouquet" ? "Bouquet" : "Card"}
           initial={{ opacity: 0, x: step === "bouquet" ? 24 : -24 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: step === "bouquet" ? -24 : 24 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="flex flex-1 flex-col"
+          className="flex flex-1 flex-col outline-none"
         >
           {step === "card" || !ready ? (
             <form
@@ -165,7 +171,7 @@ export function TvFlow() {
                     label="Smartcard or IUC number"
                     value={card}
                     onChange={setCard}
-                    placeholder={provider.providerServiceId === "startimes" ? "11 digits" : "10 digits"}
+                    placeholder={provider.providerServiceId === "startimes" ? "11 digits, e.g. 0212 3456 789…" : "10 digits, e.g. 7012 3456 78…"}
                     maxDigits={BILLS.smartcardDigits.max}
                     help={
                       <p>
@@ -326,9 +332,12 @@ function BouquetStep({
         <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={`Search ${provider.shortName} bouquets`}
+          placeholder={`Search ${provider.shortName} bouquets…`}
           aria-label="Search bouquets"
           className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-base outline-none md:text-[15px] focus-visible:ring-[3px] focus-visible:ring-ring/40"
         />
@@ -367,7 +376,12 @@ function BouquetStep({
             </li>
           ))}
           {shown.length === 0 ? (
-            <li className="py-6 text-center text-sm text-muted-foreground">No bouquet matches “{search}”.</li>
+            <li className="flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
+              No bouquet matches “{search}”.
+              <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                Clear search
+              </Button>
+            </li>
           ) : null}
         </ul>
       )}

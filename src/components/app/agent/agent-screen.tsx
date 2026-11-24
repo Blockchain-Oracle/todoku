@@ -10,7 +10,6 @@ import {
   Download,
   Gem,
   Layers,
-  Loader2,
   Plus,
   Settings2,
   Share2,
@@ -133,7 +132,7 @@ function Apply({ data }: { data: AgentResponse }) {
           Sell bills. Keep {formatNaira(example, { kobo: !Number.isInteger(example) })} on every ₦1,000 of MTN airtime.
         </p>
         <p className="mt-2 text-sm opacity-75">
-          You pay the agent price in QIE; your customer pays you cash. Receipts carry your shop’s name and print on 58 or 80 mm
+          You pay the agent price in QIE; your customer pays you cash. Receipts carry your shop’s name and print on 58 or 80 mm
           paper. If something doesn’t arrive, your money comes back on its own.
         </p>
       </section>
@@ -186,32 +185,38 @@ function Apply({ data }: { data: AgentResponse }) {
         <fieldset disabled={!q.ok || apply.isPending} className="space-y-4">
           <Field label="Shop name">
             <Input
+              name="shopName"
+              autoComplete="organization"
               value={form.shopName}
               maxLength={AGENT.shopNameMax}
-              placeholder="e.g. Mama Ngozi Stores"
+              placeholder="e.g. Mama Ngozi Stores…"
               onChange={(e) => setForm({ ...form, shopName: e.target.value })}
             />
           </Field>
           <Field label="Area">
             <Input
+              name="area"
+              autoComplete="address-level2"
               value={form.area}
               maxLength={AGENT.areaMax}
-              placeholder="e.g. Ikeja, Lagos"
+              placeholder="e.g. Ikeja, Lagos…"
               onChange={(e) => setForm({ ...form, area: e.target.value })}
             />
           </Field>
           <Field label="Shop phone (printed on receipts)">
             <Input
+              type="tel"
               inputMode="tel"
+              name="shopPhone"
+              autoComplete="tel-national"
               value={form.phone}
-              placeholder="0803 123 4567"
+              placeholder="e.g. 0803 123 4567…"
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
           </Field>
         </fieldset>
         {apply.error ? <FormError>{apply.error.message}</FormError> : null}
-        <Button type="submit" size="lg" className="w-full" disabled={!q.ok || apply.isPending}>
-          {apply.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+        <Button type="submit" size="lg" className="w-full" disabled={!q.ok} loading={apply.isPending}>
           Open my shop
         </Button>
       </form>

@@ -111,7 +111,7 @@ function TokenChip({ logo, symbol, amount, naira }: { logo: string; symbol: stri
     <li className="rounded-2xl bg-ink-foreground/[0.07] p-3">
       <span className="flex items-center gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element -- tiny local logo */}
-        <img src={logo} alt="" className="size-6 rounded-full bg-white object-contain p-0.5" />
+        <img width={24} height={24} decoding="async" src={logo} alt="" className="size-6 rounded-full bg-white object-contain p-0.5" />
         <span className="text-sm font-semibold">{symbol}</span>
       </span>
       <span className="amount mt-2 block truncate font-display text-lg font-semibold tracking-[-0.02em]">

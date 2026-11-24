@@ -30,10 +30,10 @@ export function endsIn(iso: string, now: number): string {
   const ms = new Date(iso).getTime() - now;
   if (ms <= 0) return "Ended";
   const m = Math.floor(ms / 60_000);
-  if (m < 60) return `Ends in ${m} min`;
+  if (m < 60) return `Ends in ${m}\u00a0min`;
   const h = Math.floor(m / 60);
-  if (h < 48) return `Ends in ${h} h ${m % 60} min`;
-  return `Ends in ${Math.round(h / 24)} days`;
+  if (h < 48) return `Ends in ${h}\u00a0h ${m % 60}\u00a0min`;
+  return `Ends in ${Math.round(h / 24)}\u00a0days`;
 }
 
 export function DropTicket({
@@ -72,7 +72,7 @@ export function DropTicket({
         </p>
         <span className="flex -space-x-1.5">
           {logos.map((n) => (
-            <img key={n} src={NETWORK_LOGO[n]} alt="" className="size-7 rounded-full bg-white object-cover ring-2 ring-ink" />
+            <img width={28} height={28} decoding="async" key={n} src={NETWORK_LOGO[n]} alt="" className="size-7 rounded-full bg-white object-cover ring-2 ring-ink" />
           ))}
         </span>
       </div>
@@ -96,7 +96,8 @@ export function DropTicket({
 
       <div className="relative mt-5">
         <div className="h-2 overflow-hidden rounded-full bg-ink-foreground/10">
-          <div className="h-full rounded-full bg-live transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          {/* Slides in from the left (a transform, so the bar keeps its rounded end and nothing re-lays out). */}
+          <div className="h-full rounded-full bg-live transition-transform duration-700" style={{ transform: `translateX(${pct - 100}%)` }} />
         </div>
         <div className="mt-2 flex items-center justify-between text-xs text-ink-foreground/65">
           <span className="inline-flex items-center gap-1">

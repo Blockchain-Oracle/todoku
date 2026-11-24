@@ -12,7 +12,7 @@ export function OperatorLogo({
   className?: string;
 }) {
   if (logo) {
-    return <img src={`/logos/${logo}`} alt="" className={cn("shrink-0 rounded-full bg-white object-cover", className)} />;
+    return <img width={40} height={40} decoding="async" src={`/logos/${logo}`} alt="" className={cn("shrink-0 rounded-full bg-white object-cover", className)} />;
   }
   return (
     <span

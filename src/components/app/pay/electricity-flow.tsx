@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { BILLS } from "@/config/constants";
 import { type ServiceEntry, serviceById } from "@/config/services";
+import { useStepFocus } from "@/hooks/use-step-focus";
 import { useStepParam } from "@/hooks/use-step-param";
 import type { MeterType } from "@/lib/bills";
 import { formatNaira } from "@/lib/format";
@@ -59,6 +60,7 @@ export function ElectricityFlow() {
   const sandbox = useVtpassSandbox();
 
   const [step, setStep] = useStepParam(STEPS);
+  const stepFocus = useStepFocus();
   const [disco, setDiscoState] = useState<ServiceEntry | null>(null);
   const [meterType, setMeterType] = useState<MeterType>("prepaid");
   const [meter, setMeter] = useState("");
@@ -136,11 +138,15 @@ export function ElectricityFlow() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={step}
+          ref={stepFocus}
+          tabIndex={-1}
+          role="group"
+          aria-label={step === "amount" ? "Amount" : "Meter"}
           initial={{ opacity: 0, x: step === "amount" ? 24 : -24 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: step === "amount" ? -24 : 24 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="flex flex-1 flex-col"
+          className="flex flex-1 flex-col outline-none"
         >
           {step === "meter" || !disco || !result ? (
             <form

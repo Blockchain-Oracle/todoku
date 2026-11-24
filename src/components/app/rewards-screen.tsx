@@ -286,7 +286,7 @@ function Recent({ data }: { data: RewardsSummary }) {
                     href={r.txUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.tone)}
+                    className={cn("hit-44 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.tone)}
                   >
                     {status.label} <ArrowUpRight className="size-3" />
                   </a>

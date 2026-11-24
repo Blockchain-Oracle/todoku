@@ -189,7 +189,7 @@ function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"
         </p>
       </div>
       {cashback.txUrl ? (
-        <a href={cashback.txUrl} target="_blank" rel="noreferrer" aria-label="See the reward on the explorer" className="shrink-0">
+        <a href={cashback.txUrl} target="_blank" rel="noreferrer" aria-label="See the reward on the explorer" className="hit-44 shrink-0">
           <ArrowUpRight className="size-4" />
         </a>
       ) : null}

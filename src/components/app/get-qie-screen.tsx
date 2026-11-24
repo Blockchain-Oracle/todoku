@@ -106,7 +106,7 @@ function OptionCard({
     <section className="rounded-3xl bg-wash p-5">
       <div className="flex items-start gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
-        <img src={logo} alt="" className="size-10 rounded-full bg-background object-contain p-1" />
+        <img width={40} height={40} decoding="async" src={logo} alt="" className="size-10 rounded-full bg-background object-contain p-1" />
         <div className="flex-1">
           <h2 className="font-semibold">{title}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">{body}</p>
@@ -278,7 +278,7 @@ function MainnetOptions({ address }: { address: `0x${string}` }) {
             </Button>
           </div>
           {quote.data ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="amount mt-3 text-sm text-muted-foreground">
               You get about <span className="amount font-semibold text-foreground">{Number(quote.data.amountOut).toFixed(3)} QIE</span>{" "}
               (at least {Number(quote.data.minAmountOut).toFixed(3)}). Cost {quote.data.totalCostPct.toFixed(2)}%.
             </p>

@@ -68,7 +68,7 @@ export function SaleCard({ view }: { view: OrderView }) {
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">Sale at {view.sale.shopName}</p>
           {paid !== null && discount !== null ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="amount text-sm text-muted-foreground">
               {RETURNED.has(view.status) ? (
                 <>{money(paid)} came back to your wallet</>
               ) : SOLD.has(view.status) ? (

@@ -58,9 +58,12 @@ export function PlanStep({
         <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search plans, e.g. 2GB"
+          placeholder="Search plans, e.g. 2GB…"
           aria-label="Search plans"
           className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-base outline-none md:text-[15px] focus-visible:ring-[3px] focus-visible:ring-ring/40"
         />
@@ -104,7 +107,12 @@ export function PlanStep({
           </Button>
         </div>
       ) : shown.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">No plan matches “{search}”.</p>
+        <div className="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted-foreground">
+          No plan matches “{search}”.
+          <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+            Clear search
+          </Button>
+        </div>
       ) : (
         <ul className="space-y-2">
           {shown.map((plan) => (

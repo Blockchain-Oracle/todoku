@@ -8,6 +8,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
 import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
+import { useStepFocus } from "@/hooks/use-step-focus";
 import { useStepParam } from "@/hooks/use-step-param";
 import { prefillQuery } from "@/lib/query-keys";
 import type { Prefill } from "@/server/beneficiaries";
@@ -40,6 +41,7 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
   const { open: openConnect } = useConnectSheet();
 
   const [step, setStep] = useStepParam(STEPS);
+  const stepFocus = useStepFocus();
   const [phone, setPhone] = useState("");
   const [manual, setManual] = useState<NgNetwork | null>(null);
   const [amount, setAmount] = useState("");
@@ -89,11 +91,15 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={step}
+          ref={stepFocus}
+          tabIndex={-1}
+          role="group"
+          aria-label={step === "amount" ? (kind === "airtime" ? "Amount" : "Plan") : "Number"}
           initial={{ opacity: 0, x: step === "amount" ? 24 : -24 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: step === "amount" ? -24 : 24 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="flex flex-1 flex-col"
+          className="flex flex-1 flex-col outline-none"
         >
           {step === "number" || !service ? (
             <PhoneStep

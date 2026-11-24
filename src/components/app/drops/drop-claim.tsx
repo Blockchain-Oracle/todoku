@@ -178,7 +178,7 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
           />
           {network ? (
             <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-butter py-1 pl-1 pr-3 text-sm font-semibold">
-              <img src={NETWORK_LOGO[network]} alt="" className="size-6 rounded-full" />
+              <img width={24} height={24} decoding="async" src={NETWORK_LOGO[network]} alt="" className="size-6 rounded-full" />
               {NETWORK_NAME[network]}
             </span>
           ) : null}
@@ -200,7 +200,7 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
                 network === n ? "border-foreground bg-background ring-1 ring-foreground" : "border-border hover:bg-muted",
               )}
             >
-              <img src={NETWORK_LOGO[n]} alt="" className="size-8 rounded-full" />
+              <img width={32} height={32} decoding="async" src={NETWORK_LOGO[n]} alt="" className="size-8 rounded-full" />
               {NETWORK_NAME[n]}
             </button>
           ))}

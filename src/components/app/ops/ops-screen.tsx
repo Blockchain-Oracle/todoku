@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpRight, RotateCw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useState } from "react";
 import { formatUnits } from "viem";
 
@@ -364,6 +365,11 @@ function TicketCard({ ticket }: { ticket: OpsOverview["tickets"][number] }) {
   const [error, setError] = useState<string | null>(null);
 
   const send = async (close: boolean) => {
+    // The buttons stay on: an empty reply says so instead of a dead button.
+    if (!reply.trim()) {
+      setError("Write the reply first.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -388,8 +394,8 @@ function TicketCard({ ticket }: { ticket: OpsOverview["tickets"][number] }) {
             Order {ticket.orderStatus.replaceAll("_", " ")} · {ticket.status === "open" ? "waiting on us" : "answered"}
           </p>
         </div>
-        <Link href={`/app/orders/${ticket.orderId}`} className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline">
-          Order
+        <Link href={`/app/orders/${ticket.orderId}`} className="-my-2 flex min-h-11 shrink-0 items-center text-sm font-semibold underline-offset-4 hover:underline">
+          Open order
         </Link>
       </div>
       <ul className="space-y-1.5 text-sm">
@@ -406,12 +412,24 @@ function TicketCard({ ticket }: { ticket: OpsOverview["tickets"][number] }) {
           Wrong-number top-ups can’t be pulled back; ask the network, and don’t promise a refund.
         </p>
       ) : null}
-      <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to the payer" rows={2} className="rounded-2xl" />
+      <Textarea
+        aria-label="Reply to the payer"
+        name="reply"
+        value={reply}
+        onChange={(e) => setReply(e.target.value)}
+        // ⌘/Ctrl + Enter replies, as in any message box.
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send(false);
+        }}
+        placeholder="Reply to the payer…"
+        rows={2}
+        className="rounded-2xl"
+      />
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => send(false)} disabled={busy || !reply.trim()}>
+        <Button size="sm" onClick={() => send(false)} loading={busy}>
           Reply
         </Button>
-        <Button size="sm" variant="outline" onClick={() => send(true)} disabled={busy || !reply.trim()}>
+        <Button size="sm" variant="outline" onClick={() => send(true)} disabled={busy}>
           Reply and close
         </Button>
       </div>
@@ -424,11 +442,15 @@ function Switches({ data }: { data: OpsOverview }) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
 
-  const toggle = async (key: string, enabled: boolean) => {
+  const toggle = async (key: string, label: string, enabled: boolean) => {
     setBusy(key);
     try {
       await post("/api/ops/switches", { key, enabled });
       await queryClient.invalidateQueries({ queryKey: ["ops"] });
+      toast.success(`${label} ${enabled ? "paused" : "running"}`);
+    } catch (e) {
+      // A switch that didn't move must say so: the screen still shows its old state.
+      toast.error(`${label} didn’t change: ${e instanceof Error ? e.message : "try again"}`);
     } finally {
       setBusy(null);
     }
@@ -447,7 +469,7 @@ function Switches({ data }: { data: OpsOverview }) {
           <Switch
             checked={!s.enabled}
             disabled={busy === s.key}
-            onCheckedChange={(running) => toggle(s.key, !running)}
+            onCheckedChange={(running) => toggle(s.key, s.label, !running)}
             aria-label={`${s.label}: ${s.enabled ? "paused" : "running"}`}
           />
         </li>

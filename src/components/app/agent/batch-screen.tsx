@@ -69,7 +69,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
           <section className="space-y-3 rounded-[28px] bg-wash p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-muted-foreground">
+                <p role="status" className="text-sm text-muted-foreground">
                   {neverPaid
                     ? "Not paid: the price ran out before a payment arrived"
                     : waitingForPayment
@@ -78,22 +78,30 @@ export function BatchScreen({ batchId }: { batchId: string }) {
                       ? "All done"
                       : "Delivering, one number after another"}
                 </p>
-                <p className="amount font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">
+                <p aria-live="polite" className="amount font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">
                   {delivered.length} of {lines.length} delivered
                 </p>
               </div>
               {done < lines.length && !neverPaid ? <Loader2 className="mt-1 size-5 animate-spin text-muted-foreground" /> : null}
             </div>
             <div
-              className="flex h-2 overflow-hidden rounded-full bg-background"
+              className="relative h-2 overflow-hidden rounded-full bg-background"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={lines.length}
               aria-valuenow={done}
               aria-label="Lines finished"
             >
-              <span className="h-full bg-chart-delivered transition-[width]" style={{ width: `${(delivered.length / lines.length) * 100}%` }} />
-              <span className="h-full bg-chart-refunded transition-[width]" style={{ width: `${(returned.length / lines.length) * 100}%` }} />
+              {/* Refunded runs to delivered + refunded, delivered sits over its start: one bar in two colours, moved by
+                  transforms only. */}
+              <span
+                className="absolute inset-0 bg-chart-refunded transition-transform duration-500"
+                style={{ transform: `translateX(${((delivered.length + returned.length) / lines.length) * 100 - 100}%)` }}
+              />
+              <span
+                className="absolute inset-0 bg-chart-delivered transition-transform duration-500"
+                style={{ transform: `translateX(${(delivered.length / lines.length) * 100 - 100}%)` }}
+              />
             </div>
             <dl className="grid grid-cols-3 gap-2 text-sm">
               <div>

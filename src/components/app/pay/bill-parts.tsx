@@ -186,7 +186,7 @@ export function Segmented<T extends string>({
           tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-full py-2 text-sm font-semibold transition-colors",
+            "min-h-10 rounded-full py-2 text-sm font-semibold transition-colors",
             value === o.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -203,7 +203,20 @@ export type VerifyState = { state: "idle" } | { state: "checking" } | { state: "
  * The verify card (Revolut's recipient card, Refero 30b2414d): who the account belongs to, checked with the
  * biller before any money moves. Problems are explained and never let the payer continue unverified.
  */
-export function VerifyCard({
+/**
+ * One live region for the whole check, kept on screen from "Checking…" to the answer, so the holder's name or the
+ * problem is read out when it arrives (a region that mounts with its content is often not announced).
+ */
+export function VerifyCard(props: Parameters<typeof VerifyBody>[0]) {
+  if (props.verify.state === "idle") return null;
+  return (
+    <div aria-live="polite">
+      <VerifyBody {...props} />
+    </div>
+  );
+}
+
+function VerifyBody({
   service,
   verify,
   noun,
@@ -224,7 +237,7 @@ export function VerifyCard({
   if (verify.state === "idle") return null;
   if (verify.state === "checking") {
     return (
-      <div aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-border p-4 text-sm text-muted-foreground">
+      <div className="flex items-center gap-3 rounded-2xl border border-border p-4 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         Checking with {service.name}…
       </div>
@@ -234,7 +247,6 @@ export function VerifyCard({
   if (r.ok && r.holderName) {
     return (
       <motion.section
-        aria-live="polite"
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         className="space-y-2 rounded-2xl border border-success-ink/25 bg-success/10 p-4"
@@ -260,7 +272,7 @@ export function VerifyCard({
           : { title: `We couldn’t find this ${noun} with ${service.name}`, body: notFound, retry: false };
 
   return (
-    <section role="alert" className="flex gap-3 rounded-2xl bg-danger-surface p-4 text-sm text-destructive">
+    <section className="flex gap-3 rounded-2xl bg-danger-surface p-4 text-sm text-destructive">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
       <div>
         <p className="font-semibold">{problem.title}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Layers, Loader2, Table2 } from "lucide-react";
+import { ChevronRight, Layers, Table2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -226,19 +226,23 @@ export function ShopSettingsSheet({
         }}
       >
         <Field label="Shop name">
-          <Input value={form.shopName} maxLength={AGENT.shopNameMax} onChange={(e) => setForm({ ...form, shopName: e.target.value })} />
+          <Input name="shopName" autoComplete="organization" value={form.shopName} maxLength={AGENT.shopNameMax} onChange={(e) => setForm({ ...form, shopName: e.target.value })} />
         </Field>
         <Field label="Area">
-          <Input value={form.area} maxLength={AGENT.areaMax} onChange={(e) => setForm({ ...form, area: e.target.value })} />
+          <Input name="area" autoComplete="address-level2" value={form.area} maxLength={AGENT.areaMax} onChange={(e) => setForm({ ...form, area: e.target.value })} />
         </Field>
         <Field label="Shop phone (printed on receipts)">
-          <Input inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <Input type="tel" inputMode="tel" name="shopPhone" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
         </Field>
         <Field label="Page link">
           <div className="flex items-center rounded-xl border border-input pl-3 text-sm focus-within:ring-2 focus-within:ring-ring">
             <span className="text-muted-foreground">/a/</span>
             <input
-              className="h-10 min-w-0 flex-1 bg-transparent pr-3 outline-none"
+              name="handle"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="h-11 min-w-0 flex-1 bg-transparent pr-3 outline-none"
               value={form.handle}
               onChange={(e) => setForm({ ...form, handle: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
             />
@@ -280,15 +284,15 @@ export function ShopSettingsSheet({
                   form.printWidth === w ? "border-foreground" : "border-border hover:bg-muted",
                 )}
               >
-                <span className="block font-semibold">{w} mm</span>
+                <span className="block font-semibold">{`${w}\u00a0mm`}</span>
                 <span className="text-xs text-muted-foreground">{w === 58 ? "Small handheld printers" : "Counter printers"}</span>
               </button>
             ))}
           </div>
         </fieldset>
         {save.error ? <FormError>{save.error.message}</FormError> : null}
-        <Button type="submit" size="lg" className="w-full" disabled={save.isPending}>
-          {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null} Save
+        <Button type="submit" size="lg" className="w-full" loading={save.isPending}>
+          Save shop
         </Button>
       </form>
     </ResponsiveSheet>

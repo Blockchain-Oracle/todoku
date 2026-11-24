@@ -81,7 +81,7 @@ export function PrintScreen() {
               onClick={() => setWidth(w)}
               className={cn("rounded-full px-3 py-1 transition-colors", paper === w ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
-              {w} mm
+              {`${w}\u00a0mm`}
             </button>
           ))}
         </div>

@@ -74,7 +74,7 @@ export function OrderTimeline({ steps }: { steps: TimelineStep[] }) {
                           href={step.href}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-0.5 font-semibold text-foreground underline-offset-4 hover:underline"
+                          className="hit-44 inline-flex items-center gap-0.5 font-semibold text-foreground underline-offset-4 hover:underline"
                         >
                           {step.hrefLabel ?? "Transaction"} on QIE <ArrowUpRight className="size-3" />
                         </a>

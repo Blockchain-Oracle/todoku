@@ -100,7 +100,7 @@ function QieIdCard({ address }: { address: `0x${string}` }) {
     <section className="space-y-3 rounded-[28px] border border-border bg-card p-5">
       <div className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
-        <img src="/logos/qie-id.png" alt="" className="size-10 rounded-full object-cover" />
+        <img width={40} height={40} decoding="async" src="/logos/qie-id.png" alt="" className="size-10 rounded-full object-cover" />
         <div>
           <h2 className="font-semibold">QIE ID</h2>
           <p className="text-sm text-muted-foreground">Your name and badges on QIE.</p>
@@ -111,7 +111,7 @@ function QieIdCard({ address }: { address: `0x${string}` }) {
           <Gem className="size-4 text-success-ink" />
           <span className="flex-1">{data.isPaidId ? `Paid name: ${data.qieName}` : "No paid .qie name yet"}</span>
           {!data.isPaidId ? (
-            <a href={QIE_ID_URL} target="_blank" rel="noreferrer" className="font-semibold underline-offset-4 hover:underline">
+            <a href={QIE_ID_URL} target="_blank" rel="noreferrer" className="hit-44 font-semibold underline-offset-4 hover:underline">
               Get one
             </a>
           ) : null}
@@ -124,7 +124,7 @@ function QieIdCard({ address }: { address: `0x${string}` }) {
               : `Not verified: up to ${LIMITS.dailyPerWalletQusdc} QUSDC a day (${LIMITS.dailyPerVerifiedWalletQusdc} when verified)`}
           </span>
           {!data.verified ? (
-            <a href={QIE_ID_VERIFY_URL} target="_blank" rel="noreferrer" className="font-semibold underline-offset-4 hover:underline">
+            <a href={QIE_ID_VERIFY_URL} target="_blank" rel="noreferrer" className="hit-44 font-semibold underline-offset-4 hover:underline">
               Verify
             </a>
           ) : null}

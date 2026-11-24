@@ -179,6 +179,9 @@ function BottomNav() {
  * Phones: a floating ink pill under the thumb (21st.dev arunachalam/bottom-nav-bar, adapted to links and the
  * route): every tab is an icon, and the one you're on opens into a paper pill with its name.
  */
+const MotionLink = motion.create(Link);
+const PILL_SPRING = { type: "spring", stiffness: 350, damping: 32 } as const;
+
 function BottomNavFrame({ pathname }: { pathname: string | null }) {
   return (
     <>
@@ -193,27 +196,37 @@ function BottomNavFrame({ pathname }: { pathname: string | null }) {
             const active = pathname !== null && isActive(pathname, tab.href);
             const Icon = tab.icon;
             return (
-              <li key={tab.href}>
-                <Link
+              // The pill grows to show its name with a layout animation (transforms, not width), and its neighbours
+              // slide along; reduced motion makes it a plain swap.
+              <motion.li key={tab.href} layout="position" transition={PILL_SPRING}>
+                <MotionLink
+                  layout
+                  transition={PILL_SPRING}
                   href={tab.href}
                   aria-label={tab.label}
                   aria-current={active ? "page" : undefined}
+                  style={{ borderRadius: 999 }}
                   className={cn(
-                    "flex h-11 min-w-11 items-center justify-center rounded-full px-3 transition-colors duration-200",
+                    "flex h-11 min-w-11 items-center justify-center px-3 transition-colors duration-200",
                     active ? "bg-ink-foreground text-ink" : "text-ink-foreground/60 hover:text-ink-foreground",
                   )}
                 >
-                  <Icon className="size-5 shrink-0" strokeWidth={active ? 2.25 : 2} />
-                  <motion.span
-                    initial={false}
-                    animate={{ width: active ? "auto" : 0, opacity: active ? 1 : 0, marginLeft: active ? 8 : 0 }}
-                    transition={{ width: { type: "spring", stiffness: 350, damping: 32 }, opacity: { duration: 0.18 } }}
-                    className="overflow-hidden whitespace-nowrap text-sm font-semibold"
-                  >
-                    {tab.label}
+                  <motion.span layout="position" transition={PILL_SPRING} className="grid place-items-center">
+                    <Icon className="size-5 shrink-0" strokeWidth={active ? 2.25 : 2} />
                   </motion.span>
-                </Link>
-              </li>
+                  {active ? (
+                    <motion.span
+                      layout="position"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ ...PILL_SPRING, opacity: { duration: 0.18, delay: 0.06 } }}
+                      className="ml-2 whitespace-nowrap text-sm font-semibold"
+                    >
+                      {tab.label}
+                    </motion.span>
+                  ) : null}
+                </MotionLink>
+              </motion.li>
             );
           })}
         </ul>

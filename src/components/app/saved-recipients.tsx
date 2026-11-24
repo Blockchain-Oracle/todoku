@@ -49,7 +49,7 @@ export function SavedRow() {
     <section aria-label="Saved" className="space-y-2">
       <div className="flex items-center justify-between px-1">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Saved</h2>
-        <Link href="/app/account#saved" className="text-sm font-semibold text-muted-foreground hover:text-foreground">
+        <Link href="/app/account#saved" className="hit-44 text-sm font-semibold text-muted-foreground hover:text-foreground">
           Edit
         </Link>
       </div>
@@ -99,7 +99,7 @@ export function SavedChips({
             type="button"
             onClick={() => onPick(b)}
             className={cn(
-              "flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-semibold transition-colors",
+              "flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3.5 text-sm font-semibold transition-colors",
               active === b.recipient ? "border-foreground bg-card" : "border-border hover:bg-muted",
             )}
           >

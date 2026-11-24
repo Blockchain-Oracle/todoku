@@ -6,11 +6,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AGENT, LIMITS } from "@/config/constants";
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
 import { useConnection } from "@/hooks/use-connection";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { formatNgPhone, normalizeNgPhone } from "@/lib/phone";
@@ -98,9 +100,20 @@ function lineService(line: Line) {
 }
 
 function lineReady(line: Line): boolean {
+  return lineProblem(line) === null;
+}
+
+/** What a line still needs, in words for the agent, or null when it can be sold. */
+function lineProblem(line: Line): string | null {
+  if (!line.phone) return "Enter the number.";
+  if (line.phone.length < 11) return "The number is too short: 11 digits, like 0803 123 4567.";
   const service = lineService(line);
-  if (!service || line.phone.length < 11) return false;
-  return line.kind === "airtime" ? Number(line.amount) >= (service.minLocal ?? 50) : Boolean(line.planCode);
+  if (!service) return "Pick the network this number is on.";
+  if (line.kind === "airtime") {
+    const min = service.minLocal ?? 50;
+    return Number(line.amount) >= min ? null : `Enter an amount from ${formatNaira(min)}.`;
+  }
+  return line.planCode ? null : "Choose a data plan.";
 }
 
 export function BulkSaleScreen() {
@@ -121,15 +134,29 @@ export function BulkSaleScreen() {
   );
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const ready = lines.filter(lineReady);
-  const allReady = lines.length > 0 && ready.length === lines.length;
   const total = lines.reduce(
     (sum, l) => sum + (l.kind === "airtime" ? Number(l.amount) || 0 : (planPrices[`${lineService(l)?.id}:${l.planCode}`] ?? 0)),
     0,
   );
 
+  // Twenty typed numbers are work: leaving before the sale asks first.
+  useUnsavedGuard(
+    lines.some((l) => l.phone || l.amount || l.planCode || l.label.trim()),
+    "Leave this sale? The numbers you typed will be lost.",
+  );
+
   const openReview = () => {
+    // Review stays on: pressing it with a line unfinished takes you to that line and says what it needs.
+    const firstBad = lines.find((l) => !lineReady(l));
+    if (firstBad) {
+      setHighlight(firstBad.key);
+      const row = rowRefs.current.get(firstBad.key);
+      row?.scrollIntoView({ behavior: "smooth", block: "center" });
+      row?.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
+      return;
+    }
     const first = lineService(lines[0]);
-    if (!first || !allReady) return;
+    if (!first) return;
     const request: ReviewRequest = {
       service: first,
       amountLocal: total,
@@ -219,6 +246,7 @@ export function BulkSaleScreen() {
             <LineEditor
               index={i}
               line={line}
+              problem={highlight === line.key ? lineProblem(line) : null}
               onChange={(patch) => {
                 if (highlight === line.key) setHighlight(null);
                 update(line.key, patch);
@@ -249,8 +277,8 @@ export function BulkSaleScreen() {
               {ready.length} of {lines.length} ready · before the agent price
             </p>
           </div>
-          <Button size="lg" disabled={!allReady || Boolean(notAgent)} onClick={openReview}>
-            Review
+          <Button size="lg" disabled={Boolean(notAgent)} onClick={openReview}>
+            Review sale
           </Button>
         </div>
       </div>
@@ -274,12 +302,15 @@ export function BulkSaleScreen() {
 function LineEditor({
   index,
   line,
+  problem,
   onChange,
   onRemove,
   onPlanPrice,
 }: {
   index: number;
   line: Line;
+  /** Shown once Review was pressed with this line unfinished. */
+  problem: string | null;
   onChange: (patch: Partial<Line>) => void;
   onRemove?: () => void;
   onPlanPrice: (id: string, amount: number) => void;
@@ -301,9 +332,14 @@ function LineEditor({
         <span className="w-5 text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
         <OperatorLogo name={service?.shortName ?? "?"} logo={service?.logo ?? null} className="size-8" />
         <Input
+          type="tel"
           inputMode="tel"
+          autoComplete="off"
+          name={`phone-${index + 1}`}
           aria-label={`Phone number ${index + 1}`}
-          placeholder="0803 123 4567"
+          aria-invalid={Boolean(problem) || undefined}
+          aria-describedby={problem ? `line-${line.key}-problem` : undefined}
+          placeholder="e.g. 0803 123 4567…"
           value={formatNgPhone(line.phone)}
           onChange={(e) => {
             const phone = normalizeNgPhone(e.target.value);
@@ -316,7 +352,7 @@ function LineEditor({
             type="button"
             aria-label={`Remove line ${index + 1}`}
             onClick={onRemove}
-            className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
           >
             <Trash2 className="size-4" />
           </button>
@@ -330,7 +366,7 @@ function LineEditor({
           value={network ?? ""}
           onChange={(e) => onChange({ network: (e.target.value || null) as NgNetwork | null, planCode: "" })}
           className={cn(
-            "h-9 rounded-full border bg-background px-3 text-base font-semibold md:text-sm",
+            "h-11 rounded-full border bg-background px-3 text-base font-semibold text-foreground md:h-9 md:text-sm",
             network ? "border-input" : "border-destructive text-destructive",
           )}
         >
@@ -350,7 +386,7 @@ function LineEditor({
               aria-checked={line.kind === k}
               tabIndex={line.kind === k ? 0 : -1}
               onClick={() => onChange({ kind: k, planCode: "" })}
-              className={cn("rounded-full px-3 py-1 capitalize transition-colors", line.kind === k ? "bg-background shadow-sm" : "text-muted-foreground")}
+              className={cn("min-h-10 rounded-full px-3 capitalize transition-colors md:min-h-8", line.kind === k ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
               {k}
             </button>
@@ -361,8 +397,10 @@ function LineEditor({
             <span className="text-muted-foreground">₦</span>
             <input
               inputMode="numeric"
+              autoComplete="off"
+              name={`amount-${index + 1}`}
               aria-label={`Amount ${index + 1}`}
-              placeholder="Amount"
+              placeholder="e.g. 500…"
               value={line.amount}
               onChange={(e) => onChange({ amount: e.target.value.replace(/\D/g, "").slice(0, 6) })}
               className="amount h-10 min-w-0 flex-1 bg-transparent px-2 outline-none"
@@ -374,7 +412,7 @@ function LineEditor({
             value={line.planCode}
             disabled={!service || plans.isPending}
             onChange={(e) => onChange({ planCode: e.target.value })}
-            className="h-10 min-w-[9rem] flex-1 rounded-xl border border-input bg-background px-2 text-base md:text-sm"
+            className="h-11 min-w-[9rem] flex-1 rounded-xl border border-input bg-background px-2 text-base text-foreground md:h-10 md:text-sm"
           >
             <option value="">{!service ? "Pick the network first" : plans.isPending ? "Loading plans…" : "Choose a plan"}</option>
             {plans.data?.plans.map((p) => (
@@ -389,12 +427,19 @@ function LineEditor({
       <div className="pl-7">
         <Input
           aria-label={`Customer ${index + 1}`}
-          placeholder="Customer (only you see this)"
+          name={`customer-${index + 1}`}
+          autoComplete="off"
+          placeholder="Customer name, only you see it…"
           value={line.label}
           maxLength={AGENT.customerLabelMax}
           onChange={(e) => onChange({ label: e.target.value })}
         />
       </div>
+      {problem ? (
+        <FormError id={`line-${line.key}-problem`} className="pl-7">
+          {`Line ${index + 1}: ${problem}`}
+        </FormError>
+      ) : null}
     </>
   );
 }
@@ -421,6 +466,8 @@ function PasteSheet({
       <div className="space-y-3 pb-2">
         <Textarea
           rows={7}
+          aria-label="Numbers, one per line"
+          spellCheck={false}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={"08031234567, 500, Mama Ngozi\n08051234567, 1000\n09031234567"}
@@ -432,6 +479,7 @@ function PasteSheet({
             <span className="text-muted-foreground">₦</span>
             <input
               inputMode="numeric"
+              autoComplete="off"
               value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 6))}
               className="amount h-10 min-w-0 flex-1 bg-transparent px-2 outline-none"

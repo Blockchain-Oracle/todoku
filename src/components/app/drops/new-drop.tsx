@@ -5,12 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BadgeCheck, Loader2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { DROP } from "@/config/constants";
 import { useConnection } from "@/hooks/use-connection";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
@@ -48,7 +49,7 @@ function Chip({ active, onClick, children, className }: { active: boolean; onCli
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors",
+        "min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors",
         active ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
         className,
       )}
@@ -58,13 +59,14 @@ function Chip({ active, onClick, children, className }: { active: boolean; onCli
   );
 }
 
+/** A group of choices with its name as the legend, so every chip and field inside is announced with it. */
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <div className="space-y-2.5">
-      <p className="px-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+    <fieldset className="min-w-0 space-y-2.5">
+      <legend className="mb-2.5 px-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{label}</legend>
       {children}
       {hint ? <p className="px-1 text-xs text-muted-foreground">{hint}</p> : null}
-    </div>
+    </fieldset>
   );
 }
 
@@ -82,6 +84,8 @@ export function NewDrop() {
   const [custom, setCustom] = useState("");
   const [planCode, setPlanCode] = useState<string | null>(null);
   const [people, setPeople] = useState(25);
+  // The "Other" box keeps what was typed, even a number that matches a chip.
+  const [peopleOther, setPeopleOther] = useState("");
   const [hours, setHours] = useState(72);
   const [rule, setRule] = useState<"open" | "verified">("open");
   const [title, setTitle] = useState("");
@@ -96,15 +100,34 @@ export function NewDrop() {
   const each = kind === "data" ? (plan?.amount ?? 0) : custom ? Number(custom) : amount;
   const total = each * people;
   const qie = prices.data && total > 0 ? total / prices.data.ngnPerUsd / prices.data.qieUsd : null;
-  const valid =
-    title.trim().length >= 2 &&
-    each >= (kind === "data" ? 1 : DROP.minPerClaimLocal) &&
-    each <= DROP.maxPerClaimLocal &&
-    people >= DROP.minClaims &&
-    people <= DROP.maxClaims &&
-    (kind === "airtime" || Boolean(plan));
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // What still stands between the form and funding, in words; null when it can go.
+  const missing =
+    kind === "data" && !plan
+      ? "Choose the data plan each person gets."
+      : kind === "airtime" && (each < DROP.minPerClaimLocal || each > DROP.maxPerClaimLocal)
+        ? `Each person gets ${formatNaira(DROP.minPerClaimLocal)} to ${formatNaira(DROP.maxPerClaimLocal)}.`
+        : people < DROP.minClaims || people > DROP.maxClaims
+          ? `Choose from ${DROP.minClaims} to ${DROP.maxClaims} people.`
+          : title.trim().length < 2
+            ? "Give the drop a title people will see."
+            : null;
+
+  // A drop being set up is work: leaving before funding asks first.
+  useUnsavedGuard(
+    Boolean(title.trim() || message.trim() || custom || peopleOther || planCode) && !funding.done,
+    "Leave this drop? What you set up will be lost.",
+  );
 
   const start = async () => {
+    // Fund stays on: pressing it early says what is missing.
+    if (missing) {
+      setProblem(missing);
+      if (missing.startsWith("Give the drop a title")) titleRef.current?.focus();
+      return;
+    }
+    setProblem(null);
     const id = await funding.fund({
       body: {
         title: title.trim(),
@@ -166,11 +189,11 @@ export function NewDrop() {
                 setPlanCode(null);
               }}
               className={cn(
-                "flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-sm font-semibold transition-colors",
+                "flex min-h-11 items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-3.5 text-sm font-semibold transition-colors",
                 (kind === "data" ? dataNetwork : network) === n ? "border-foreground bg-card ring-1 ring-foreground" : "border-border bg-card hover:bg-muted",
               )}
             >
-              <img src={NETWORK_LOGO[n]} alt="" className="size-7 rounded-full" />
+              <img width={28} height={28} decoding="async" src={NETWORK_LOGO[n]} alt="" className="size-7 rounded-full" />
               {NETWORK_NAME[n]}
             </button>
           ))}
@@ -189,10 +212,12 @@ export function NewDrop() {
                 {formatNaira(a)}
               </Chip>
             ))}
-            <label className="flex h-10 items-center rounded-full border border-border bg-card pl-3.5 pr-2 text-sm font-semibold focus-within:border-foreground">
+            <label className="flex h-11 items-center rounded-full border border-border bg-card pl-3.5 pr-2 text-sm font-semibold focus-within:border-foreground">
               ₦
               <input
                 inputMode="numeric"
+                autoComplete="off"
+                aria-label="Other amount in naira"
                 value={custom}
                 onChange={(e) => setCustom(e.target.value.replace(/\D/g, "").slice(0, 5))}
                 placeholder="Other…"
@@ -214,6 +239,7 @@ export function NewDrop() {
               <button
                 key={p.code}
                 type="button"
+                aria-pressed={planCode === p.code}
                 onClick={() => setPlanCode(p.code)}
                 className={cn(
                   "rounded-[18px] border p-3 text-left transition-colors",
@@ -233,17 +259,30 @@ export function NewDrop() {
       <Field label="How many people">
         <div className="flex flex-wrap items-center gap-2">
           {PEOPLE.map((n) => (
-            <Chip key={n} active={people === n} onClick={() => setPeople(n)}>
+            <Chip
+              key={n}
+              active={!peopleOther && people === n}
+              onClick={() => {
+                setPeople(n);
+                setPeopleOther("");
+              }}
+            >
               {n}
             </Chip>
           ))}
-          <label className="flex h-10 items-center gap-1 rounded-full border border-border bg-card pl-3 pr-2 text-sm font-semibold focus-within:border-foreground">
+          <label className="flex h-11 items-center gap-1 rounded-full border border-border bg-card pl-3 pr-2 text-sm font-semibold focus-within:border-foreground">
             <Users className="size-4 text-muted-foreground" />
             <input
               inputMode="numeric"
-              value={PEOPLE.includes(people) ? "" : String(people)}
-              onChange={(e) => setPeople(Math.min(DROP.maxClaims, Number(e.target.value.replace(/\D/g, "").slice(0, 3)) || 0))}
-              placeholder="Other"
+              autoComplete="off"
+              aria-label="Other number of people"
+              value={peopleOther}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 3);
+                setPeopleOther(digits);
+                setPeople(Math.min(DROP.maxClaims, Number(digits) || 0));
+              }}
+              placeholder="Other…"
               className="w-14 bg-transparent outline-none placeholder:font-normal placeholder:text-muted-foreground"
             />
           </label>
@@ -271,6 +310,7 @@ export function NewDrop() {
             <button
               key={r.id}
               type="button"
+              aria-pressed={rule === r.id}
               onClick={() => setRule(r.id)}
               className={cn(
                 "rounded-[20px] border p-4 text-left transition-colors",
@@ -289,16 +329,23 @@ export function NewDrop() {
 
       <Field label="Title and message">
         <input
+          ref={titleRef}
+          name="title"
+          autoComplete="off"
+          aria-label="Title people see"
+          aria-invalid={problem?.startsWith("Give the drop a title") || undefined}
           value={title}
           onChange={(e) => setTitle(e.target.value.slice(0, DROP.titleMax))}
-          placeholder="Title people see, e.g. our class of 2019"
+          placeholder="Title people see, e.g. Our class of 2019…"
           className="h-12 w-full rounded-[16px] border border-border bg-card px-4 font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-foreground"
         />
         <textarea
+          name="message"
+          aria-label="Message, optional"
           value={message}
           onChange={(e) => setMessage(e.target.value.slice(0, DROP.messageMax))}
           rows={2}
-          placeholder="A short message (optional)"
+          placeholder="A short message, if you like…"
           className="w-full resize-none rounded-[16px] border border-border bg-card px-4 py-3 outline-none placeholder:text-muted-foreground focus-visible:border-foreground"
         />
       </Field>
@@ -345,7 +392,7 @@ export function NewDrop() {
               asset === a ? "border-foreground bg-card ring-1 ring-foreground" : "border-border hover:bg-muted",
             )}
           >
-            <img src={a === "QIE" ? "/logos/qie-mark.png" : "/logos/qusdc.png"} alt="" className="size-8 rounded-full bg-white object-contain" />
+            <img width={32} height={32} decoding="async" src={a === "QIE" ? "/logos/qie-mark.png" : "/logos/qusdc.png"} alt="" className="size-8 rounded-full bg-white object-contain" />
             <span className="text-sm font-semibold">Fund with {a === "QIE" ? qieSymbol : qusdcSymbol}</span>
           </button>
         ))}
@@ -359,11 +406,14 @@ export function NewDrop() {
         <SignInCard compact title="Sign in to start a drop" body="One signature, no fee." />
       ) : (
         <div className="space-y-2">
+          {problem && missing ? <FormError>{missing}</FormError> : null}
           {funding.error ? <FormError>{funding.error}</FormError> : null}
-          <Button size="lg" className="w-full" disabled={!valid || funding.busy} onClick={start}>
-            {funding.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            {funding.label(`Fund the drop · ${formatNaira(total)}`)}
+          <Button size="lg" className="w-full" loading={funding.busy} onClick={start}>
+            {`Fund the drop · ${formatNaira(total)}`}
           </Button>
+          <p role="status" className="min-h-4 text-center text-sm text-muted-foreground">
+            {funding.label("")}
+          </p>
           <p className="text-center text-xs text-muted-foreground">
             The money waits in the escrow on QIE. Each claim is paid out only when it arrives.
           </p>

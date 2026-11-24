@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { erc20Abi } from "viem";
 import { useReadContract } from "wagmi";
 
@@ -160,13 +160,44 @@ export function ReviewSheet({
   );
 }
 
+const everySecond = (onChange: () => void) => {
+  const id = setInterval(onChange, 1_000);
+  return () => clearInterval(id);
+};
+
+/** True once the quote is within the requote margin of its expiry; changes once, so the sheet re-renders once. */
+function usePriceExpired(expiry: number | undefined, skewMs: number): boolean {
+  return useSyncExternalStore(
+    everySecond,
+    () => expiry !== undefined && expiry - Math.floor((Date.now() + skewMs) / 1000) <= PAY.requoteBeforeExpirySeconds,
+    () => false,
+  );
+}
+
+/** "Held 0:42": the only part of the sheet that ticks every second. */
+function HoldCountdown({ expiry, skew, expired }: { expiry: number; skew: number; expired: boolean }) {
+  const now = useNow(1_000);
+  if (now === 0) return null;
+  const secondsLeft = Math.max(0, expiry - Math.floor((now + skew) / 1000));
+  return (
+    <span
+      className={cn(
+        "amount inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px]",
+        expired ? "bg-warning text-warning-foreground" : "bg-background text-muted-foreground",
+      )}
+    >
+      {expired ? null : <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
+      {expired ? "Price expired" : `Held 0:${String(secondsLeft).padStart(2, "0")}`}
+    </span>
+  );
+}
+
 function ReviewBody({ request, payment }: { request: ReviewRequest; payment: ReturnType<typeof usePay> }) {
   const { address } = useConnection();
   const balances = useBalances();
   const [asset, setAsset] = useState<"QIE" | "QUSDC">("QIE");
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const now = useNow(1_000);
   // An agent selling to a walk-in customer (C10): the agent price, and a note of who it was for.
   const sale = useSaleMode();
   const [customer, setCustomer] = useState("");
@@ -227,9 +258,8 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
 
   const q = quote.data?.quote;
   const skew = quote.data?.skewMs ?? 0;
-  const secondsLeft = q && now > 0 ? Math.max(0, q.expiry - Math.floor((now + skew) / 1000)) : null;
-  const expired =
-    (secondsLeft !== null && secondsLeft <= PAY.requoteBeforeExpirySeconds) || payment.error === QUOTE_EXPIRED_COPY;
+  // Re-renders only when the price crosses into expired, not every second (the countdown ticks on its own).
+  const expired = usePriceExpired(q?.expiry, skew) || payment.error === QUOTE_EXPIRED_COPY;
 
   // QUSDC needs the escrow's allowance first; that's its own step, then the price is fetched again.
   const allowance = useReadContract({
@@ -280,17 +310,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
                     : `${service.name} airtime`)}
             </p>
           </div>
-          {secondsLeft !== null ? (
-            <span
-              className={cn(
-                "amount inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px]",
-                expired ? "bg-warning text-warning-foreground" : "bg-background text-muted-foreground",
-              )}
-            >
-              {expired ? null : <span className="size-1.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
-              {expired ? "Price expired" : `Held 0:${String(secondsLeft).padStart(2, "0")}`}
-            </span>
-          ) : null}
+          {q ? <HoldCountdown expiry={q.expiry} skew={skew} expired={expired} /> : null}
         </div>
 
         <dl className="space-y-2 border-t border-dashed border-border px-4 py-3.5 text-sm">
@@ -320,7 +340,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
               value={
                 <span className="inline-flex items-center gap-1.5">
                   {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
-                  <img src="/logos/qiedex.png" alt="" className="size-4 rounded-full bg-white" />
+                  <img width={16} height={16} decoding="async" src="/logos/qiedex.png" alt="" className="size-4 rounded-full bg-white" />
                   QIEDEX · {(q.swapCostPct ?? 0).toFixed(2)}%
                 </span>
               }

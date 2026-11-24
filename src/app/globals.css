@@ -330,3 +330,17 @@
   }
 
 }
+/* A control that looks small but is pressed with a thumb: an invisible 44px target centred on it (Web Interface
+   Guidelines, hit targets). Use on icon links, chips and short links that stand on their own. */
+@utility hit-44 {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+}

@@ -93,7 +93,7 @@ export function ReceiptTicket({
             <p className="mt-2 text-sm text-muted-foreground">{orderLine(view)}</p>
           </div>
           {view.service.logo ? (
-            <img src={`/logos/${view.service.logo}`} alt="" className="size-12 shrink-0 rounded-full bg-white object-contain" />
+            <img width={48} height={48} decoding="async" src={`/logos/${view.service.logo}`} alt="" className="size-12 shrink-0 rounded-full bg-white object-contain" />
           ) : null}
         </div>
 
@@ -138,7 +138,7 @@ export function ReceiptTicket({
         {/* What proves the receipt: the escrow's own transactions, and the id its events carry. */}
         <div className="flex flex-col items-center gap-3 pb-5 text-sm">
           <p className="flex items-center gap-1.5 text-muted-foreground">
-            <img src="/logos/qie-mark.png" alt="" className="size-4 rounded-full" />
+            <img width={16} height={16} decoding="async" src="/logos/qie-mark.png" alt="" className="size-4 rounded-full" />
             On the QIE blockchain ·{" "}
             <span className="font-mono text-xs text-foreground">
               {view.chainOrderId.slice(0, 6)}…{view.chainOrderId.slice(-4)}
@@ -162,7 +162,7 @@ function TxLink({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 font-semibold transition-colors hover:bg-muted"
+      className="hit-44 inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 font-semibold transition-colors hover:bg-muted"
     >
       {label} <ArrowUpRight className="size-3.5" />
     </a>
