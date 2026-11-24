@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { Anywhere } from "@/components/landing/anywhere";
 import { Head, Section } from "@/components/landing/frame";
 import { Hero, HeroStatsFallback, heroStats } from "@/components/landing/hero";
 import { HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components/landing/hero-showcase";
@@ -175,6 +176,7 @@ export default function Landing() {
       <Statement />
       <Shops />
       <Drops />
+      <Anywhere />
       <Suspense fallback={<RecordSection numbers={null} outcomes={null} now={0} />}>
         <LiveRecord />
       </Suspense>
