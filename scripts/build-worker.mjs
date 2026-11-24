@@ -9,6 +9,9 @@ await build({
   outdir: "dist",
   outExtension: { ".js": ".mjs" },
   bundle: true,
+  // Keep class and function names: libraries check them (node-fetch, used by grammY, rejects an AbortSignal whose
+  // class esbuild renamed to dodge a clash, and every Telegram request then fails).
+  keepNames: true,
   platform: "node",
   target: "node22",
   format: "esm",
