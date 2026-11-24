@@ -336,6 +336,8 @@ export function startTelegramBot(): { stop: () => Promise<void> } | null {
     try {
       await bot.init();
       console.log(`[telegram] @${bot.botInfo.username} ready, polling`);
+      // Telegram refuses buttons that point at localhost: every reply with a button would fail.
+      if (!publicAppUrl()) console.error("[telegram] NEXT_PUBLIC_APP_URL isn't a public https address here, so replies with buttons will fail");
       runner = run(bot, RUN_OPTIONS);
       await runner.task();
       if (!stopped) throw new Error("polling ended");
