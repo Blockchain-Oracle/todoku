@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   else console.warn("[worker] ESCROW_ADDRESS is not set: the indexer is off");
 
   const telegram = startTelegramBot();
-  if (telegram) console.log("[worker] telegram bot polling");
+  if (telegram) console.log("[worker] telegram bot starting");
 
   const beat = () =>
     writeHeartbeat(db(), WORKER_PROCESS, { env: env.APP_ENV, pid: process.pid }).catch((error) => {
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
     console.log(`[worker] ${signal} received, stopping`);
     clearInterval(heartbeatTimer);
     indexerAbort.abort();
-    if (telegram?.isRunning()) await telegram.stop();
+    await telegram?.stop();
     await boss.stop({ graceful: true, timeout: 30_000 });
     await indexer;
     await pool().end();

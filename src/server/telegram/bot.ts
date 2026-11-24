@@ -304,12 +304,53 @@ export function createTelegramBot(token: string, botInfo?: BotFullInfo): Bot {
   return bot;
 }
 
-/** Starts long polling in the worker. Null when no bot token is set. */
-export function startTelegramBot(): RunnerHandle | null {
+const RUN_OPTIONS = {
+  runner: {
+    fetch: { allowed_updates: ["message", "callback_query", "inline_query", "chosen_inline_result", "my_chat_member"] },
+  },
+} as const;
+
+/**
+ * Long polling in the worker, kept alive: the bot is initialised first (and the outcome logged), and if polling ever
+ * stops (another poller's 409, a network failure the runner gives up on) the reason is logged and it starts again.
+ * Null when no bot token is set.
+ */
+export function startTelegramBot(): { stop: () => Promise<void> } | null {
   const token = serverEnv().TELEGRAM_BOT_TOKEN;
   if (!token) return null;
   const bot = createTelegramBot(token);
-  return run(bot, {
-    runner: { fetch: { allowed_updates: ["message", "callback_query", "inline_query", "chosen_inline_result", "my_chat_member"] } },
+  let runner: RunnerHandle | null = null;
+  let stopped = false;
+  let firstUpdate = true;
+  bot.api.config.use(async (prev, method, payload, signal) => {
+    const result = await prev(method, payload, signal);
+    if (method === "getUpdates" && firstUpdate && result.ok && Array.isArray(result.result) && result.result.length > 0) {
+      firstUpdate = false;
+      console.log("[telegram] receiving updates");
+    }
+    return result;
   });
+
+  const start = async (): Promise<void> => {
+    if (stopped) return;
+    try {
+      await bot.init();
+      console.log(`[telegram] @${bot.botInfo.username} ready, polling`);
+      runner = run(bot, RUN_OPTIONS);
+      await runner.task();
+      if (!stopped) throw new Error("polling ended");
+    } catch (error) {
+      if (stopped) return;
+      console.error("[telegram] polling stopped:", error instanceof Error ? error.message : error, "· retrying in 15 s");
+      setTimeout(() => void start(), 15_000);
+    }
+  };
+  void start();
+
+  return {
+    stop: async () => {
+      stopped = true;
+      if (runner?.isRunning()) await runner.stop();
+    },
+  };
 }
