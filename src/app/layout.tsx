@@ -3,6 +3,7 @@ import { Funnel_Display, Funnel_Sans, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { clientEnv } from "@/config/env";
 import { RefCapture } from "@/components/ref-capture";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -17,6 +18,8 @@ const funnelDisplay = Funnel_Display({ variable: "--font-funnel-display", subset
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // Link previews (receipts, pay links, the landing) need absolute image URLs on the real site, not localhost.
+  metadataBase: new URL(clientEnv.NEXT_PUBLIC_APP_URL),
   title: { default: "Todoku", template: "%s · Todoku" },
   description: "Pay airtime, data, electricity and TV with QIE. If it doesn’t arrive, your money comes back on its own.",
   icons: { icon: "/favicon.ico" },

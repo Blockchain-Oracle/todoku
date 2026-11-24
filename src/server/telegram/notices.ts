@@ -231,7 +231,8 @@ export async function notifyOrder(orderId: string, status: string): Promise<{ se
   }
   if (status !== "released" && status !== "refunded") return null;
   const view = await orderView(order);
-  const card = publicAppUrl() ? appLink(`/r/${view.receiptSlug}/opengraph-image`) : undefined;
+  // The receipt card at a stable address (the page's own preview URL carries a build hash).
+  const card = publicAppUrl() ? appLink(`/api/receipts/${view.receiptSlug}/card`) : undefined;
   let sent = 0;
 
   // The wallet that paid. A drop's payer is the funder: one claim isn't news to them.
