@@ -1,0 +1,331 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { type Address, encodeFunctionData, erc20Abi, getAddress, isAddress, toHex } from "viem";
+import { z } from "zod";
+
+import { MCP, PAY } from "@/config/constants";
+import { clientEnv } from "@/config/env";
+import { SERVICES, type ServiceEntry, serviceById } from "@/config/services";
+import { todokuEscrowAbi } from "@/lib/abi/escrow";
+import { isCompleteRecipient } from "@/lib/bills";
+import { describePlan } from "@/lib/plans";
+import { statusLabel } from "@/lib/order-copy";
+import { publicClient } from "@/server/chain/client";
+import { activeChainId, settlementToken } from "@/server/chain/network";
+import { maskName } from "@/server/crypto/pii";
+import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
+import { orderById, transitionOrder } from "@/server/orders/transition";
+import { type OrderView, orderView } from "@/server/orders/view";
+import { createPayLink, payLinkView } from "@/server/pay-links";
+import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
+import { isVtpassConfigured } from "@/server/providers/vtpass/client";
+import { rateLimit } from "@/server/rate-limit";
+
+/**
+ * The agent endpoint (C17): Todoku as an MCP server, so an AI agent can pay a Nigerian bill for someone. It never
+ * holds keys or money: a quote comes back as a pay link a person opens (`/p/<id>`), or, when the agent names the
+ * wallet that will pay, as the unsigned transaction(s) for that wallet to sign. Every rule a payment on the website
+ * meets applies here too (verification, caps, kill switches, including `surface:mcp`).
+ */
+
+const INSTRUCTIONS = [
+  "Todoku pays Nigerian airtime, data, electricity, TV and exam PINs with the QIE coin. The money waits in an escrow on QIE until the bill arrives, and comes back on its own if it doesn't.",
+  "Flow: list_services (pick a service; pass serviceId to see its plans) → verify_recipient (meters, smartcards and JAMB profiles: the holder's name, the minimum, what's due) → quote → order_status.",
+  "quote returns a pay link for a person to open and pay. To pay from a wallet you control, pass `payer`: you get the unsigned transaction(s) to sign within the quote's lifetime instead.",
+  "Never ask anyone for a private key. Amounts are in naira.",
+].join("\n\n");
+
+const KINDS = ["airtime", "data", "electricity", "tv", "exam"] as const;
+
+/** One JSON answer, as text for any client and as structured content for clients that read it. */
+function result(data: Record<string, unknown>) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }], structuredContent: data };
+}
+
+function failure(message: string) {
+  return { content: [{ type: "text" as const, text: message }], isError: true };
+}
+
+function failureFor(error: unknown) {
+  if (error instanceof GuardError && error.code === "possible_duplicate") {
+    return failure(`possible_duplicate: ${error.message}. If this repeat is intended, call quote again with confirmRepeat: true.`);
+  }
+  if (error instanceof QuoteError || error instanceof GuardError) return failure(`${error.code}: ${error.message}`);
+  console.error("[mcp] unexpected error", error);
+  return failure("Something went wrong on Todoku's side. Try again in a moment.");
+}
+
+function describeService(service: ServiceEntry) {
+  return {
+    serviceId: service.id,
+    name: service.name,
+    kind: service.kind,
+    recipient: service.recipient === "none" ? null : service.recipient,
+    choosesPlan: service.planBased,
+    checksRecipient: service.verifiable,
+    minimumNaira: service.minLocal ?? null,
+  };
+}
+
+const billFields = {
+  serviceId: z.string().describe("From list_services"),
+  recipient: z.string().max(32).optional().describe("Phone number, meter, smartcard or JAMB profile code (none for WAEC PINs)"),
+  amountNaira: z.number().positive().max(10_000_000).optional().describe("For airtime and electricity"),
+  planCode: z.string().max(64).optional().describe("For data, TV and exam PINs: a code from list_services with serviceId"),
+  meterType: z.enum(["prepaid", "postpaid"]).optional(),
+  subscriptionType: z.enum(["renew", "change"]).optional().describe("TV: renew the current bouquet, or change to planCode"),
+  quantity: z.number().int().min(1).max(12).optional().describe("TV months, or number of exam PINs"),
+  contactPhone: z.string().max(20).optional().describe("Nigerian phone the provider texts the token or PIN to (needed for meters, TV and exams)"),
+  confirmRepeat: z.boolean().optional().describe("Set true when the same amount to the same recipient within 24 hours is intended"),
+};
+
+/** One server per request (stateless). `ip` scopes the rate limits to the caller. */
+export function createTodokuMcpServer(ip: string): McpServer {
+  const server = new McpServer({ name: "todoku", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+
+  server.registerTool(
+    "list_services",
+    {
+      title: "List services",
+      description: "What Todoku can pay: services by kind. With serviceId, that service's plans (data bundles, TV bouquets, exam PIN types) and their codes.",
+      inputSchema: z.object({
+        kind: z.enum(KINDS).optional(),
+        serviceId: z.string().optional(),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ kind, serviceId }) => {
+      if (serviceId) {
+        const service = serviceById(serviceId);
+        if (!service) return failure(`unknown_service: ${serviceId}`);
+        if (!service.planBased) return result({ service: describeService(service), plans: [] });
+        try {
+          const plans = (await getPlans(service.providerServiceId)).slice(0, MCP.plansShown).map((plan) => {
+            const view = describePlan(plan);
+            return { planCode: plan.code, name: plan.name, amountNaira: plan.amount, size: view.size, validityDays: view.validityDays };
+          });
+          return result({ service: describeService(service), plans });
+        } catch (error) {
+          return failureFor(error);
+        }
+      }
+      const services = SERVICES.filter((s) => s.country === "NG" && (!kind || s.kind === kind)).map(describeService);
+      return result({ services });
+    },
+  );
+
+  server.registerTool(
+    "verify_recipient",
+    {
+      title: "Check who a bill is for",
+      description:
+        "Ask the provider who a meter, smartcard or JAMB profile belongs to before paying: the holder's name (masked), the minimum, what's owed, a TV card's due date and renewal price.",
+      inputSchema: z.object({
+        serviceId: z.string(),
+        recipient: z.string().max(32),
+        meterType: z.enum(["prepaid", "postpaid"]).optional(),
+        planCode: z.string().max(64).optional().describe("JAMB: the PIN type"),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ serviceId, recipient, meterType, planCode }) => {
+      const service = serviceById(serviceId);
+      if (!service || !service.verifiable) return failure(`not_checkable: ${serviceId} has nothing to check before paying`);
+      const digits = recipient.replace(/\D/g, "");
+      const meter = service.kind === "electricity" ? (meterType ?? "prepaid") : undefined;
+      if (!isCompleteRecipient(service, digits, meter)) return failure(`bad_request: that isn't a complete ${service.recipient.replace("_", " ")} number`);
+      if (!rateLimit(`mcp-verify:${ip}`, MCP.verifyPerMinute, 60_000).ok || !rateLimit("mcp-verify:all", MCP.verifyPerMinuteAll, 60_000).ok) {
+        return failure("rate_limited: wait a minute");
+      }
+      if (!isVtpassConfigured()) return failure("not_open: payments aren't open on this deployment yet");
+      const type = meter ?? (service.recipient === "jamb_profile" ? planCode : undefined);
+      try {
+        const verified = await verifyRecipient(service.providerServiceId, digits, type);
+        if (!verified.ok) return result({ found: false, problem: verified.problem });
+        return result({
+          found: true,
+          holder: maskName(verified.holderName),
+          canPay: verified.canVend !== false,
+          minimumNaira: verified.minimumAmount,
+          owedNaira: verified.outstanding ?? verified.arrears,
+          dueDate: verified.dueDate,
+          currentBouquet: verified.currentBouquet,
+          renewalNaira: verified.renewalAmount,
+        });
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "quote",
+    {
+      title: "Price a bill",
+      description:
+        "Price a bill and return how to pay it. Without payer: a pay link (valid 72 hours) for a person to open and pay with QIE. With payer: the unsigned transaction(s) for that wallet to sign before the price expires (about a minute).",
+      inputSchema: z.object({
+        ...billFields,
+        note: z.string().max(80).optional().describe("Pay link only: a short note shown to the payer"),
+        payer: z.string().optional().describe("The wallet that will sign and pay; omit to get a pay link"),
+        asset: z.enum(["QIE", "QUSDC"]).optional().describe("With payer: pay in QIE (default, one transaction) or QUSDC (approve, then pay)"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (input) => {
+      if (!rateLimit(`mcp-quote:${ip}`, MCP.quotesPerMinute, 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
+        return failure("rate_limited: wait a minute");
+      }
+      const service = serviceById(input.serviceId);
+      if (!service) return failure(`unknown_service: ${input.serviceId}`);
+      const line = {
+        serviceId: input.serviceId,
+        recipient: input.recipient,
+        amountLocal: input.amountNaira,
+        planCode: input.planCode,
+        meterType: input.meterType,
+        subscriptionType: input.subscriptionType,
+        quantity: input.quantity,
+        contactPhone: input.contactPhone,
+        confirmRepeat: input.confirmRepeat,
+      };
+      try {
+        if (!input.payer) {
+          const link = await createPayLink({ ...line, note: input.note }, null);
+          const view = await payLinkView(link.id);
+          return result({
+            payUrl: `${clientEnv.NEXT_PUBLIC_APP_URL}/p/${link.id}`,
+            payLinkId: link.id,
+            amountNaira: link.amountLocal,
+            holder: view?.holderMasked ?? null,
+            expiresAt: view?.expiresAt ?? null,
+            next: "Send payUrl to the person paying. Check it with order_status { payLinkId }.",
+          });
+        }
+        if (!isAddress(input.payer)) return failure("bad_request: payer must be a wallet address");
+        const payer = getAddress(input.payer);
+        // A live quote holds its payer's daily cap: nobody gets to hold someone else's for long.
+        if (!rateLimit(`mcp-quote:payer:${payer.toLowerCase()}`, MCP.quotesPerPayerPerMinute, 60_000).ok) {
+          return failure("rate_limited: too many quotes for this wallet; wait a minute");
+        }
+        const asset = input.asset ?? "QIE";
+        const quote = await createQuote({ ...line, payer, asset, surface: "mcp" });
+        const args = [
+          {
+            payer,
+            orderIds: [quote.chainOrderId as `0x${string}`],
+            amounts: [BigInt(quote.amountQusdc)],
+            expiry: BigInt(quote.expiry),
+          },
+          quote.signature as `0x${string}`,
+        ] as const;
+        // Ready for eth_sendTransaction as-is.
+        const chainId = toHex(activeChainId());
+        const tx = (to: Address, data: `0x${string}`, value = 0n) => ({ from: payer, to, data, value: toHex(value), chainId });
+        if (asset === "QUSDC") {
+          const token = settlementToken();
+          const escrow = getAddress(quote.escrow);
+          const allowance = await publicClient().readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [payer, escrow] });
+          const amount = BigInt(quote.amountQusdc);
+          if (allowance < amount) {
+            // An approval can take longer than a price lives: approve first, then ask for a fresh price. This one is
+            // let go at once so it holds nothing while the agent waits.
+            await transitionOrder({ orderId: quote.orderId, from: ["quoted"], to: "expired", actor: "mcp", detail: { reason: "approve_first" } });
+            const approve = (amount * BigInt(10_000 + PAY.approveBufferBps) + 9_999n) / 10_000n;
+            return result({
+              approveFirst: true,
+              amountNaira: quote.amountLocal,
+              steps: [
+                {
+                  description: "Let the escrow take QUSDC for this bill",
+                  tx: tx(token, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [escrow, approve] })),
+                },
+              ],
+              next: "Send this approval from payer, wait until it is confirmed, then call quote again with the same details.",
+            });
+          }
+        }
+        const steps = [
+          {
+            description: asset === "QIE" ? "Pay with QIE (the escrow swaps it on QIEDEX and returns what's left)" : "Pay with QUSDC",
+            tx: tx(
+              getAddress(quote.escrow),
+              encodeFunctionData({ abi: todokuEscrowAbi, functionName: asset === "QIE" ? "payWithQIE" : "payWithQUSDC", args }),
+              asset === "QIE" ? BigInt(quote.maxQieWei ?? "0") : 0n,
+            ),
+          },
+        ];
+        return result({
+          orderId: quote.orderId,
+          amountNaira: quote.amountLocal,
+          amountQusdc: quote.amountQusdc,
+          maxQieWei: quote.maxQieWei ?? null,
+          expiresAt: new Date(quote.expiry * 1000).toISOString(),
+          steps,
+          next: "Sign and send each step in order from payer before expiresAt, then follow order_status { orderId }.",
+        });
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "order_status",
+    {
+      title: "Follow an order",
+      description: "Where an order or a pay link stands: paid, delivering, delivered or refunded, with the public receipt. Tokens and PINs are never returned here.",
+      inputSchema: z.object({
+        orderId: z.string().uuid().optional(),
+        payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/).optional(),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ orderId, payLinkId }) => {
+      try {
+        return await orderStatus(orderId, payLinkId);
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  return server;
+}
+
+/** order_status: an order (by id) or a pay link (by id), in public terms only. */
+async function orderStatus(orderId: string | undefined, payLinkId: string | undefined) {
+  if (payLinkId) {
+    const view = await payLinkView(payLinkId);
+    if (!view) return failure("not_found: no such pay link");
+    return result({
+      payLink: payLinkId,
+      status: view.status,
+      amountNaira: view.amountLocal,
+      expiresAt: view.expiresAt,
+      payment: view.payment
+        ? {
+            orderId: view.payment.orderId,
+            status: statusLabel(view.payment.status as OrderView["status"]).label,
+            receiptUrl: `${clientEnv.NEXT_PUBLIC_APP_URL}/r/${view.payment.receiptSlug}`,
+          }
+        : null,
+    });
+  }
+  if (!orderId) return failure("bad_request: pass orderId or payLinkId");
+  const order = await orderById(orderId);
+  if (!order) return failure("not_found: no such order");
+  const view = await orderView(order);
+  return result({
+    orderId,
+    status: statusLabel(view.status).label,
+    state: view.status,
+    finished: view.terminal,
+    amountNaira: view.amountLocal,
+    service: view.service.name,
+    recipientLast4: view.recipientLast4 || null,
+    paidAt: view.paidAt,
+    deliveredAt: view.deliveredAt,
+    receiptUrl: `${clientEnv.NEXT_PUBLIC_APP_URL}/r/${view.receiptSlug}`,
+    transactions: view.tx,
+  });
+}

@@ -379,6 +379,23 @@ export const TELEGRAM = {
   reminderAttempts: 5,
 } as const;
 
+// ── Agent endpoint (C17) ──
+export const MCP = {
+  /** MCP requests per minute from one caller. */
+  requestsPerMinute: 60,
+  /** Provider name checks per minute from one caller. */
+  verifyPerMinute: 10,
+  /** Quotes (pay links or wallet transactions) per minute from one caller. */
+  quotesPerMinute: 10,
+  /** Wallet quotes per minute naming one payer: a quote holds that wallet's daily cap while it lives. */
+  quotesPerPayerPerMinute: 2,
+  /** Quotes and provider name checks per minute through MCP from everyone together. */
+  quotesPerMinuteAll: 60,
+  verifyPerMinuteAll: 60,
+  /** Plans listed for one service. */
+  plansShown: 60,
+} as const;
+
 export const LOAN = {
   /**
    * Health the plan aims for when it works out how much QIE to supply: (collateral × collateral factor) over what is
