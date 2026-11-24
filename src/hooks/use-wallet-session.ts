@@ -3,8 +3,9 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { createSiweMessage } from "viem/siwe";
-import { useConnection, useSignMessage } from "wagmi";
+import { useSignMessage } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { appChain } from "@/lib/network";
 
 import { txErrorCopy } from "./use-tx-flow";
@@ -55,7 +56,7 @@ export function useWalletSession() {
         nonce,
         version: "1",
         issuedAt: new Date(),
-        statement: "Sign in to Todoku. This only proves the wallet is yours; it doesn't move any money.",
+        statement: "Sign in to Todoku. This only proves the wallet is yours; it doesn’t move any money.",
       });
       const signature = await signMessageAsync({ message });
       const response = await fetch("/api/auth/verify", {

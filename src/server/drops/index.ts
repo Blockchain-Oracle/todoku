@@ -94,7 +94,7 @@ function fromGuard(error: unknown): never {
 
 function escrow(): Address {
   const address = serverEnv().ESCROW_ADDRESS;
-  if (!address) throw new DropError("not_configured", "Drops aren't open yet");
+  if (!address) throw new DropError("not_configured", "Drops aren’t open yet");
   return getAddress(address);
 }
 
@@ -102,7 +102,7 @@ const NETWORKS: readonly NgNetwork[] = ["mtn", "airtel", "glo", "9mobile"];
 
 function serviceFor(kind: DropKind, network: NgNetwork): ServiceEntry {
   const service = SERVICES.find((s) => s.id === `ng-${kind}-${network}`);
-  if (!service) throw new DropError("bad_request", "That network isn't available");
+  if (!service) throw new DropError("bad_request", "That network isn’t available");
   return service;
 }
 
@@ -114,8 +114,8 @@ function cleanTitle(value: string | undefined): string {
   if (text.length < 2) throw new DropError("bad_request", "Give the drop a title");
   if (text.length > DROP.titleMax) throw new DropError("bad_request", `Keep the title under ${DROP.titleMax} characters`);
   if (!/^[\p{L}\p{N}\p{Emoji_Presentation} &'.,!?()#@:\/-]+$/u.test(text)) throw new DropError("bad_request", "Use letters and numbers in the title");
-  if (/todoku/i.test(text)) throw new DropError("bad_request", "The title can't use the Todoku name");
-  if (LINKISH.test(text)) throw new DropError("bad_request", "Links aren't allowed in the title");
+  if (/todoku/i.test(text)) throw new DropError("bad_request", "The title can’t use the Todoku name");
+  if (LINKISH.test(text)) throw new DropError("bad_request", "Links aren’t allowed in the title");
   return text;
 }
 
@@ -123,7 +123,7 @@ function cleanMessage(value: string | undefined): string | null {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
   if (!text) return null;
   if (text.length > DROP.messageMax) throw new DropError("bad_request", `Keep the message under ${DROP.messageMax} characters`);
-  if (LINKISH.test(text)) throw new DropError("bad_request", "Links aren't allowed in the message");
+  if (LINKISH.test(text)) throw new DropError("bad_request", "Links aren’t allowed in the message");
   return text;
 }
 
@@ -350,7 +350,7 @@ export async function requoteDrop(dropId: string, funder: string, asset: "QIE" |
   if (!drop || drop.funder !== funder.toLowerCase()) throw new DropError("not_found", "Drop not found");
   if (drop.status !== "funding") throw new DropError("not_live", "This drop is already funded");
   if (drop.endsAt.getTime() - Date.now() < DROP.minHours * 3600_000) {
-    throw new DropError("ended", "This drop's end time is too close. Start a new one");
+    throw new DropError("ended", "This drop’s end time is too close. Start a new one");
   }
   const priced = await price(drop.kind as DropKind, drop.network as NgNetwork | null, Number(drop.perClaimLocal), drop.planCode ?? undefined);
   await assertBudget(getAddress(drop.funder), priced.perClaimQusdc * BigInt(drop.claims), drop.id);
@@ -404,14 +404,14 @@ async function openClaims(target: Tx | ReturnType<typeof db>, dropId: string): P
 export async function claimDrop(input: ClaimInput): Promise<{ orderId: string; receiptSlug: string }> {
   const drop = await dropById(input.dropId);
   if (!drop) throw new DropError("not_found", "Drop not found");
-  if (drop.status === "funding") throw new DropError("not_live", "This drop isn't funded yet");
+  if (drop.status === "funding") throw new DropError("not_live", "This drop isn’t funded yet");
   if (drop.status !== "live") throw new DropError("ended", "This drop has ended");
   // Claims stop a minute early, so the operator's claim always lands before the pot closes.
   if (drop.endsAt.getTime() - Date.now() < 60_000) throw new DropError("ended", "This drop has ended");
 
   if (!isAddress(input.wallet)) throw new DropError("bad_request", "Invalid wallet address");
   const wallet = getAddress(input.wallet);
-  if (wallet.toLowerCase() === drop.funder) throw new DropError("own_drop", "You funded this drop, so you can't claim from it");
+  if (wallet.toLowerCase() === drop.funder) throw new DropError("own_drop", "You funded this drop, so you can’t claim from it");
 
   const sandbox = serverEnv().VTPASS_ENV === "sandbox";
   const phone = normalizeNgPhone(input.phone ?? "");
@@ -433,7 +433,7 @@ export async function claimDrop(input: ClaimInput): Promise<{ orderId: string; r
       signature: input.signature,
     })
     .catch(() => false);
-  if (!valid) throw new DropError("bad_signature", "The signature doesn't match this wallet");
+  if (!valid) throw new DropError("bad_signature", "The signature doesn’t match this wallet");
 
   const network = input.network ?? ngNetworkForPhone(phone);
   if (!network) throw new DropError("wrong_network", "Pick your network");
@@ -458,7 +458,7 @@ export async function claimDrop(input: ClaimInput): Promise<{ orderId: string; r
   let qieName: string | null = null;
   if (drop.rule === "verified") {
     const identity = await identityFor(wallet).catch(() => null);
-    if (!identity) throw new DropError("not_verified", "Can't check QIE ID right now. Try again in a minute");
+    if (!identity) throw new DropError("not_verified", "Can’t check QIE ID right now. Try again in a minute");
     if (!identity.verified) throw new DropError("not_verified", "This drop is for verified QIE IDs. Verify yours on QIE ID first");
     qieName = identity.qieName ?? wallet.toLowerCase();
   }

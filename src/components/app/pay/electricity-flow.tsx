@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { BILLS } from "@/config/constants";
 import { type ServiceEntry, serviceById } from "@/config/services";
+import { useStepParam } from "@/hooks/use-step-param";
 import type { MeterType } from "@/lib/bills";
 import { formatNaira } from "@/lib/format";
 import type { Prefill } from "@/server/beneficiaries";
@@ -47,13 +49,16 @@ const METER_TYPES = [
   { value: "postpaid", label: "Postpaid" },
 ] as const;
 
+/** In the URL (?step=amount), so the phone's back gesture goes back a step. */
+const STEPS = ["meter", "amount"] as const;
+
 export function ElectricityFlow() {
   const router = useRouter();
   const home = useSaleHome();
   const review = useReview();
   const sandbox = useVtpassSandbox();
 
-  const [step, setStep] = useState<"meter" | "amount">("meter");
+  const [step, setStep] = useStepParam(STEPS);
   const [disco, setDiscoState] = useState<ServiceEntry | null>(null);
   const [meterType, setMeterType] = useState<MeterType>("prepaid");
   const [meter, setMeter] = useState("");
@@ -94,6 +99,19 @@ export function ElectricityFlow() {
 
   const back = () => (step === "amount" ? setStep("meter") : router.push(home));
   const canContinue = Boolean(disco && result && phoneOk);
+  // Continue stays on; pressing it early says what is still missing.
+  const [tried, setTried] = useState(false);
+  const missing = !disco
+    ? "Pick your DisCo first."
+    : meter.length < BILLS.meterDigits.min
+      ? `Enter the full ${meterType === "prepaid" ? "meter" : "account"} number.`
+      : !result
+        ? verify.state === "checking"
+          ? "Checking the number with your DisCo…"
+          : "We couldn’t confirm this number yet. Check it, the DisCo and the meter type."
+        : !phoneOk
+          ? "Add a phone number for the token text."
+          : null;
   const label = meterType === "prepaid" ? "Prepaid" : "Postpaid";
 
   return (
@@ -127,9 +145,13 @@ export function ElectricityFlow() {
           {step === "meter" || !disco || !result ? (
             <form
               className="flex flex-1 flex-col gap-5"
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                if (canContinue) setStep("amount");
+                if (canContinue) {
+                  setTried(false);
+                  setStep("amount");
+                } else setTried(true);
               }}
             >
               <DiscoPicker value={disco} onChange={setDisco} />
@@ -140,18 +162,18 @@ export function ElectricityFlow() {
                 label={meterType === "prepaid" ? "Meter number" : "Account number"}
                 value={meter}
                 onChange={setMeter}
-                placeholder={meterType === "prepaid" ? "11 or 13 digits" : "From your bill"}
+                placeholder={meterType === "prepaid" ? "e.g. 4512 3456 789…" : "The number on your bill…"}
                 maxDigits={BILLS.meterDigits.max}
                 help={
                   meterType === "prepaid" ? (
                     <p>
-                      It&apos;s printed on the front of the meter and on any old token receipt. On the meter&apos;s keypad,{" "}
+                      It’s printed on the front of the meter and on any old token receipt. On the meter’s keypad,{" "}
                       <span className="font-semibold">65</span> shows it on most meters,{" "}
                       <span className="font-semibold">804</span> on MOJEC and <span className="font-semibold">#4#</span> on
                       CONLOG.
                     </p>
                   ) : (
-                    <p>It&apos;s the account number on your monthly bill from {disco?.shortName ?? "your DisCo"}.</p>
+                    <p>It’s the account number on your monthly bill from {disco?.shortName ?? "your DisCo"}.</p>
                   )
                 }
               />
@@ -186,7 +208,7 @@ export function ElectricityFlow() {
                   service={disco}
                   verify={verify}
                   noun={meterType === "prepaid" ? "meter" : "account"}
-                  notFound={`Check the number, the DisCo and whether it's ${meterType === "prepaid" ? "postpaid" : "prepaid"} instead.`}
+                  notFound={`Check the number, the DisCo and whether it’s ${meterType === "prepaid" ? "postpaid" : "prepaid"} instead.`}
                   onRetry={retry}
                 >
                   {result ? <MeterFacts result={result} meterType={meterType} /> : null}
@@ -201,8 +223,9 @@ export function ElectricityFlow() {
                 />
               ) : null}
 
-              <div className="mt-auto md:mt-2">
-                <Button type="submit" size="lg" className="w-full" disabled={!canContinue}>
+              <div className="mt-auto space-y-3 md:mt-2">
+                {tried && missing ? <FormError>{missing}</FormError> : null}
+                <Button type="submit" size="lg" className="w-full">
                   Continue
                 </Button>
               </div>

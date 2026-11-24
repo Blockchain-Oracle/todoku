@@ -11,6 +11,7 @@ import { formatNaira } from "@/lib/format";
 import { type PlanView, VALIDITY_BUCKETS, type ValidityBucket, validityBucket, validityLabel } from "@/lib/plans";
 import { plansQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 
 import { RecipientLine } from "./recipient-line";
 
@@ -61,18 +62,19 @@ export function PlanStep({
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search plans, e.g. 2GB"
           aria-label="Search plans"
-          className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-base outline-none md:text-[15px] focus-visible:ring-[3px] focus-visible:ring-ring/40"
         />
       </div>
 
       {buckets.length > 1 ? (
-        <div role="radiogroup" aria-label="How long it lasts" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label="How long it lasts" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {[{ id: "all" as const, label: "All" }, ...buckets].map((b) => (
             <button
               key={b.id}
               type="button"
               role="radio"
               aria-checked={bucket === b.id}
+              tabIndex={bucket === b.id ? 0 : -1}
               onClick={() => setBucket(b.id)}
               className={cn(
                 "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
@@ -95,8 +97,8 @@ export function PlanStep({
         </ul>
       ) : plans.isError ? (
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-wash px-6 py-8 text-center">
-          <p className="font-semibold">Couldn&apos;t load {service.shortName} plans</p>
-          <p className="text-sm text-muted-foreground">The network&apos;s plan list didn&apos;t answer. Try again.</p>
+          <p className="font-semibold">Couldn’t load {service.shortName} plans</p>
+          <p className="text-sm text-muted-foreground">The network’s plan list didn’t answer. Try again.</p>
           <Button variant="outline" onClick={() => plans.refetch()}>
             <RotateCw className="size-4" /> Try again
           </Button>

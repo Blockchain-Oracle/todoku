@@ -3,10 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, Printer, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { SignedOutError, batchQuery } from "@/lib/query-keys";
@@ -25,7 +24,6 @@ const RETURNED = new Set(["refunded", "reclaimed"]);
 const UNPAID = new Set(["quoted", "awaiting_payment", "expired"]);
 
 export function BatchScreen({ batchId }: { batchId: string }) {
-  const router = useRouter();
   const { address, status } = useConnection();
   const session = useWalletSession();
   const batch = useQuery(batchQuery(batchId, address, session.signedIn));
@@ -41,28 +39,27 @@ export function BatchScreen({ batchId }: { batchId: string }) {
   return (
     <div className="space-y-4 pb-6">
       <header className="flex items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={() => router.push("/app/agent")}
+        <Link
+          href="/app/agent"
           aria-label="Back"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
         >
           <ArrowLeft className="size-5" />
-        </button>
+        </Link>
         <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Bulk sale</h1>
       </header>
 
       {status !== "connected" ? (
-        <ConnectPrompt title="Connect to see this sale" body="Bulk sales are private to the shop's wallet." />
+        <ConnectPrompt title="Connect to see this sale" body="Bulk sales are private to the shop’s wallet." />
       ) : !session.loading && !session.signedIn ? (
-        <SignInCard title="Sign in to see this sale" body="Bulk sales are private to the shop's wallet." />
+        <SignInCard title="Sign in to see this sale" body="Bulk sales are private to the shop’s wallet." />
       ) : batch.isPending ? (
         <ListSkeleton rows={4} />
       ) : batch.error instanceof SignedOutError ? (
-        <SignInCard title="Sign in to see this sale" body="Bulk sales are private to the shop's wallet." />
+        <SignInCard title="Sign in to see this sale" body="Bulk sales are private to the shop’s wallet." />
       ) : batch.isError ? (
         <section className="rounded-[28px] border border-border bg-card p-5 text-sm">
-          <p className="font-semibold">We couldn&apos;t find this sale</p>
+          <p className="font-semibold">We couldn’t find this sale</p>
           <Link href="/app/agent" className="mt-1 inline-block font-semibold underline underline-offset-4">
             Back to your shop
           </Link>
@@ -114,7 +111,7 @@ export function BatchScreen({ batchId }: { batchId: string }) {
             </dl>
             {returned.length ? (
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <RotateCcw className="size-4" /> Lines that didn&apos;t arrive came back to your wallet.
+                <RotateCcw className="size-4" /> Lines that didn’t arrive came back to your wallet.
               </p>
             ) : null}
           </section>

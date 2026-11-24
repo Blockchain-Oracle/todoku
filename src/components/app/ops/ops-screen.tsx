@@ -1,11 +1,10 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, Loader2, RotateCw, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RotateCw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { formatUnits } from "viem";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +12,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { FormError } from "@/components/ui/form-error";
+import { useConnection } from "@/hooks/use-connection";
+import { useUrlChoice } from "@/hooks/use-url-choice";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira, shortAddress } from "@/lib/format";
 import { explorerUrl, qieSymbol, qusdcSymbol } from "@/lib/network";
@@ -37,11 +39,14 @@ async function post(url: string, body: unknown): Promise<void> {
   });
   if (!response.ok) {
     const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new Error(json?.error?.message ?? "That didn't work. Try again.");
+    throw new Error(json?.error?.message ?? "That didn’t work. Try again.");
   }
 }
 
+const TABS = ["money", "review", "support", "agents", "switches"] as const;
+
 export function OpsScreen() {
+  const [tab, setTab] = useUrlChoice("tab", TABS);
   const { status } = useConnection();
   const { open } = useConnectSheet();
   const session = useWalletSession();
@@ -68,10 +73,15 @@ export function OpsScreen() {
   if (!session.signedIn) {
     return (
       <Gate title="Operator console" body="Sign in with your wallet. One signature, no fee.">
-        <Button onClick={session.signIn} disabled={session.pending}>
-          {session.pending ? "Confirm in wallet…" : "Sign in"}
+        <Button onClick={session.signIn} loading={session.pending}>
+          Sign in
         </Button>
-        {session.error ? <p className="text-sm text-destructive">{session.error}</p> : null}
+        {session.pending ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Confirm in your wallet…
+          </p>
+        ) : null}
+        {session.error ? <FormError>{session.error}</FormError> : null}
       </Gate>
     );
   }
@@ -96,12 +106,12 @@ export function OpsScreen() {
 
       {!data ? (
         overview.isError ? (
-          <p className="text-sm text-destructive">Couldn&apos;t load the console. Refresh to try again.</p>
+          <FormError>Couldn’t load the console. Refresh to try again.</FormError>
         ) : (
           <Skeleton className="h-96 w-full rounded-3xl" />
         )
       ) : (
-        <Tabs defaultValue="money">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="money">Money</TabsTrigger>
             <TabsTrigger value="review">
@@ -136,7 +146,7 @@ function Gate({ title, body, children }: { title: string; body: string; children
   return (
     <section className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-wash px-6 py-10 text-center">
       <ShieldAlert className="size-6 text-success-ink" />
-      <p className="font-display text-2xl font-semibold">{title}</p>
+      <h1 className="font-display text-2xl font-semibold">{title}</h1>
       <p className="text-sm text-muted-foreground">{body}</p>
       {children}
     </section>
@@ -268,8 +278,11 @@ function ReviewRow({ order }: { order: OpsOrderRow }) {
   const [evidence, setEvidence] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Refund and Mark delivered move money on chain and can't be undone: each asks once more, naming the order.
+  const [confirm, setConfirm] = useState<"refund" | "mark_delivered" | null>(null);
 
   const act = async (action: "requery" | "refund" | "mark_delivered") => {
+    setConfirm(null);
     setBusy(action);
     setError(null);
     try {
@@ -288,27 +301,50 @@ function ReviewRow({ order }: { order: OpsOrderRow }) {
       <Input
         value={evidence}
         onChange={(e) => setEvidence(e.target.value)}
-        placeholder="Evidence (provider transaction id, what support said)"
+        aria-label="Evidence"
+        placeholder="Provider transaction id, or what support said…"
         className="rounded-full"
       />
+      {confirm ? (
+        <div role="alertdialog" aria-label="Confirm" className="space-y-2 rounded-2xl bg-warning p-3 text-sm text-warning-foreground">
+          <p>
+            {confirm === "refund"
+              ? `Refund ${formatNaira(order.amountLocal)} to the payer from the escrow? This can’t be undone.`
+              : `Mark this ${formatNaira(order.amountLocal)} order delivered and release it to the treasury? This can’t be undone.`}
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => act(confirm)}>
+              {confirm === "refund" ? "Refund payer" : "Mark delivered"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => act("requery")} disabled={busy !== null}>
-          {busy === "requery" ? <Loader2 className="size-3.5 animate-spin" /> : null} Ask provider again
+        <Button size="sm" variant="outline" onClick={() => act("requery")} loading={busy === "requery"} disabled={busy !== null}>
+          Ask provider again
         </Button>
-        <Button size="sm" variant="outline" onClick={() => act("refund")} disabled={busy !== null}>
-          {busy === "refund" ? <Loader2 className="size-3.5 animate-spin" /> : null} Refund payer
+        <Button size="sm" variant="outline" onClick={() => setConfirm("refund")} loading={busy === "refund"} disabled={busy !== null}>
+          Refund payer
         </Button>
-        <Button size="sm" onClick={() => act("mark_delivered")} disabled={busy !== null || !evidence.trim()}>
-          {busy === "mark_delivered" ? <Loader2 className="size-3.5 animate-spin" /> : null} Mark delivered
+        <Button
+          size="sm"
+          onClick={() => (evidence.trim() ? setConfirm("mark_delivered") : setError("Add the evidence first: the provider’s transaction id or what support said."))}
+          loading={busy === "mark_delivered"}
+          disabled={busy !== null}
+        >
+          Mark delivered
         </Button>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <FormError>{error}</FormError> : null}
     </div>
   );
 }
 
 const REASON_LABEL: Record<string, string> = {
-  not_received: "Didn't arrive",
+  not_received: "Didn’t arrive",
   wrong_amount: "Wrong amount or plan",
   wrong_number: "Wrong number",
   other: "Something else",
@@ -367,7 +403,7 @@ function TicketCard({ ticket }: { ticket: OpsOverview["tickets"][number] }) {
       {ticket.reason === "wrong_number" ? (
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          Wrong-number top-ups can&apos;t be pulled back; ask the network, and don&apos;t promise a refund.
+          Wrong-number top-ups can’t be pulled back; ask the network, and don’t promise a refund.
         </p>
       ) : null}
       <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to the payer" rows={2} className="rounded-2xl" />
@@ -379,7 +415,7 @@ function TicketCard({ ticket }: { ticket: OpsOverview["tickets"][number] }) {
           Reply and close
         </Button>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <FormError>{error}</FormError> : null}
     </article>
   );
 }
@@ -455,7 +491,7 @@ function Agents() {
       await post("/api/ops/agents", { wallet, status, reason: reasons[wallet]?.trim() || null });
       await queryClient.invalidateQueries({ queryKey: ["ops", "agents"] });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't work");
+      setError(e instanceof Error ? e.message : "That didn’t work");
     } finally {
       setBusy(null);
     }
@@ -467,7 +503,7 @@ function Agents() {
   }
   return (
     <div className="space-y-2">
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <FormError>{error}</FormError> : null}
       <ul className="divide-y divide-border rounded-2xl border border-border">
         {agents.data.agents.map((a) => (
           <li key={a.wallet} className="space-y-2 px-4 py-3">
@@ -487,21 +523,37 @@ function Agents() {
                 ) : null}
               </div>
               {a.status === "active" ? (
-                <Button size="sm" variant="outline" disabled={busy === a.wallet} onClick={() => set(a.wallet, "suspended")}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={busy === a.wallet}
+                  onClick={() => {
+                    // A suspension always says why (the agent sees it), and asks once more.
+                    const why = reasons[a.wallet]?.trim();
+                    if (!why) {
+                      setError(`Write the reason ${a.shopName} will see, then suspend.`);
+                      return;
+                    }
+                    if (window.confirm(`Suspend ${a.shopName}? Their shop page and agent prices stop until you reinstate it.`)) {
+                      void set(a.wallet, "suspended");
+                    }
+                  }}
+                >
                   Suspend
                 </Button>
               ) : (
-                <Button size="sm" disabled={busy === a.wallet} onClick={() => set(a.wallet, "active")}>
+                <Button size="sm" loading={busy === a.wallet} onClick={() => set(a.wallet, "active")}>
                   Reinstate
                 </Button>
               )}
             </div>
             {a.status === "active" ? (
               <Input
-                placeholder="Reason the agent will see (for a suspension)"
+                aria-label={`Reason ${a.shopName} will see if suspended`}
+                placeholder="Reason the agent will see, if you suspend…"
                 value={reasons[a.wallet] ?? ""}
                 onChange={(e) => setReasons((r) => ({ ...r, [a.wallet]: e.target.value }))}
-                className="h-8 text-sm"
+                className="h-8 text-base md:text-sm"
               />
             ) : null}
           </li>

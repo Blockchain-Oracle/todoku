@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Clock, Gift, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useConnection } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { serviceById } from "@/config/services";
@@ -16,6 +16,7 @@ import { demoLineQuery } from "@/lib/query-keys";
 import { useConnectSheet } from "./connect-sheet";
 import { OperatorLogo } from "./pay/operator-logo";
 import { type ReviewRequest, ReviewSheet } from "./pay/review-sheet";
+import { LoadError } from "./load-error";
 
 /**
  * Try it from anywhere (C22, D28): judges and anyone without a Nigerian number gift ₦100 of airtime to the Todoku
@@ -62,6 +63,10 @@ export function TryScreen() {
 
       {demo.isPending ? (
         <Skeleton className="h-40 w-full rounded-[28px]" />
+      ) : demo.isError ? (
+        <LoadError onRetry={() => demo.refetch()} retrying={demo.isFetching}>
+          The demo line didn’t load.
+        </LoadError>
       ) : line && lineService ? (
         <section className="rounded-[28px] bg-wash p-5">
           <div className="flex items-center gap-3">
@@ -116,7 +121,7 @@ export function TryScreen() {
           <div>
             <h2 className="font-semibold">See every outcome</h2>
             <p className="text-sm text-muted-foreground">
-              This deployment uses the provider&apos;s test system, so these numbers always end the same way.
+              This deployment uses the provider’s test system, so these numbers always end the same way.
             </p>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">

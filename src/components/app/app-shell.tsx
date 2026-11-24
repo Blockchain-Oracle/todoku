@@ -5,8 +5,9 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
-import { useConnection, useSwitchChain } from "wagmi";
+import { useSwitchChain } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { Wordmark } from "@/components/site/wordmark";
 import { Button } from "@/components/ui/button";
 import { appChain, isTestnet } from "@/lib/network";
@@ -51,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Pages sit in a phone-width column by default; a page whose root carries data-wide (Home, the agent
             dashboard) spreads across the desktop frame instead. */}
         {/* :where() keeps the default at zero specificity, so a page's own narrower width (receipts, storefronts) wins. */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-4 pt-3 sm:px-6 lg:pb-16 print:p-0 [:where(&>:not([data-wide]))]:mx-auto [:where(&>:not([data-wide]))]:max-w-2xl">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 outline-none px-4 pb-4 pt-3 sm:px-6 lg:pb-16 print:p-0 [:where(&>:not([data-wide]))]:mx-auto [:where(&>:not([data-wide]))]:max-w-2xl">
           {children}
         </main>
         {/* The URL is only known at request time on dynamic pages; the nav streams in after the frame. */}

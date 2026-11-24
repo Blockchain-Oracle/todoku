@@ -61,7 +61,7 @@ export function DiscoPicker({ value, onChange }: { value: ServiceEntry | null; o
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search a company or a place"
               aria-label="Search DisCos"
-              className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+              className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-base outline-none md:text-[15px] focus-visible:ring-[3px] focus-visible:ring-ring/40"
             />
           </div>
           <ul role="listbox" aria-label="DisCos" className="-mx-1 max-h-[55dvh] space-y-1 overflow-y-auto px-1 pb-2">

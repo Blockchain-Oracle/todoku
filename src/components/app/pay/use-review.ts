@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useConnection } from "wagmi";
 
 import { useConnectSheet } from "../connect-sheet";
 import type { ReviewRequest } from "./review-sheet";
+import { useConnection } from "@/hooks/use-connection";
 
 /**
  * Opening the review sheet: straight away when a wallet is connected, otherwise after the connect sheet, so a

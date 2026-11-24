@@ -41,7 +41,10 @@ export function DropTicket({
   funder,
   now,
   className,
+  heading: Heading = "h1",
 }: {
+  /** The claim page's main heading is the drop's title; the funder's dashboard has its own. */
+  heading?: "h1" | "h2";
   drop: DropPublic;
   /** The funder's `.qie` name or short address. */
   funder: string;
@@ -74,7 +77,7 @@ export function DropTicket({
         </span>
       </div>
 
-      <p className="relative mt-5 font-display text-[1.45rem] font-semibold leading-tight tracking-[-0.03em]">{drop.title}</p>
+      <Heading className="relative mt-5 font-display text-[1.45rem] font-semibold leading-tight tracking-[-0.03em]">{drop.title}</Heading>
       <p className="relative mt-1 text-sm text-ink-foreground/65">from {funder}</p>
       {drop.message ? <p className="relative mt-3 text-[15px] leading-relaxed text-ink-foreground/85">“{drop.message}”</p> : null}
 

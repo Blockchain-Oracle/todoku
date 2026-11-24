@@ -2,21 +2,22 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ClipboardPaste, Plus, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AGENT, LIMITS } from "@/config/constants";
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { formatNgPhone, normalizeNgPhone } from "@/lib/phone";
 import { validityLabel } from "@/lib/plans";
 import { agentQuery, plansQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 
 import { ResponsiveSheet } from "../responsive-sheet";
 import { OperatorLogo } from "../pay/operator-logo";
@@ -103,7 +104,6 @@ function lineReady(line: Line): boolean {
 }
 
 export function BulkSaleScreen() {
-  const router = useRouter();
   const { address, status } = useConnection();
   const session = useWalletSession();
   const agent = useQuery(agentQuery(address, session.signedIn));
@@ -156,14 +156,13 @@ export function BulkSaleScreen() {
 
   const header = (
     <header className="flex items-center gap-2 pt-1">
-      <button
-        type="button"
-        onClick={() => router.push("/app/agent")}
+      <Link
+        href="/app/agent"
         aria-label="Back"
-        className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
+        className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
       >
         <ArrowLeft className="size-5" />
-      </button>
+      </Link>
       <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Bulk sale</h1>
     </header>
   );
@@ -172,9 +171,9 @@ export function BulkSaleScreen() {
       <div className="space-y-4">
         {header}
         {status !== "connected" ? (
-          <ConnectPrompt title="Connect your shop's wallet" body="Bulk sales are for agents: one payment for up to 20 numbers." />
+          <ConnectPrompt title="Connect your shop’s wallet" body="Bulk sales are for agents: one payment for up to 20 numbers." />
         ) : (
-          <SignInCard title="Sign in to sell" body="Bulk sales are for agents. Sign in with your shop's wallet." />
+          <SignInCard title="Sign in to sell" body="Bulk sales are for agents. Sign in with your shop’s wallet." />
         )}
       </div>
     );
@@ -331,7 +330,7 @@ function LineEditor({
           value={network ?? ""}
           onChange={(e) => onChange({ network: (e.target.value || null) as NgNetwork | null, planCode: "" })}
           className={cn(
-            "h-9 rounded-full border bg-background px-3 text-sm font-semibold",
+            "h-9 rounded-full border bg-background px-3 text-base font-semibold md:text-sm",
             network ? "border-input" : "border-destructive text-destructive",
           )}
         >
@@ -342,13 +341,14 @@ function LineEditor({
             </option>
           ))}
         </select>
-        <div role="radiogroup" aria-label="Airtime or data" className="flex rounded-full bg-muted p-0.5 text-sm font-semibold">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label="Airtime or data" className="flex rounded-full bg-muted p-0.5 text-sm font-semibold">
           {(["airtime", "data"] as const).map((k) => (
             <button
               key={k}
               type="button"
               role="radio"
               aria-checked={line.kind === k}
+              tabIndex={line.kind === k ? 0 : -1}
               onClick={() => onChange({ kind: k, planCode: "" })}
               className={cn("rounded-full px-3 py-1 capitalize transition-colors", line.kind === k ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
@@ -374,7 +374,7 @@ function LineEditor({
             value={line.planCode}
             disabled={!service || plans.isPending}
             onChange={(e) => onChange({ planCode: e.target.value })}
-            className="h-10 min-w-[9rem] flex-1 rounded-xl border border-input bg-background px-2 text-sm"
+            className="h-10 min-w-[9rem] flex-1 rounded-xl border border-input bg-background px-2 text-base md:text-sm"
           >
             <option value="">{!service ? "Pick the network first" : plans.isPending ? "Loading plans…" : "Choose a plan"}</option>
             {plans.data?.plans.map((p) => (

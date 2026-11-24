@@ -53,6 +53,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-body: var(--body);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
@@ -93,6 +94,8 @@
   --secondary-foreground: #161617;
   --muted: #ece8e0;
   --muted-foreground: #66635e;
+  /* Running text a step softer than ink, at 7:1 or more on paper, white and sand (labels stay muted, 4.5:1). */
+  --body: #454340;
   --accent: #e9e4da;
   --accent-foreground: #161617;
   --destructive: #c2412d;
@@ -157,6 +160,7 @@
   --secondary-foreground: #f2efe9;
   --muted: #22211f;
   --muted-foreground: #a29e97;
+  --body: #bfbab2;
   --accent: #262522;
   --accent-foreground: #f2efe9;
   --destructive: #f08c78;
@@ -204,6 +208,13 @@
 }
 
 @layer base {
+  /* Native controls, scrollbars and autofill follow the theme. */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
   * {
     @apply border-border outline-ring/50;
   }
@@ -213,6 +224,104 @@
   html {
     @apply font-sans;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Anchored sections land below the sticky header, not under it. */
+    scroll-padding-top: 5.5rem;
+  }
+  /* Desktop: no rubber-band past the page edges. Touch keeps the native feel. */
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+  /* No double-tap zoom delay on anything you tap. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="radio"],
+  [role="tab"],
+  [role="checkbox"],
+  [role="switch"] {
+    touch-action: manipulation;
+  }
+  /* Every focusable thing shows where the keyboard is. Components that draw their own ring remove the outline. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* On ink and primary grounds the ring turns to the paper colour, or it would vanish. */
+  :is(.bg-ink, .bg-primary, .bg-foreground) :focus-visible {
+    outline-color: var(--ink-foreground);
+  }
+  /* The phone tab bar floats over the page foot: a focused field never hides behind it. */
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-bottom: 7.5rem;
+    }
+  }
+  /* Reduced motion: CSS animations and transitions (dialogs, drawers, skeleton pulses) stop; spinners still turn,
+     since they mean "working". Motion's own animations follow MotionConfig in the theme provider. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .animate-spin {
+      animation-duration: 1s !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  /* Native selects take the theme's ground, not the OS default (Windows dark mode). */
+  select {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  /* iOS zooms into any field under 16px; phones always get at least that. */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: max(16px, 1rem);
+    }
+  }
+  /* One content edge for the public pages (tasteskill: equal edges): 1280 wide at x 80–1360 at 1440, 24px in from
+     each side on a phone, 48 on a tablet. The nav, every landing section, the scorecard and the footer use it. */
+  :root {
+    --gut: 24px;
+  }
+  @media (min-width: 640px) {
+    :root {
+      --gut: 48px;
+    }
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --gut: 80px;
+    }
+  }
+  .wrap {
+    width: min(100% - 2 * var(--gut), 1280px);
+    margin-inline: auto;
   }
   /* Amounts never jump while they update. */
   .amount {

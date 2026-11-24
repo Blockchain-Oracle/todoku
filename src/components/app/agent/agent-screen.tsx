@@ -19,15 +19,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormError } from "@/components/ui/form-error";
 import { QIE_APIS } from "@/config/chain";
 import { AGENT } from "@/config/constants";
 import { clientEnv } from "@/config/env";
 import { SERVICES } from "@/config/services";
+import { useConnection } from "@/hooks/use-connection";
+import { useCopy } from "@/hooks/use-copy";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { type AgentResponse, SignedOutError, agentDashboardQuery, agentQuery } from "@/lib/query-keys";
@@ -80,7 +82,7 @@ export function AgentScreen() {
         </div>
       ) : agent.isError ? (
         <section className="rounded-[28px] border border-border bg-card p-5 text-sm">
-          <p className="font-semibold">Couldn&apos;t load your shop</p>
+          <p className="font-semibold">Couldn’t load your shop</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => agent.refetch()}>
             Try again
           </Button>
@@ -114,7 +116,7 @@ function Apply({ data }: { data: AgentResponse }) {
         body: JSON.stringify(form),
       });
       const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-      if (!response.ok) throw new Error(json?.error?.message ?? "Couldn't open your shop");
+      if (!response.ok) throw new Error(json?.error?.message ?? "Couldn’t open your shop");
       return json;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agent"] }),
@@ -131,8 +133,8 @@ function Apply({ data }: { data: AgentResponse }) {
           Sell bills. Keep {formatNaira(example, { kobo: !Number.isInteger(example) })} on every ₦1,000 of MTN airtime.
         </p>
         <p className="mt-2 text-sm opacity-75">
-          You pay the agent price in QIE; your customer pays you cash. Receipts carry your shop&apos;s name and print on 58 or 80 mm
-          paper. If something doesn&apos;t arrive, your money comes back on its own.
+          You pay the agent price in QIE; your customer pays you cash. Receipts carry your shop’s name and print on 58 or 80 mm
+          paper. If something doesn’t arrive, your money comes back on its own.
         </p>
       </section>
 
@@ -155,7 +157,7 @@ function Apply({ data }: { data: AgentResponse }) {
               ? `${q.qieName} is a paid name (checked on chain)`
               : q.qieName
                 ? `${q.qieName} is a free name`
-                : "You don't have a .qie name yet"
+                : "You don’t have a .qie name yet"
           }
         />
         {!q.ok ? (
@@ -207,7 +209,7 @@ function Apply({ data }: { data: AgentResponse }) {
             />
           </Field>
         </fieldset>
-        {apply.error ? <p className="text-sm text-destructive">{apply.error.message}</p> : null}
+        {apply.error ? <FormError>{apply.error.message}</FormError> : null}
         <Button type="submit" size="lg" className="w-full" disabled={!q.ok || apply.isPending}>
           {apply.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
           Open my shop
@@ -324,7 +326,7 @@ function Dashboard({ profile }: { profile: AgentProfile }) {
         </>
       ) : (
         <section className="rounded-[28px] border border-border bg-card p-4 text-sm">
-          <p className="font-semibold">Couldn&apos;t load your sales</p>
+          <p className="font-semibold">Couldn’t load your sales</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => dashboard.refetch()}>
             Try again
           </Button>
@@ -385,7 +387,7 @@ function FloatCard() {
         ) : (
           <p className="amount font-display text-2xl font-semibold tracking-[-0.04em]">{formatNaira(Math.floor(total))}</p>
         )}
-        <p className={cn("text-xs", low ? "" : "text-muted-foreground")}>Your QIE and QUSDC, at today&apos;s price</p>
+        <p className={cn("text-xs", low ? "" : "text-muted-foreground")}>Your QIE and QUSDC, at today’s price</p>
       </div>
       <Button asChild size="sm" variant={low ? "default" : "outline"}>
         <Link href="/app/get-qie">Get QIE</Link>
@@ -492,7 +494,7 @@ function ExportCard({ days }: { days: AgentDashboard["days"] }) {
 }
 
 function StorefrontCard({ profile, data }: { profile: AgentProfile; data: AgentDashboard }) {
-  const [copied, setCopied] = useState(false);
+  const { copy, copied } = useCopy();
   const url = `${clientEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/a/${profile.handle}`;
   const share = Math.round(AGENT.shopShare * 100);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
@@ -507,18 +509,14 @@ function StorefrontCard({ profile, data }: { profile: AgentProfile; data: AgentD
         </p>
       </div>
       <div className="flex items-center gap-2 rounded-2xl bg-wash p-2 pl-3">
-        <a href={`/a/${profile.handle}`} className="min-w-0 flex-1 truncate text-sm font-semibold underline-offset-4 hover:underline">
+        <Link href={`/a/${profile.handle}`} translate="no" className="min-w-0 flex-1 truncate text-sm font-semibold underline-offset-4 hover:underline">
           {url.replace(/^https?:\/\//, "")}
-        </a>
+        </Link>
         <Button
           size="sm"
           variant="outline"
           className="bg-background"
-          onClick={async () => {
-            await navigator.clipboard.writeText(url).catch(() => undefined);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1_500);
-          }}
+          onClick={() => copy(url, "Shop link")}
         >
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy"}
         </Button>

@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
       const wallet = await sessionAddress();
       if (!wallet || wallet.toLowerCase() !== rest.payer.toLowerCase()) {
         return Response.json(
-          { error: { code: "signed_out", message: "Sign in with your shop's wallet to sell" } },
+          { error: { code: "signed_out", message: "Sign in with your shop’s wallet to sell" } },
           { status: 401 },
         );
       }

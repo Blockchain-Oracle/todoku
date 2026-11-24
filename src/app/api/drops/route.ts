@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const limit = rateLimit(`drop-create:${wallet.toLowerCase()}`, 10, 10 * 60_000);
   if (!limit.ok) return Response.json({ error: { code: "slow_down", message: "Too many tries. Wait a few minutes" } }, { status: 429, headers: NO_STORE });
   const body = create.safeParse(await request.json().catch(() => null));
-  if (!body.success) return Response.json({ error: { code: "bad_request", message: "Check the drop's details" } }, { status: 400, headers: NO_STORE });
+  if (!body.success) return Response.json({ error: { code: "bad_request", message: "Check the drop’s details" } }, { status: 400, headers: NO_STORE });
   try {
     const quote = await createDrop({ ...body.data, funder: wallet });
     return Response.json({ quote }, { headers: NO_STORE });

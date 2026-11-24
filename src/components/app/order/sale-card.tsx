@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Layers, Loader2, Pencil, Printer, Store } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormError } from "@/components/ui/form-error";
 import { AGENT } from "@/config/constants";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { shopReceiptsQuery } from "@/lib/query-keys";
@@ -48,11 +49,11 @@ export function SaleCard({ view }: { view: OrderView }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ label: draft }),
       });
-      if (!response.ok) throw new Error(response.status === 401 ? "Sign in to save the note" : "Couldn't save the note");
+      if (!response.ok) throw new Error(response.status === 401 ? "Sign in to save the note" : "Couldn’t save the note");
       await queryClient.invalidateQueries({ queryKey: ["shop-receipts"] });
       setEditing(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Couldn't save the note");
+      setSaveError(error instanceof Error ? error.message : "Couldn’t save the note");
     } finally {
       setSaving(false);
     }
@@ -76,7 +77,7 @@ export function SaleCard({ view }: { view: OrderView }) {
                 </>
               ) : (
                 <>
-                  You paid {money(paid)} · you keep {money(discount)} once it&apos;s delivered
+                  You paid {money(paid)} · you keep {money(discount)} once it’s delivered
                 </>
               )}
             </p>
@@ -121,7 +122,7 @@ export function SaleCard({ view }: { view: OrderView }) {
         </button>
       )}
 
-      {saveError ? <p className="text-sm text-destructive">{saveError}</p> : null}
+      {saveError ? <FormError>{saveError}</FormError> : null}
 
       <div className="grid grid-cols-2 gap-2">
         <Button asChild variant="outline">

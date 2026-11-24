@@ -5,12 +5,12 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { renderSVG } from "uqr";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AGENT } from "@/config/constants";
 import { clientEnv } from "@/config/env";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { groupDigits } from "@/lib/bills";
 import { formatNaira } from "@/lib/format";
@@ -18,6 +18,7 @@ import { orderDetail, orderTitle, statusLabel } from "@/lib/order-copy";
 import { formatNgPhone } from "@/lib/phone";
 import { SignedOutError, shopReceiptsQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 import type { ShopReceipt, ShopReceipts } from "@/server/agents";
 
 import { SignInCard } from "../sign-in-card";
@@ -64,18 +65,19 @@ export function PrintScreen() {
           type="button"
           onClick={() => router.back()}
           aria-label="Back"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted print:hidden"
         >
           <ArrowLeft className="size-5" />
         </button>
         <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Print</h1>
-        <div role="radiogroup" aria-label="Paper width" className="ml-auto flex rounded-full bg-muted p-0.5 text-sm font-semibold">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label="Paper width" className="ml-auto flex rounded-full bg-muted p-0.5 text-sm font-semibold">
           {AGENT.printWidthsMm.map((w) => (
             <button
               key={w}
               type="button"
               role="radio"
               aria-checked={paper === w}
+              tabIndex={paper === w ? 0 : -1}
               onClick={() => setWidth(w)}
               className={cn("rounded-full px-3 py-1 transition-colors", paper === w ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
@@ -92,9 +94,9 @@ export function PrintScreen() {
       </p>
 
       {status !== "connected" ? (
-        <ConnectPrompt title="Connect to print" body="Receipts can show tokens and PINs, so they print only for the shop's wallet." />
+        <ConnectPrompt title="Connect to print" body="Receipts can show tokens and PINs, so they print only for the shop’s wallet." />
       ) : !session.loading && (!session.signedIn || data.error instanceof SignedOutError) ? (
-        <SignInCard title="Sign in to print" body="Receipts can show tokens and PINs, so they print only for the shop's wallet." />
+        <SignInCard title="Sign in to print" body="Receipts can show tokens and PINs, so they print only for the shop’s wallet." />
       ) : data.isPending ? (
         <Skeleton className="mx-auto h-96 w-[58mm] rounded-none" />
       ) : !data.data?.receipts.length ? (
@@ -239,7 +241,7 @@ function ThermalReceipt({
       <p className="text-center text-[0.85em]">
         Paid with QIE through Todoku.
         <br />
-        If it doesn&apos;t arrive, the shop gets the money back and refunds you.
+        If it doesn’t arrive, the shop gets the money back and refunds you.
       </p>
     </article>
   );

@@ -1,23 +1,14 @@
-import { FluxPay, type FluxPayStat } from "@/components/ui/fluxpay";
-import { DEMO_LINE } from "@/config/constants";
+import type { ReactNode } from "react";
 
-import { BILLER_COUNT } from "./billers";
-import { HeroShowcase } from "./hero-showcase";
+import { Wordmark } from "@/components/site/wordmark";
+import { FluxPay, FluxPayStats, type FluxPayStat } from "@/components/ui/fluxpay";
 
 /**
- * The landing hero, built on 21st.dev's clevision/fluxpay ("Payments Hero Section"): an ink panel with a living pixel
- * field and a warm glow, its notched nav, and a stats shelf, retuned to Payday Paper. The centre says what this is
- * with things people recognise: the five kinds of bill as icons with their billers' logos, and one of them being
- * paid, step by step (HeroShowcase). Figures are real: today's QIE price, the scorecard's times and record.
+ * The landing hero, built on 21st.dev's clevision/fluxpay ("Payments Hero Section"): an ink panel with a pixel field
+ * that ripples on load and answers the pointer, its notched nav, and a stats shelf, retuned to Payday Paper. The words
+ * and buttons are in the HTML at once; the live parts (today's price, the bills that just finished, the scorecard's
+ * figures) stream into their slots as the database answers.
  */
-
-export interface HeroFacts {
-  /** Naira for one QIE at today's rate (QIEDEX price × the naira rate); null hides the card. */
-  nairaPerQie: number | null;
-  deliverSeconds: number | null;
-  refundSeconds: number | null;
-  deliveredRate: number | null;
-}
 
 const LINKS = [
   { label: "How it works", href: "/#how" },
@@ -26,39 +17,67 @@ const LINKS = [
   { label: "Built on QIE", href: "/#qie" },
 ];
 
-function seconds(n: number): { value: number; suffix: string } {
-  return n < 90 ? { value: Math.round(n), suffix: " s" } : { value: Math.round(n / 60), suffix: " min" };
-}
+/** The phone keeps the headline to three lines; the promise opens the line under it instead. */
+const DESCRIPTION = (
+  <>
+    <span className="sm:hidden">Delivered, or your money back. </span>
+    Pick the bill and pay from your QIE wallet. The money waits in an escrow on QIE until the bill arrives, and comes back
+    to you if it doesn’t.
+  </>
+);
 
-function stats(f: HeroFacts): FluxPayStat[] {
-  const out: FluxPayStat[] = [{ value: BILLER_COUNT, label: "billers in Nigeria" }];
-  if (f.deliveredRate !== null) out.push({ value: Math.round(f.deliveredRate * 1000) / 10, decimals: 1, suffix: "%", label: "arrived, last 30 days" });
-  if (f.refundSeconds !== null) out.push({ ...seconds(f.refundSeconds), label: "median refund" });
-  if (out.length < 3) out.push({ value: 1, label: "signature to pay" });
-  out.push({ value: 0, prefix: "₦", label: "our fee" });
+export function heroStats(f: { billers: number; deliveredRate: number | null; refundSeconds: number | null; windowDays: number | null }): FluxPayStat[] {
+  const out: FluxPayStat[] = [{ value: f.billers, label: "billers in Nigeria" }];
+  out.push(
+    f.deliveredRate !== null
+      ? { value: Math.round(f.deliveredRate * 1000) / 10, decimals: 1, suffix: "%", label: `arrived, ${f.windowDays ?? 30} days` }
+      : { value: 0, prefix: "₦", label: "Todoku fee" },
+  );
+  if (f.refundSeconds !== null) {
+    const s = f.refundSeconds;
+    out.push(
+      s < 90
+        ? { value: Math.round(s), suffix: " s", label: "median refund" }
+        : { value: Math.round(s / 60), suffix: " min", label: "median refund" },
+    );
+  } else out.push({ value: 1, label: "signature to pay" });
   return out;
 }
 
-export function Hero({ facts }: { facts: HeroFacts }) {
+/** While the figures load: the same three slots, the count of billers already known. */
+export function HeroStatsFallback({ billers }: { billers: number }) {
+  return (
+    <FluxPayStats
+      busy
+      stats={[
+        { value: billers, label: "billers in Nigeria" },
+        { value: 0, text: "–", label: "arrived, 30 days" },
+        { value: 0, text: "–", label: "median refund" },
+      ]}
+    />
+  );
+}
+
+export function Hero({ badge, showcase, shelf }: { badge: ReactNode; showcase: ReactNode; shelf: ReactNode }) {
   return (
     <FluxPay
-      brandName="todoku"
-      logo={<span aria-hidden style={{ display: "block", width: "0.55em", height: "0.55em", margin: "0.35em", borderRadius: 999, background: "#ff5a1f" }} />}
+      className="hero"
+      data-enter=""
+      logo={<Wordmark className="text-[1.3em]" />}
+      logoLabel="Todoku home"
       logoHref="/"
-      badge="Nigeria · pay with the QIE coin"
-      titleLines={["Buy airtime, data, power and TV with QIE.", "*Delivered, or your money back.*"]}
-      titleLinesPhone={["Buy airtime, data,", "power and TV", "with QIE.", "*Delivered, or*", "*your money back.*"]}
-      description="Pick the bill, pay from your QIE wallet. The money waits in an escrow on QIE until it arrives, and comes back on its own if it doesn't."
-      showcase={<HeroShowcase facts={{ nairaPerQie: facts.nairaPerQie, deliverSeconds: facts.deliverSeconds, refundSeconds: facts.refundSeconds }} />}
+      badge={badge}
+      titleLines={["Buy Nigerian airtime, data, power and TV with QIE.", "*Delivered, or your money back.*"]}
+      titleLinesPhone={["Buy Nigerian airtime,", "data, power and TV", "with QIE."]}
+      description={DESCRIPTION}
+      showcase={showcase}
+      shelf={shelf}
       navItems={LINKS}
-      signUp={{ label: "Open the app", href: "/app" }}
+      signUp={{ label: "Pay a bill", href: "/app" }}
       primaryAction={{ label: "Pay a bill", href: "/app" }}
-      secondaryAction={{ label: `Gift ₦${DEMO_LINE.amountLocal}, watch it land`, href: "/app/try" }}
       locale="en-NG"
-      stats={stats(facts)}
       fonts={{
         sans: "var(--font-funnel-display), ui-sans-serif, system-ui, sans-serif",
-        serif: "var(--font-instrument-serif), ui-serif, Georgia, serif",
         mono: "var(--font-geist-mono), ui-monospace, monospace",
       }}
       palette={{
@@ -74,7 +93,9 @@ export function Hero({ facts }: { facts: HeroFacts }) {
         glowWash: "#c2410c",
       }}
       glow={{ strength: 0.62 }}
+      clear={{ width: 64, height: 50, y: 40, strength: 0.97 }}
       field={{ restOpacity: 0.5 }}
+      ripple={{ rounds: 2 }}
     />
   );
 }

@@ -253,7 +253,7 @@ async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asset: PayA
   await assertNotPaused(killSwitchKeys(service, ctx.surface, ctx.asset));
   // Never take money for something we can't send. Development keeps quoting so the refund path can be walked.
   if (service.provider === "vtpass" && !isVtpassConfigured() && env.APP_ENV !== "development") {
-    throw new QuoteError("not_configured", "This service isn't open yet");
+    throw new QuoteError("not_configured", "This service isn’t open yet");
   }
 
   // One canonical form per recipient, whatever the surface sent (+234…, spaces, dashes), so the repeat and in-flight
@@ -313,9 +313,9 @@ async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asset: PayA
           ? line.planCode
           : undefined;
     const verified = await verifyRecipient(service.providerServiceId, recipient, type);
-    if (verified.problem === "provider_unavailable") throw new QuoteError("provider_unavailable", "Can't check this right now");
-    if (verified.problem === "not_found") throw new QuoteError("recipient_not_found", "We couldn't find this account");
-    if (verified.problem === "cannot_vend") throw new QuoteError("cannot_vend", "This account can't be topped up right now");
+    if (verified.problem === "provider_unavailable") throw new QuoteError("provider_unavailable", "Can’t check this right now");
+    if (verified.problem === "not_found") throw new QuoteError("recipient_not_found", "We couldn’t find this account");
+    if (verified.problem === "cannot_vend") throw new QuoteError("cannot_vend", "This account can’t be topped up right now");
     if (verified.minimumAmount && amountLocal < verified.minimumAmount) {
       throw new QuoteError(
         "below_minimum",
@@ -324,7 +324,7 @@ async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asset: PayA
     }
     if (renew) {
       // A renewal is always the provider's own price for the bouquet on the card, never one the browser sent.
-      if (!verified.renewalAmount) throw new QuoteError("bad_request", "Renewal isn't available for this card. Choose a bouquet");
+      if (!verified.renewalAmount) throw new QuoteError("bad_request", "Renewal isn’t available for this card. Choose a bouquet");
       amountLocal = verified.renewalAmount;
       planName = verified.currentBouquet ? `Renew ${verified.currentBouquet}` : "Renewal";
     }
@@ -395,7 +395,7 @@ async function quoteLines(input: {
 
   const currency = CURRENCY_BY_COUNTRY[lines[0].service.country];
   if (lines.some((l) => CURRENCY_BY_COUNTRY[l.service.country] !== currency)) {
-    throw new QuoteError("bad_request", "Put one country's services in a sale");
+    throw new QuoteError("bad_request", "Put one country’s services in a sale");
   }
 
   // ── Agent price (C10, D9) ───────────────────────────────────────────────────────────────────────
@@ -621,7 +621,7 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     // The number never comes from the browser: the server's demo line, at the fixed gift amount. Many people gift
     // the same line, so the repeat question is skipped and "in flight" means this payer's own open gift.
     const line = demoLine();
-    if (!line) throw new QuoteError("not_configured", "The demo line isn't open here");
+    if (!line) throw new QuoteError("not_configured", "The demo line isn’t open here");
     req = {
       ...req,
       serviceId: line.service.id,

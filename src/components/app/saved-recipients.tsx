@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookmarkCheck, BookmarkPlus, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormError } from "@/components/ui/form-error";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNgPhone } from "@/lib/phone";
 import { beneficiariesQuery, savedForOrderQuery } from "@/lib/query-keys";
@@ -119,10 +122,11 @@ export function SavedManager() {
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const response = await fetch(`/api/beneficiaries/${id}`, { method: "DELETE" });
-      if (!response.ok && response.status !== 404) throw new Error("Couldn't remove it. Try again.");
+      if (!response.ok && response.status !== 404) throw new Error("Couldn’t remove it. Try again.");
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["beneficiaries"] }),
   });
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   if (!address) return null;
   if (!session.signedIn) {
@@ -149,24 +153,31 @@ export function SavedManager() {
                   {b.kind === "phone" ? formatNgPhone(b.recipient) : b.recipient} · {b.service.shortName}
                 </span>
               </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove ${b.label}`}
-                disabled={remove.isPending && remove.variables === b.id}
-                onClick={() => remove.mutate(b.id)}
-              >
-                {remove.isPending && remove.variables === b.id ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
+              {confirming === b.id ? (
+                // Two taps to remove: the second names what goes, so a slip on the bin costs nothing.
+                <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`Remove ${b.label}?`}>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    loading={remove.isPending && remove.variables === b.id}
+                    onClick={() => remove.mutate(b.id, { onSuccess: () => setConfirming(null) })}
+                  >
+                    Remove
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
+                    Keep
+                  </Button>
+                </span>
+              ) : (
+                <Button variant="ghost" size="icon" aria-label={`Remove ${b.label}`} onClick={() => setConfirming(b.id)}>
                   <Trash2 className="size-4" />
-                )}
-              </Button>
+                </Button>
+              )}
             </li>
           ))}
         </ul>
       )}
-      {remove.error ? <p className="mt-2 text-sm text-destructive">{remove.error.message}</p> : null}
+      {remove.error ? <FormError className="mt-2">{remove.error.message}</FormError> : null}
     </section>
   );
 }
@@ -189,7 +200,7 @@ export function SaveRecipientButton({ orderId, noun = "number" }: { orderId: str
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-        throw new Error(json?.error?.message ?? "Couldn't save it. Try again.");
+        throw new Error(json?.error?.message ?? "Couldn’t save it. Try again.");
       }
       return true;
     },
@@ -216,7 +227,7 @@ export function SaveRecipientButton({ orderId, noun = "number" }: { orderId: str
         )}
         {isSaved ? "Saved for next time" : session.pending ? "Confirm in wallet…" : `Save ${noun}`}
       </Button>
-      {save.error ? <p className="mt-1 text-center text-sm text-destructive">{save.error.message}</p> : null}
+      {save.error ? <FormError className="mt-1 text-center">{save.error.message}</FormError> : null}
     </div>
   );
 }

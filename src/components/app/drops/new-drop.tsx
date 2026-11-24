@@ -6,21 +6,24 @@ import { ArrowLeft, BadgeCheck, Loader2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { DROP } from "@/config/constants";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
 import { validityLabel } from "@/lib/plans";
 import { plansQuery, pricesQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 
 import { useConnectSheet } from "../connect-sheet";
 import { SignInCard } from "../sign-in-card";
 import { NETWORK_LOGO, NETWORK_NAME } from "./drop-parts";
 import { useFundDrop } from "./use-fund-drop";
+import { LoadError } from "../load-error";
 
 /**
  * Start a drop (C13): what each person gets (airtime on any network, or one network's data plan), for how many
@@ -122,7 +125,7 @@ export function NewDrop() {
   return (
     <div className="space-y-6 pb-10 pt-1">
       <header className="flex items-center gap-2">
-        <Link href="/app/drops" aria-label="Back" className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card hover:bg-muted">
+        <Link href="/app/drops" aria-label="Back" className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card hover:bg-muted">
           <ArrowLeft className="size-5" />
         </Link>
         <h1 className="ml-1 font-display text-[1.85rem] font-semibold leading-none tracking-[-0.045em]">New drop</h1>
@@ -192,13 +195,17 @@ export function NewDrop() {
                 inputMode="numeric"
                 value={custom}
                 onChange={(e) => setCustom(e.target.value.replace(/\D/g, "").slice(0, 5))}
-                placeholder="Other"
+                placeholder="Other…"
                 className="w-20 bg-transparent pl-1 outline-none placeholder:font-normal placeholder:text-muted-foreground"
               />
             </label>
           </div>
+        ) : plans.isError ? (
+          <LoadError onRetry={() => plans.refetch()} retrying={plans.isFetching}>
+            The data plans didn’t load.
+          </LoadError>
         ) : plans.isPending ? (
-          <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+          <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> Loading plans…
           </p>
         ) : (
@@ -324,13 +331,14 @@ export function NewDrop() {
         </div>
       </section>
 
-      <div role="radiogroup" aria-label="Fund with" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" onKeyDown={radioKeys} aria-label="Fund with" className="grid grid-cols-2 gap-2">
         {(["QIE", "QUSDC"] as const).map((a) => (
           <button
             key={a}
             type="button"
             role="radio"
             aria-checked={asset === a}
+            tabIndex={asset === a ? 0 : -1}
             onClick={() => setAsset(a)}
             className={cn(
               "flex items-center gap-2.5 rounded-[20px] border p-3 text-left transition-colors",
@@ -351,7 +359,7 @@ export function NewDrop() {
         <SignInCard compact title="Sign in to start a drop" body="One signature, no fee." />
       ) : (
         <div className="space-y-2">
-          {funding.error ? <p className="text-sm text-destructive">{funding.error}</p> : null}
+          {funding.error ? <FormError>{funding.error}</FormError> : null}
           <Button size="lg" className="w-full" disabled={!valid || funding.busy} onClick={start}>
             {funding.busy ? <Loader2 className="size-4 animate-spin" /> : null}
             {funding.label(`Fund the drop · ${formatNaira(total)}`)}

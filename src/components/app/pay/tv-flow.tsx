@@ -7,14 +7,17 @@ import { useRouter } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BILLS } from "@/config/constants";
 import { SERVICES, type ServiceEntry, serviceById } from "@/config/services";
+import { useStepParam } from "@/hooks/use-step-param";
 import { formatNaira } from "@/lib/format";
 import { formatNgPhone } from "@/lib/phone";
 import { type PlanView, bouquetLabel } from "@/lib/plans";
 import { plansQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 import type { Prefill } from "@/server/beneficiaries";
 
 import { SavedChips } from "../saved-recipients";
@@ -48,13 +51,16 @@ import { useReview } from "./use-review";
 const PROVIDERS: readonly ServiceEntry[] = SERVICES.filter((s) => s.kind === "tv" && s.country === "NG");
 const RENEWABLE = new Set(["dstv", "gotv"]);
 
+/** In the URL (?step=bouquet), so the phone's back gesture goes back a step. */
+const STEPS = ["card", "bouquet"] as const;
+
 export function TvFlow() {
   const router = useRouter();
   const home = useSaleHome();
   const review = useReview();
   const sandbox = useVtpassSandbox();
 
-  const [step, setStep] = useState<"card" | "bouquet">("card");
+  const [step, setStep] = useStepParam(STEPS);
   const [provider, setProvider] = useState<ServiceEntry>(PROVIDERS[0]);
   const [card, setCard] = useState("");
   const [smsPhone, setSmsPhone] = useSmsPhone();
@@ -63,6 +69,19 @@ export function TvFlow() {
   const { verify, result, retry } = useVerify(phoneBased ? null : provider, card);
   const phoneOk = useSmsPhoneValid(phoneBased ? card : smsPhone);
   const ready = phoneBased ? phoneOk : Boolean(result) && phoneOk;
+  // Continue stays on; pressing it early says what is still missing.
+  const [tried, setTried] = useState(false);
+  const missing = phoneBased
+    ? phoneOk
+      ? null
+      : "Enter the phone number on the Showmax account."
+    : !result
+      ? verify.state === "checking"
+        ? `Checking the card with ${provider.shortName}…`
+        : `Enter the ${provider.shortName} smartcard or IUC number and wait for the name.`
+      : !phoneOk
+        ? "Add a phone number for the receipt text."
+        : null;
 
   const pickProvider = (next: ServiceEntry) => {
     if (next.recipient !== provider.recipient) setCard("");
@@ -103,10 +122,13 @@ export function TvFlow() {
               className="flex flex-1 flex-col gap-5"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (ready) setStep("bouquet");
+                if (ready) {
+                  setTried(false);
+                  setStep("bouquet");
+                } else setTried(true);
               }}
             >
-              <div role="radiogroup" aria-label="Provider" className="grid grid-cols-4 gap-2">
+              <div role="radiogroup" onKeyDown={radioKeys} aria-label="Provider" className="grid grid-cols-4 gap-2">
                 {PROVIDERS.map((p) => {
                   const active = provider.id === p.id;
                   return (
@@ -115,6 +137,7 @@ export function TvFlow() {
                       type="button"
                       role="radio"
                       aria-checked={active}
+                      tabIndex={active ? 0 : -1}
                       onClick={() => pickProvider(p)}
                       className={cn(
                         "relative flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-3 text-xs font-semibold transition-colors",
@@ -148,7 +171,7 @@ export function TvFlow() {
                       <p>
                         On the sticker under or behind the decoder.
                         {provider.providerServiceId === "startimes"
-                          ? " On StarTimes it's the 11-digit number on the smartcard."
+                          ? " On StarTimes it’s the 11-digit number on the smartcard."
                           : ` Or press Info (i) on the ${provider.shortName} remote to show it on screen.`}
                       </p>
                     }
@@ -172,7 +195,7 @@ export function TvFlow() {
                     service={provider}
                     verify={verify}
                     noun="smartcard"
-                    notFound={`Check the number on the decoder, and that it's a ${provider.shortName} card.`}
+                    notFound={`Check the number on the decoder, and that it’s a ${provider.shortName} card.`}
                     onRetry={retry}
                   >
                     {result ? <CardFacts result={result} /> : null}
@@ -184,7 +207,8 @@ export function TvFlow() {
               )}
 
               <div className="mt-auto md:mt-2">
-                <Button type="submit" size="lg" className="w-full" disabled={!ready}>
+                {tried && missing ? <FormError className="mb-3">{missing}</FormError> : null}
+                <Button type="submit" size="lg" className="w-full">
                   Continue
                 </Button>
               </div>
@@ -290,7 +314,7 @@ function BouquetStep({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Renew {renewal.bouquet ?? "your bouquet"}</span>
-            <span className="block text-xs text-muted-foreground">The same bouquet, at {provider.shortName}&apos;s price</span>
+            <span className="block text-xs text-muted-foreground">The same bouquet, at {provider.shortName}’s price</span>
           </span>
           <span className="amount font-display text-lg font-semibold">{formatNaira(renewal.amount)}</span>
         </button>
@@ -306,7 +330,7 @@ function BouquetStep({
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${provider.shortName} bouquets`}
           aria-label="Search bouquets"
-          className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-base outline-none md:text-[15px] focus-visible:ring-[3px] focus-visible:ring-ring/40"
         />
       </div>
 
@@ -318,7 +342,7 @@ function BouquetStep({
         </div>
       ) : plans.isError ? (
         <div className="space-y-2 rounded-2xl bg-wash p-4 text-sm">
-          <p>Couldn&apos;t load {provider.shortName} bouquets.</p>
+          <p>Couldn’t load {provider.shortName} bouquets.</p>
           <Button variant="outline" size="sm" onClick={() => plans.refetch()}>
             <RotateCw className="size-3.5" /> Try again
           </Button>

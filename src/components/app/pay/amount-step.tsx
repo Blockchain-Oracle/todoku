@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LIMITS, PAY, QUOTE } from "@/config/constants";
@@ -55,6 +55,12 @@ export function AmountStep({
 }) {
   const desktop = useIsDesktop();
   const prices = useQuery(pricesQuery());
+  const field = useRef<HTMLInputElement>(null);
+  // Set when Review is pressed with no amount: the pill under the amount says what to do.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (desktop) field.current?.focus();
+  }, [desktop]);
   const value = Number(amount || "0");
   const min = Math.max(minOverride ?? 0, service.minLocal ?? 1);
   const max = prices.data ? maxNairaPerOrder(prices.data.ngnPerUsd) : null;
@@ -66,10 +72,28 @@ export function AmountStep({
       ? (minCopy ?? `The smallest ${service.shortName} ${service.kind === "airtime" ? "top-up" : "payment"} is ${formatNaira(min)}`)
       : max !== null && value > max
         ? `Up to ${formatNaira(max)} in one order`
-        : null;
+        : asked && value === 0
+          ? `Enter an amount, from ${formatNaira(min)}`
+          : null;
+
+  const review = () => {
+    if (value < min || problem) {
+      setAsked(true);
+      field.current?.focus();
+      return;
+    }
+    onReview();
+  };
 
   return (
-    <div className="flex flex-1 flex-col gap-5">
+    <form
+      noValidate
+      className="flex flex-1 flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        review();
+      }}
+    >
       {recipient}
 
       <div className="flex flex-col items-center gap-1 py-4 text-center">
@@ -77,17 +101,21 @@ export function AmountStep({
           <label className="flex items-baseline justify-center font-display font-semibold tracking-[-0.05em]">
             <span className="text-4xl text-second">₦</span>
             <input
-              autoFocus
+              ref={field}
+              name="amount"
               inputMode="numeric"
+              autoComplete="off"
+              enterKeyHint="done"
               aria-label="Amount in naira"
+              aria-invalid={Boolean(problem) || undefined}
+              aria-describedby="amount-note"
               value={amount}
-              onChange={(e) => onAmount(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 6))}
-              placeholder="0"
-              className="amount w-[6ch] bg-transparent text-7xl outline-none placeholder:text-muted-foreground/30"
-              style={{ width: `${Math.max(1, amount.length) + 0.5}ch` }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && value >= min && !problem) onReview();
+              onChange={(e) => {
+                onAmount(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 6));
+                setAsked(false);
               }}
+              placeholder="0"
+              className="amount min-w-[1.5ch] max-w-[7ch] bg-transparent text-7xl outline-none [field-sizing:content] placeholder:text-muted-foreground/30 focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8"
             />
           </label>
         ) : (
@@ -97,6 +125,8 @@ export function AmountStep({
           </p>
         )}
         <p
+          id="amount-note"
+          role={problem ? "alert" : undefined}
           className={cn(
             "mt-2 rounded-full px-3 py-1 text-sm",
             problem ? "bg-danger-surface text-destructive" : qie !== null ? "amount bg-card font-mono text-[13px] text-foreground ring-1 ring-border" : "text-muted-foreground",
@@ -113,9 +143,13 @@ export function AmountStep({
           <button
             key={preset}
             type="button"
-            onClick={() => onAmount(String(preset))}
+            aria-pressed={value === preset}
+            onClick={() => {
+              onAmount(String(preset));
+              setAsked(false);
+            }}
             className={cn(
-              "amount rounded-full border px-1 py-2.5 text-[13px] font-semibold transition-colors",
+              "amount min-h-11 rounded-full border px-1 py-2.5 text-[13px] font-semibold transition-colors",
               value === preset ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
             )}
           >
@@ -127,10 +161,10 @@ export function AmountStep({
       {desktop ? null : <Keypad onKey={(key) => onAmount(applyKey(amount, key))} />}
 
       <div className="mt-auto md:mt-2">
-        <Button size="lg" className="w-full" disabled={value < min || Boolean(problem)} onClick={onReview}>
-          Review
+        <Button type="submit" size="lg" className="w-full">
+          Review payment
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

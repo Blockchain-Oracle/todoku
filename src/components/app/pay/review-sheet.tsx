@@ -5,25 +5,28 @@ import { AlertTriangle, ChevronDown, Fuel, Layers, Loader2, RotateCw, ShieldChec
 import Link from "next/link";
 import { useState } from "react";
 import { erc20Abi } from "viem";
-import { useConnection, useReadContract } from "wagmi";
+import { useReadContract } from "wagmi";
 
 import { storedRef, storedShop } from "@/components/ref-capture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormError } from "@/components/ui/form-error";
 import { AGENT, PAY, QUOTE } from "@/config/constants";
 import { type ServiceEntry, serviceById } from "@/config/services";
 import type { MeterType } from "@/lib/bills";
+import { useConnection } from "@/hooks/use-connection";
 import { type Quote, approvalAmount, usePay } from "@/hooks/use-pay";
 import { useNow } from "@/hooks/use-now";
 import { useWalletSession } from "@/hooks/use-wallet-session";
-import { QUOTE_EXPIRED_COPY, stepLabel } from "@/hooks/use-tx-flow";
+import { QUOTE_EXPIRED_COPY } from "@/hooks/use-tx-flow";
 import { formatNaira, formatToken } from "@/lib/format";
 import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
 import { formatNgPhone } from "@/lib/phone";
 import type { PlanView } from "@/lib/plans";
 import { validityLabel } from "@/lib/plans";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 import type { BulkQuoteResult } from "@/server/orders/service";
 
 import { useBalances } from "../balances";
@@ -31,6 +34,7 @@ import { ResponsiveSheet } from "../responsive-sheet";
 import { SignInCard } from "../sign-in-card";
 import { OperatorLogo } from "./operator-logo";
 import { useSaleMode } from "./sale-mode";
+import { StepStatus } from "../step-status";
 
 /**
  * The review sheet (Revolut "Review transfer", Refero 30b2414d: stacked cards, the fee in the totals, one button).
@@ -149,7 +153,7 @@ export function ReviewSheet({
       open={request !== null}
       // While the wallet is asking, closing the sheet would not cancel the request; keep it open.
       onOpenChange={(open) => (open || !payment.busy ? onOpenChange(open) : undefined)}
-      title="Review"
+      title="Review payment"
     >
       {request ? <ReviewBody request={request} payment={payment} /> : null}
     </ResponsiveSheet>
@@ -354,7 +358,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
 
       {/* Pay with */}
       <p className="px-1 pt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Pay with</p>
-      <div role="radiogroup" aria-label="Pay with" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" onKeyDown={radioKeys} aria-label="Pay with" className="grid grid-cols-2 gap-2">
         {(["QIE", "QUSDC"] as const).map((option) => {
           const active = asset === option;
           const balance =
@@ -365,6 +369,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
               type="button"
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
               disabled={payment.busy}
               onClick={() => {
                 setAsset(option);
@@ -394,7 +399,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
 
       {/* What could stop it */}
       {needsSignIn ? (
-        <SignInCard compact title="Sign in to sell" body="The agent price is for your shop's wallet. One signature, no fee." />
+        <SignInCard compact title="Sign in to sell" body="The agent price is for your shop’s wallet. One signature, no fee." />
       ) : failure?.code === "possible_duplicate" ? (
         <Notice
           tone="warning"
@@ -475,12 +480,12 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
         <span>
           Held in the escrow on QIE until it arrives.{" "}
           {sale
-            ? "If it doesn't, your money comes back on its own, so you can refund your customer."
-            : "If it doesn't, it comes back to you on its own."}
+            ? "If it doesn’t, your money comes back on its own, so you can refund your customer."
+            : "If it doesn’t, it comes back to you on its own."}
         </span>
       </p>
 
-      {payment.error ? <p className="px-1 text-sm text-destructive">{payment.error}</p> : null}
+      {payment.error ? <FormError className="px-1">{payment.error}</FormError> : null}
 
       {expired ? (
         <Button
@@ -508,10 +513,11 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
             }}
           >
             {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            {stepLabel(payment.step, `Allow ${formatToken(approvalAmount(BigInt(q.amountQusdc)), 6, 4)} ${qusdcSymbol}`)}
+            {`Allow ${formatToken(approvalAmount(BigInt(q.amountQusdc)), 6, 4)} ${qusdcSymbol}`}
           </Button>
+          <StepStatus step={payment.step} />
           <p className="text-center text-xs text-muted-foreground">
-            Step 1 of 2: let the escrow take this order&apos;s {qusdcSymbol}. Then you pay.
+            Step 1 of 2: let the escrow take this order’s {qusdcSymbol}. Then you pay.
           </p>
         </div>
       ) : (
@@ -526,9 +532,10 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
           }}
         >
           {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-          {stepLabel(payment.step, `Pay ${nairaText}`)}
+          {`Pay ${nairaText}`}
         </Button>
       )}
+      {!needsApproval || !q ? <StepStatus step={payment.step} /> : null}
     </div>
   );
 }
@@ -538,9 +545,9 @@ function failureTitle(code: string, word: string): string {
     case "in_flight":
       return `An order for this ${word} is on its way`;
     case "recipient_not_found":
-      return `We couldn't find this ${word}`;
+      return `We couldn’t find this ${word}`;
     case "cannot_vend":
-      return `This ${word} can't be paid right now`;
+      return `This ${word} can’t be paid right now`;
     case "below_minimum":
       return "Below the minimum";
     case "over_daily_cap":
@@ -551,13 +558,13 @@ function failureTitle(code: string, word: string): string {
     case "provider_unavailable":
       return "Paused for a moment";
     case "not_configured":
-      return "Payments aren't open yet";
+      return "Payments aren’t open yet";
     case "not_agent":
       return "No agent price right now";
     case "signed_out":
       return "Sign in to sell";
     default:
-      return "Couldn't get a price";
+      return "Couldn’t get a price";
   }
 }
 

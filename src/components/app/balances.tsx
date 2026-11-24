@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { erc20Abi, formatUnits } from "viem";
-import { useBalance, useConnection, useReadContract } from "wagmi";
+import { useBalance, useReadContract } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatNaira, formatToken } from "@/lib/format";
 import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
@@ -66,7 +67,7 @@ export function BalanceCard() {
         <Link
           href="/app/get-qie"
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+            "relative inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
             low ? "bg-live text-white hover:bg-live/90" : "bg-ink-foreground/10 hover:bg-ink-foreground/15",
           )}
         >
@@ -83,7 +84,7 @@ export function BalanceCard() {
         )}
       </div>
       <p className="mt-2 text-sm text-ink-foreground/60">
-        {low ? `Add a little ${qieSymbol} to pay a bill.` : "In your wallet, at today's rate."}
+        {low ? `Add a little ${qieSymbol} to pay a bill.` : "In your wallet, at today’s rate."}
       </p>
       <ul className="mt-5 grid grid-cols-2 gap-2">
         <TokenChip

@@ -3,9 +3,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, Download, Loader2, ReceiptText, RotateCw } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { useConnection } from "wagmi";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,11 +15,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConnection } from "@/hooks/use-connection";
 import { useNow } from "@/hooks/use-now";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
 import { SignedOutError, historyQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 import type { HistoryFilter } from "@/server/orders/history";
 
 import { useConnectSheet } from "../connect-sheet";
@@ -93,12 +94,23 @@ export function OrdersScreen() {
 }
 
 function History({ wallet }: { wallet: string }) {
+  // Both filters live in the URL (?status=…&kind=…): a refresh, Back or a shared link keeps them.
   const params = useSearchParams();
-  const [filter, setFilter] = useState<HistoryFilter>("all");
-  const [kind, setKind] = useState<string>(() => {
-    const wanted = params.get("kind") ?? "";
-    return KINDS.some((k) => k.value === wanted) ? wanted : "";
-  });
+  const pathname = usePathname();
+  const router = useRouter();
+  const wantedStatus = params.get("status") ?? "all";
+  const filter = (FILTERS.some((f) => f.value === wantedStatus) ? wantedStatus : "all") as HistoryFilter;
+  const wantedKind = params.get("kind") ?? "";
+  const kind = KINDS.some((k) => k.value === wantedKind) ? wantedKind : "";
+  const setParam = (key: "status" | "kind", value: string, fallback: string) => {
+    const q = new URLSearchParams(params.toString());
+    if (value === fallback) q.delete(key);
+    else q.set(key, value);
+    const query = q.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  const setFilter = (value: HistoryFilter) => setParam("status", value, "all");
+  const setKind = (value: string) => setParam("kind", value, "");
   const now = useNow(60_000);
   const history = useInfiniteQuery({
     ...historyQuery(wallet, filter, kind || undefined),
@@ -114,16 +126,17 @@ function History({ wallet }: { wallet: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Status" className="flex flex-wrap gap-1.5">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label="Status" className="flex flex-wrap gap-1.5">
           {FILTERS.map((f) => (
             <button
               key={f.value}
               type="button"
               role="radio"
               aria-checked={filter === f.value}
+              tabIndex={filter === f.value ? 0 : -1}
               onClick={() => setFilter(f.value)}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                "min-h-11 rounded-full px-4 text-sm font-semibold transition-colors sm:min-h-9 sm:pointer-coarse:min-h-11",
                 filter === f.value ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
               )}
             >
@@ -135,7 +148,7 @@ function History({ wallet }: { wallet: string }) {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="ml-auto inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm font-semibold"
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-4 text-sm font-semibold sm:min-h-9 sm:pointer-coarse:min-h-11"
             >
               {kindLabel} <ChevronDown className="size-3.5" />
             </button>
@@ -159,7 +172,7 @@ function History({ wallet }: { wallet: string }) {
           <SignInCard title="Sign in again" body="Your sign-in ran out. One signature brings your orders back." />
         ) : (
           <div className="rounded-[28px] border border-border bg-card p-5 text-center">
-            <p className="font-semibold">Couldn&apos;t load your orders</p>
+            <p className="font-semibold">Couldn’t load your orders</p>
             <Button variant="outline" size="sm" className="mt-3" onClick={() => history.refetch()}>
               <RotateCw className="size-3.5" /> Try again
             </Button>
@@ -208,7 +221,7 @@ function LoadMore({ hasMore, loading, onMore }: { hasMore: boolean; loading: boo
     return () => observer.disconnect();
   }, [hasMore, loading, onMore]);
 
-  if (!hasMore) return <p className="py-4 text-center text-xs text-muted-foreground">That&apos;s everything.</p>;
+  if (!hasMore) return <p className="py-4 text-center text-xs text-muted-foreground">That’s everything.</p>;
   return (
     <div ref={ref} className="flex justify-center py-3">
       <Button variant="ghost" size="sm" onClick={onMore} disabled={loading}>

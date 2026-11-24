@@ -15,7 +15,11 @@ export function useIdentity(address: string | undefined) {
 
 export function IdentityName({ address, className }: { address: string; className?: string }) {
   const { data } = useIdentity(address);
-  return <span className={className}>{data?.qieName ?? shortAddress(address)}</span>;
+  return (
+    <span translate="no" className={className}>
+      {data?.qieName ?? shortAddress(address)}
+    </span>
+  );
 }
 
 export function IdentityBadges({ address, size = "sm" }: { address: string; size?: "sm" | "md" }) {
@@ -27,7 +31,7 @@ export function IdentityBadges({ address, size = "sm" }: { address: string; size
       {data.verified ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <BadgeCheck aria-label="Verified on QIE ID" className={`${icon} text-success-ink`} />
+            <BadgeCheck role="img" aria-label="Verified on QIE ID" className={`${icon} text-success-ink`} />
           </TooltipTrigger>
           <TooltipContent>Verified on QIE ID</TooltipContent>
         </Tooltip>
@@ -35,7 +39,7 @@ export function IdentityBadges({ address, size = "sm" }: { address: string; size
       {data.isPaidId ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Gem aria-label="Paid .qie name" className={`${icon} text-success-ink`} />
+            <Gem role="img" aria-label="Paid .qie name" className={`${icon} text-success-ink`} />
           </TooltipTrigger>
           <TooltipContent>Paid .qie name</TooltipContent>
         </Tooltip>

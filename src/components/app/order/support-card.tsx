@@ -3,11 +3,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LifeBuoy, Loader2, Send } from "lucide-react";
 import { useState } from "react";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { FormError } from "@/components/ui/form-error";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
@@ -21,12 +22,12 @@ import { ResponsiveSheet } from "../responsive-sheet";
  */
 
 const REASONS: { value: TicketReason; label: string; hint?: string }[] = [
-  { value: "not_received", label: "It didn't arrive" },
+  { value: "not_received", label: "It didn’t arrive" },
   { value: "wrong_amount", label: "Wrong amount or plan" },
   {
     value: "wrong_number",
     label: "I used the wrong number",
-    hint: "A top-up sent to a wrong number can't be pulled back. We'll ask the network, but can't promise a refund.",
+    hint: "A top-up sent to a wrong number can’t be pulled back. We’ll ask the network, but can’t promise a refund.",
   },
   { value: "other", label: "Something else" },
 ];
@@ -42,7 +43,7 @@ async function postJson(url: string, body: unknown): Promise<void> {
   });
   if (!response.ok) {
     const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new Error(json?.error?.message ?? "Couldn't send. Try again.");
+    throw new Error(json?.error?.message ?? "Couldn’t send. Try again.");
   }
 }
 
@@ -81,8 +82,8 @@ export function SupportCard({ view }: { view: OrderView }) {
                 ? "We replied below."
                 : thread.status === "closed"
                   ? "This report is closed."
-                  : "We'll reply here, usually within a few hours."
-              : "Tell us and we'll look at this order with you."}
+                  : "We’ll reply here, usually within a few hours."
+              : "Tell us and we’ll look at this order with you."}
           </p>
         </div>
       </div>
@@ -94,7 +95,7 @@ export function SupportCard({ view }: { view: OrderView }) {
             {session.pending ? "Confirm in wallet…" : "Sign in to report a problem"}
           </Button>
           <p className="mt-2 text-center text-xs text-muted-foreground">One signature. No fee, nothing moves.</p>
-          {session.error ? <p className="mt-2 text-center text-sm text-destructive">{session.error}</p> : null}
+          {session.error ? <FormError className="mt-2 text-center">{session.error}</FormError> : null}
         </div>
       ) : thread ? (
         <Thread
@@ -159,17 +160,29 @@ function ReportForm({ orderId, onDone }: { orderId: string; onDone: () => void }
         ))}
       </RadioGroup>
       {hint ? <p className="rounded-2xl bg-warning p-3 text-sm text-warning-foreground">{hint}</p> : null}
+      <label htmlFor="report-message" className="sr-only">
+        What happened
+      </label>
       <Textarea
+        id="report-message"
+        name="message"
         value={message}
         onChange={(e) => setMessage(e.target.value.slice(0, MESSAGE_MAX))}
-        placeholder="What happened? Anything the network told you helps."
+        // ⌘/Ctrl + Enter sends, as in any message box.
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+        }}
+        placeholder="What happened? Anything the network told you helps…"
         rows={4}
         required
+        aria-describedby="report-count"
         className="rounded-2xl"
       />
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" size="lg" className="w-full" disabled={sending || !message.trim()}>
-        {sending ? <Loader2 className="size-4 animate-spin" /> : null}
+      <p id="report-count" className="amount -mt-2 text-right text-xs text-muted-foreground">
+        {message.length}/{MESSAGE_MAX}
+      </p>
+      {error ? <FormError>{error}</FormError> : null}
+      <Button type="submit" size="lg" className="w-full" loading={sending}>
         Send report
       </Button>
     </form>
@@ -220,18 +233,23 @@ function Thread({ thread, onSent }: { thread: TicketThread; onSent: () => void }
           }}
         >
           <Textarea
+            aria-label="Your message"
+            name="message"
             value={reply}
             onChange={(e) => setReply(e.target.value.slice(0, MESSAGE_MAX))}
-            placeholder="Add a message"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+            }}
+            placeholder="Add a message…"
             rows={1}
             className="min-h-11 rounded-2xl"
           />
-          <Button type="submit" size="icon" aria-label="Send" disabled={sending || !reply.trim()}>
+          <Button type="submit" size="icon" aria-label="Send" className="size-11" disabled={sending || !reply.trim()}>
             {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>
         </form>
       ) : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <FormError>{error}</FormError> : null}
     </div>
   );
 }

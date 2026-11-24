@@ -21,12 +21,12 @@ import { type Scorecard, scorecard } from "@/server/scorecard";
 export const metadata: Metadata = {
   title: "Scorecard",
   description:
-    "How often Todoku orders arrive, how fast, and how fast money comes back when they don't, checked against the escrow contract on QIE.",
+    "How often Todoku orders arrive, how fast, and how fast money comes back when they don’t, checked against the escrow contract on QIE.",
 };
 
 export default function ScorecardPage() {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 px-5 pb-8 pt-6">
+    <div className="wrap space-y-8 pb-16 pt-6">
       <header className="max-w-2xl space-y-3">
         <h1 className="font-display text-4xl font-semibold tracking-[-0.04em] md:text-5xl">Scorecard</h1>
         <p className="text-lg text-muted-foreground">
@@ -283,8 +283,8 @@ function HowToRead() {
           runs to the refund transaction. Both are medians; &ldquo;9 in 10&rdquo; is the 90th percentile.
         </li>
         <li>
-          <span className="font-semibold text-foreground">The reference</span> is AbaPay&apos;s median refund time on Celo,
-          1.4 hours, which we measured from its contract&apos;s events. It is there to show what &ldquo;fast&rdquo; means.
+          <span className="font-semibold text-foreground">The reference</span> is AbaPay’s median refund time on Celo,
+          1.4 hours, which we measured from its contract’s events. It is there to show what &ldquo;fast&rdquo; means.
         </li>
         <li>No phone, meter or card number is shown here, only counts, times and amounts.</li>
       </ul>

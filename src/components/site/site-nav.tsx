@@ -4,16 +4,16 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
 import { Wordmark } from "./wordmark";
 
 /**
- * The public site's navigation: a full-width bar at the top that tightens into a floating pill once you scroll
- * (Nubo's pill, Payrun's links). The app is one tap away at every scroll position. No wallet code here. On the
- * landing page the hero carries its own nav, so this one waits off-screen until the hero has scrolled away.
+ * The public site's navigation: one opaque bar on the page's edges (the shared .wrap), the main action at its end.
+ * No wallet code here. On the landing page the hero carries its own nav, so this one waits off-screen until the hero
+ * has scrolled away. The phone menu closes on Escape, a tap outside, a link, or growing past the phone width.
  */
 
 const LINKS = [
@@ -28,6 +28,31 @@ export function SiteNav() {
   const [scrolled, setScrolled] = useState(false);
   const [past, setPast] = useState(false);
   const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const headerRef = useRef<HTMLElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !headerRef.current?.contains(e.target)) setOpen(false);
+    };
+    const onWide = () => wide.matches && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    wide.addEventListener("change", onWide);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+      wide.removeEventListener("change", onWide);
+    };
+  }, [open]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -42,24 +67,18 @@ export function SiteNav() {
   const hidden = landing && !past;
   return (
     <header
+      ref={headerRef}
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
       className={cn(
-        "top-0 z-40 px-3 pt-[max(env(safe-area-inset-top),0.6rem)] transition-[opacity,translate] duration-300",
+        "top-0 z-40 border-b bg-background pt-[env(safe-area-inset-top)] transition-[opacity,translate,border-color] duration-300",
         landing ? "fixed inset-x-0" : "sticky",
+        scrolled || landing ? "border-border" : "border-transparent",
         hidden && "pointer-events-none -translate-y-4 opacity-0",
       )}
     >
-      <nav
-        aria-label="Main"
-        className={cn(
-          "mx-auto flex items-center gap-2 transition-[max-width,background-color,box-shadow,padding] duration-300",
-          scrolled || landing
-            ? "max-w-3xl rounded-full border border-border bg-card/90 py-1.5 pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgb(22_22_23/0.25)] backdrop-blur-md"
-            : "max-w-6xl py-2.5 pl-1 pr-0",
-        )}
-      >
-        <Link href="/" aria-label="Todoku home" className="mr-auto">
+      <nav aria-label="Main" className="wrap flex h-16 items-center gap-2">
+        <Link href="/" aria-label="Todoku home" className="mr-auto flex min-h-11 items-center">
           <Wordmark />
         </Link>
         <ul className="hidden items-center md:flex">
@@ -67,25 +86,24 @@ export function SiteNav() {
             <li key={link.href}>
               <Link
                 href={link.href}
-                className="rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="flex min-h-11 items-center rounded-full px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                {link.label}
+                <span className="lp-link">{link.label}</span>
               </Link>
             </li>
           ))}
         </ul>
-        <Link
-          href="/app"
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary pl-4 pr-3 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.02] active:scale-[0.98]"
-        >
-          Open the app <ArrowRight className="size-4" />
+        <Link href="/app" className="lp-btn lp-btn-primary px-4 min-[380px]:px-5">
+          Pay a bill <ArrowRight className="hidden size-4 min-[380px]:block" />
         </Link>
         <button
+          ref={buttonRef}
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
+          aria-controls={menuId}
           onClick={() => setOpen((o) => !o)}
-          className="grid size-10 place-items-center rounded-full border border-border bg-card md:hidden"
+          className="grid size-11 place-items-center rounded-full border border-border bg-card md:hidden"
         >
           {open ? <X className="size-4" /> : <Menu className="size-4" />}
         </button>
@@ -93,10 +111,11 @@ export function SiteNav() {
       <AnimatePresence>
         {open ? (
           <motion.ul
+            id={menuId}
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="mx-auto mt-2 grid max-w-3xl gap-1 rounded-3xl border border-border bg-card p-2 shadow-lg md:hidden"
+            className="wrap mb-3 grid gap-1 rounded-3xl border border-border bg-card p-2 shadow-lg md:hidden"
           >
             {LINKS.map((link) => (
               <li key={link.href}>

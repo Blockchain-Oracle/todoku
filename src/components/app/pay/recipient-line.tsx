@@ -33,7 +33,7 @@ export function RecipientLine({
         <button
           type="button"
           onClick={onChange}
-          className="rounded-full border border-border px-3 py-1 text-sm font-semibold transition-colors hover:bg-muted"
+          className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold transition-colors hover:bg-muted sm:min-h-9 sm:pointer-coarse:min-h-11"
         >
           Change
         </button>

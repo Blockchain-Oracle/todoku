@@ -2,8 +2,9 @@
 
 import { useCallback, useState } from "react";
 import { type Hex, encodeFunctionData, erc20Abi } from "viem";
-import { useConnection, usePublicClient } from "wagmi";
+import { usePublicClient } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { approvalAmount } from "@/hooks/use-pay";
 import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
@@ -81,7 +82,7 @@ export function useFundDrop() {
 
       if (quote.asset === "QUSDC") {
         if (!qusdcAddress || !client || !address) {
-          setError("QUSDC isn't available here");
+          setError("QUSDC isn’t available here");
           return quote.dropId;
         }
         const allowance = await client.readContract({

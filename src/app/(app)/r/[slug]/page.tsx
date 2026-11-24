@@ -47,6 +47,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="mx-auto max-w-md space-y-5 pb-8 pt-2">
+      <h1 className="sr-only">{`Receipt: ${orderTitle(view)}, paid by ${payerName}`}</h1>
       <ReceiptTicket view={view} payerName={payerName} qieSymbol={qieSymbol} qusdcSymbol={qusdcSymbol} />
 
       <section aria-label="Updates" className="rounded-[28px] border border-border bg-card p-5">

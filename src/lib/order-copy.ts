@@ -55,7 +55,7 @@ export function failureCopy(reason: string | null, provider: string, kind = "air
     case "provider_not_available":
     case "float_empty":
     case "biller_down":
-      return `${provider} isn't taking orders right now, so nothing was sent.`;
+      return `${provider} isn’t taking orders right now, so nothing was sent.`;
     case "provider_failed":
     case "not_processed":
       return `${provider} said the ${thing} failed.`;
@@ -66,13 +66,13 @@ export function failureCopy(reason: string | null, provider: string, kind = "air
     case "invalid_request":
     case "below_minimum":
     case "above_maximum":
-      return `${provider} didn't accept this amount for this ${to}.`;
+      return `${provider} didn’t accept this amount for this ${to}.`;
     case "account_problem":
-      return `${provider} couldn't serve this ${to} right now.`;
+      return `${provider} couldn’t serve this ${to} right now.`;
     case "duplicate":
       return `${provider} treated it as a repeat of an earlier order.`;
     default:
-      return "It couldn't be delivered.";
+      return "It couldn’t be delivered.";
   }
 }
 
@@ -161,7 +161,7 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
   }
 
   const paid: TimelineStep = view.paidAt
-    ? { title: "Paid", description: "Held safely on QIE until it's delivered.", at: view.paidAt, href: view.tx.pay, hrefLabel: "Payment", state: "done" }
+    ? { title: "Paid", description: "Held safely on QIE until it’s delivered.", at: view.paidAt, href: view.tx.pay, hrefLabel: "Payment", state: "done" }
     : { title: "Confirming your payment", description: "Waiting for the QIE network to confirm.", state: "active", href: view.tx.pay, hrefLabel: "Payment" };
 
   let deliver: TimelineStep;
@@ -169,7 +169,7 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
     deliver = { title: `Delivered by ${provider}`, at: view.deliveredAt, state: "done", good: true };
   } else if (FAILED.has(s) || s === "reclaimed") {
     deliver = {
-      title: s === "reclaimed" ? "Not delivered" : `${provider} couldn't deliver`,
+      title: s === "reclaimed" ? "Not delivered" : `${provider} couldn’t deliver`,
       description: s === "reclaimed" ? undefined : failureCopy(view.failureReason, provider, view.service.kind),
       at: eventAt("failed"),
       state: "failed",
@@ -177,7 +177,7 @@ export function orderTimeline(view: OrderView): TimelineStep[] {
   } else if (s === "needs_review") {
     deliver = {
       title: "Taking longer than usual",
-      description: `${provider} hasn't confirmed yet. We keep checking; if it doesn't arrive, you get your money back.`,
+      description: `${provider} hasn’t confirmed yet. We keep checking; if it doesn’t arrive, you get your money back.`,
       state: "active",
     };
   } else {

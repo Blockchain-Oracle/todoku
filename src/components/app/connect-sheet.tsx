@@ -2,9 +2,11 @@
 
 import { Loader2, Wallet } from "lucide-react";
 import { type ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
-import { type Connector, useConnect, useConnection, useConnectors } from "wagmi";
+import { type Connector, useConnect, useConnectors } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { Badge } from "@/components/ui/badge";
+import { FormError } from "@/components/ui/form-error";
 import { isQieWallet, orderConnectors } from "@/lib/wagmi";
 
 import { ResponsiveSheet } from "./responsive-sheet";
@@ -27,9 +29,9 @@ function connectErrorCopy(error: Error | null): string | null {
   const message = error.message ?? "";
   if (name.includes("UserRejected") || message.includes("rejected")) return "You closed the request in your wallet.";
   if (name.includes("ProviderNotFound") || name.includes("ConnectorNotFound")) {
-    return "That wallet isn't available in this browser.";
+    return "That wallet isn’t available in this browser.";
   }
-  return "Couldn't connect. Try again.";
+  return "Couldn’t connect. Try again.";
 }
 
 export function ConnectSheetProvider({ children }: { children: ReactNode }) {
@@ -125,7 +127,7 @@ function WalletList() {
         })}
       </ul>
       {pendingId ? <p className="text-center text-sm text-muted-foreground">Confirm in your wallet…</p> : null}
-      {errorCopy ? <p className="text-center text-sm text-destructive">{errorCopy}</p> : null}
+      {errorCopy ? <FormError className="text-center">{errorCopy}</FormError> : null}
     </div>
   );
 }

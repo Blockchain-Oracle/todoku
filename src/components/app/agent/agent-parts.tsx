@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormError } from "@/components/ui/form-error";
 import { AGENT } from "@/config/constants";
 import { formatNaira } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -203,7 +204,7 @@ export function ShopSettingsSheet({
         body: JSON.stringify(form),
       });
       const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-      if (!response.ok) throw new Error(json?.error?.message ?? "Couldn't save");
+      if (!response.ok) throw new Error(json?.error?.message ?? "Couldn’t save");
       return json;
     },
     onSuccess: () => {
@@ -285,7 +286,7 @@ export function ShopSettingsSheet({
             ))}
           </div>
         </fieldset>
-        {save.error ? <p className="text-sm text-destructive">{save.error.message}</p> : null}
+        {save.error ? <FormError>{save.error.message}</FormError> : null}
         <Button type="submit" size="lg" className="w-full" disabled={save.isPending}>
           {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null} Save
         </Button>

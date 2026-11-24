@@ -5,16 +5,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Loader2, PenLine, RotateCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useConnection, useSignTypedData } from "wagmi";
+import { useSignTypedData } from "wagmi";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { DROP_CLAIM_TYPES } from "@/config/constants";
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
+import { useConnection } from "@/hooks/use-connection";
 import { useNow } from "@/hooks/use-now";
 import { appChain } from "@/lib/network";
 import { formatNgPhone, normalizeNgPhone } from "@/lib/phone";
 import { dropClaimQuery, dropQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 import type { DropPublic } from "@/server/drops";
 
 import { useConnectSheet } from "../connect-sheet";
@@ -65,7 +68,7 @@ export function DropClaim({ initial, funder }: { initial: DropPublic; funder: st
       ) : claim.data?.claim ? (
         <ClaimStatus status={claim.data.claim.status} receipt={address ? remembered(drop.id, address) : null} />
       ) : drop.status !== "live" ? (
-        <Note>{drop.status === "funding" ? "This drop isn't funded yet. Check back soon." : "This drop has ended. What was left went back to the sender."}</Note>
+        <Note>{drop.status === "funding" ? "This drop isn’t funded yet. Check back soon." : "This drop has ended. What was left went back to the sender."}</Note>
       ) : drop.claimed >= drop.claims ? (
         <Note>Every claim has been taken.</Note>
       ) : status !== "connected" ? (
@@ -139,7 +142,7 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
         body: JSON.stringify({ wallet, phone: normalized, network: drop.network ? (picked ?? null) : network, issuedAt, signature }),
       });
       const json = (await response.json().catch(() => null)) as { error?: { message?: string }; claim?: { receiptSlug?: string } } | null;
-      if (!response.ok) throw new Error(json?.error?.message ?? "Couldn't claim. Try again");
+      if (!response.ok) throw new Error(json?.error?.message ?? "Couldn’t claim. Try again");
       try {
         if (json?.claim?.receiptSlug) localStorage.setItem(receiptKey(drop.id, wallet), json.claim.receiptSlug);
       } catch {
@@ -164,10 +167,11 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
         <div className="relative">
           <input
             id="drop-phone"
+            name="phone"
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
-            placeholder="0803 123 4567"
+            placeholder="e.g. 0803 123 4567…"
             value={formatNgPhone(phone)}
             onChange={(e) => setPhone(normalizeNgPhone(e.target.value))}
             className="amount h-16 w-full rounded-[20px] border border-border bg-background pl-4 pr-28 font-display text-2xl font-semibold tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40 focus-visible:border-foreground"
@@ -182,13 +186,14 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
       </div>
 
       {!drop.network ? (
-        <div role="radiogroup" aria-label="Network" className="grid grid-cols-4 gap-2">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label="Network" className="grid grid-cols-4 gap-2">
           {NETWORKS.map((n) => (
             <button
               key={n}
               type="button"
               role="radio"
               aria-checked={network === n}
+              tabIndex={network === n || (!network && n === NETWORKS[0]) ? 0 : -1}
               onClick={() => setPicked(n)}
               className={cn(
                 "flex flex-col items-center gap-1 rounded-[18px] border py-2.5 text-xs font-semibold transition-colors",
@@ -209,23 +214,25 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <FormError>{error}</FormError> : null}
 
-      <Button size="lg" className="w-full" disabled={!complete || !network || mismatch || step !== "idle"} onClick={claim}>
-        {step === "sign" ? (
-          <>
-            <Loader2 className="size-4 animate-spin" /> Sign in your wallet…
-          </>
-        ) : step === "send" ? (
-          <>
-            <Loader2 className="size-4 animate-spin" /> Claiming…
-          </>
-        ) : (
-          <>
-            <PenLine className="size-4" /> Claim with a signature
-          </>
-        )}
+      <Button
+        size="lg"
+        className="w-full"
+        loading={step !== "idle"}
+        onClick={() => {
+          // The button stays on: pressing it early says what is missing.
+          if (!complete) return setError("Enter the 11-digit number the airtime should go to.");
+          if (!network) return setError("Pick the network this number is on.");
+          if (mismatch) return setError(`This drop is ${NETWORK_NAME[drop.network!]} only. Tap “It moved” if the number is on ${NETWORK_NAME[drop.network!]} now.`);
+          void claim();
+        }}
+      >
+        {step === "idle" ? <PenLine className="size-4" /> : null} Claim with a signature
       </Button>
+      <p role="status" className="min-h-5 text-center text-sm text-muted-foreground">
+        {step === "sign" ? "Sign in your wallet…" : step === "send" ? "Claiming…" : ""}
+      </p>
       <p className="text-center text-xs text-muted-foreground">Free. No gas. One claim per person.</p>
     </section>
   );
@@ -236,7 +243,7 @@ function ClaimStatus({ status, receipt }: { status: string; receipt: string | nu
   const delivered = status === "released" || status === "delivered" || status === "delivered_after_refund";
   const failed = status === "refunded" || status === "expired" || status === "reclaimed";
   return (
-    <section className="space-y-4 rounded-[28px] border border-border bg-card p-5">
+    <section role="status" className="space-y-4 rounded-[28px] border border-border bg-card p-5">
       <div className="flex items-center gap-3">
         <span
           className={cn(
@@ -248,7 +255,7 @@ function ClaimStatus({ status, receipt }: { status: string; receipt: string | nu
         </span>
         <div className="min-w-0">
           <p className="font-display text-xl font-semibold tracking-[-0.03em]">
-            {delivered ? "It's on your phone" : failed ? "It didn't go through" : "Sending your airtime"}
+            {delivered ? "It’s on your phone" : failed ? "It didn’t go through" : "Sending your airtime"}
           </p>
           <p className="text-sm text-muted-foreground">
             {delivered

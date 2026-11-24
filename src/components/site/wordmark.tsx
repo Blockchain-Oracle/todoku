@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn("relative inline-flex items-baseline font-display text-[1.45rem] font-bold leading-none tracking-[-0.045em]", className)}>
+    <span translate="no" className={cn("relative inline-flex items-baseline font-display text-[1.45rem] font-bold leading-none tracking-[-0.045em]", className)}>
       todoku
       <span aria-hidden className="ml-[0.06em] inline-block size-[0.28em] translate-y-[-0.52em] rounded-full bg-live" />
     </span>

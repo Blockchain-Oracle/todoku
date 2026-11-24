@@ -45,7 +45,7 @@ export async function POST(request: Request): Promise<Response> {
   // Only the shop's own signed-in wallet books a bulk sale in its name.
   const wallet = await sessionAddress();
   if (!wallet || wallet.toLowerCase() !== parsed.data.payer.toLowerCase()) {
-    return Response.json({ error: { code: "signed_out", message: "Sign in with your shop's wallet to sell" } }, { status: 401 });
+    return Response.json({ error: { code: "signed_out", message: "Sign in with your shop’s wallet to sell" } }, { status: 401 });
   }
   const limited = rateLimit(`quotes-bulk:${wallet.toLowerCase()}`, BULK_PER_MINUTE, 60_000);
   if (!limited.ok) {

@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- local logos */
 import { ShieldCheck } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { AnimatedBeam } from "@/components/ui/animated-beam";
 import { cn } from "@/lib/utils";
@@ -10,24 +10,23 @@ import { cn } from "@/lib/utils";
 /**
  * The money's path, drawn (Magic UI's Animated Beam, 21st.dev dillionverma/animated-beam): QIE leaves the wallet,
  * QIEDEX swaps it into exact QUSDC inside the escrow on QIE, the escrow pays for the bill, and the delivery beam
- * reaches the phone or meter. A blue beam runs back to the wallet: the refund path the escrow takes on its own.
+ * reaches the phone or meter. A blue beam runs back to the wallet: the refund path. The pulses run twice when the
+ * diagram is drawn and again when you point at it (tasteskill: a loop runs its rounds, then rests; restarts on hover).
  */
 
 function Node({
   label,
-  sub,
   className,
   children,
   nodeRef,
 }: {
   label: string;
-  sub: string;
   className?: string;
   children: ReactNode;
   nodeRef: React.RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div className="z-10 flex w-[5rem] flex-col items-center gap-2 text-center sm:w-36">
+    <div className="z-10 flex w-[5rem] flex-col items-center gap-2 text-center sm:w-28 xl:w-36">
       <div
         ref={nodeRef}
         className={cn(
@@ -39,7 +38,6 @@ function Node({
       </div>
       <div className="space-y-0.5">
         <p className="text-[13px] font-semibold leading-tight sm:text-base">{label}</p>
-        <p className="hidden font-mono text-[10.5px] leading-tight text-muted-foreground sm:block">{sub}</p>
       </div>
     </div>
   );
@@ -49,12 +47,9 @@ function PathLabel({ children, className, tone }: { children: ReactNode; classNa
   return (
     <span
       className={cn(
-        "absolute z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-full border sm:inline-flex px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] sm:text-[11px]",
-        tone === "ok"
-          ? "border-success-ink/20 bg-success text-success-ink"
-          : tone === "refund"
-            ? "border-refund/20 bg-refund-surface text-refund"
-            : "border-live/25 bg-card text-foreground",
+        "absolute z-10 hidden -translate-x-1/2 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold sm:inline-flex",
+        "before:size-2 before:rounded-full",
+        tone === "ok" ? "text-success-ink before:bg-success-ink" : tone === "refund" ? "text-refund before:bg-refund" : "before:bg-live",
         className,
       )}
     >
@@ -69,30 +64,33 @@ export function EscrowFlow() {
   const qiedex = useRef<HTMLDivElement>(null);
   const escrow = useRef<HTMLDivElement>(null);
   const biller = useRef<HTMLDivElement>(null);
+  const [play, setPlay] = useState(0);
+  const beam = { rounds: 2, playKey: play } as const;
 
   return (
     <div
       ref={container}
       className="relative mx-auto flex w-full max-w-4xl items-start justify-between px-1 pb-32 pt-10 sm:px-6 sm:pb-40"
+      onPointerEnter={() => setPlay((n) => n + 1)}
       role="img"
       aria-label="QIE goes from your wallet into the Todoku escrow on QIE, swapped to QUSDC on QIEDEX. The escrow pays for the bill and the airtime, token or subscription reaches the phone, meter or card. If the bill fails, the money goes back to your wallet."
     >
-      <Node nodeRef={wallet} label="Your wallet" sub="QIE Wallet or any EVM">
-        <img src="/logos/qie-wallet.png" alt="" className="size-10 object-contain sm:size-14" />
+      <Node nodeRef={wallet} label="Your wallet">
+        <img src="/logos/qie-wallet.png" alt="" width={56} height={56} loading="lazy" decoding="async" className="size-10 object-contain sm:size-14" />
       </Node>
-      <Node nodeRef={escrow} label="Escrow on QIE" sub="holds every naira" className="border-transparent bg-primary text-primary-foreground">
+      <Node nodeRef={escrow} label="Escrow on QIE" className="border-transparent bg-primary text-primary-foreground">
         <ShieldCheck className="size-7 sm:size-9" />
       </Node>
-      <Node nodeRef={biller} label="Phone, meter, card" sub="MTN · IKEDC · DStv …">
+      <Node nodeRef={biller} label="Phone, meter, card">
         <span className="flex -space-x-2">
-          <img src="/logos/mtn.png" alt="" className="size-6 rounded-full ring-2 ring-card sm:size-8" />
-          <img src="/logos/disco/ikedc.png" alt="" className="size-6 rounded-full ring-2 ring-card sm:size-8" />
-          <img src="/logos/dstv.png" alt="" className="size-6 rounded-full ring-2 ring-card sm:size-8" />
+          <img src="/logos/mtn.png" alt="" width={32} height={32} loading="lazy" decoding="async" className="size-6 rounded-full ring-2 ring-card sm:size-8" />
+          <img src="/logos/disco/ikedc.png" alt="" width={32} height={32} loading="lazy" decoding="async" className="size-6 rounded-full ring-2 ring-card sm:size-8" />
+          <img src="/logos/dstv.png" alt="" width={32} height={32} loading="lazy" decoding="async" className="size-6 rounded-full ring-2 ring-card sm:size-8" />
         </span>
       </Node>
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
-        <Node nodeRef={qiedex} label="QIEDEX" sub="QIE → exact QUSDC">
-          <img src="/logos/qiedex.png" alt="" className="size-8 rounded-full sm:size-12" />
+        <Node nodeRef={qiedex} label="QIEDEX">
+          <img src="/logos/qiedex.png" alt="" width={48} height={48} loading="lazy" decoding="async" className="size-8 rounded-full sm:size-12" />
         </Node>
       </div>
 
@@ -100,12 +98,12 @@ export function EscrowFlow() {
           the refund runs back underneath. */}
       <PathLabel className="left-[30%] top-0">Pay in QIE</PathLabel>
       <PathLabel className="left-[70%] top-0" tone="ok">Deliver</PathLabel>
-      <PathLabel className="left-[30%] top-[7.5rem]" tone="refund">Refund, on its own</PathLabel>
+      <PathLabel className="left-[30%] top-[7.5rem]" tone="refund">Refund if it fails</PathLabel>
 
-      <AnimatedBeam containerRef={container} fromRef={wallet} toRef={escrow} curvature={44} duration={3.2} pathColor="currentColor" pathWidth={3} pathOpacity={0.16} gradientStartColor="#ff5a1f" gradientStopColor="#ffb08a" />
-      <AnimatedBeam containerRef={container} fromRef={escrow} toRef={biller} curvature={44} duration={3.2} delay={1.2} pathColor="currentColor" pathWidth={3} pathOpacity={0.16} gradientStartColor="#1e7a4e" gradientStopColor="#5bc18a" />
-      <AnimatedBeam containerRef={container} fromRef={escrow} toRef={qiedex} duration={2.4} delay={0.6} pathColor="currentColor" pathWidth={2} pathOpacity={0.14} gradientStartColor="#8a8784" gradientStopColor="#ff5a1f" />
-      <AnimatedBeam containerRef={container} fromRef={wallet} toRef={escrow} curvature={-48} reverse duration={4} delay={2.2} pathColor="currentColor" pathWidth={3} pathOpacity={0.16} gradientStartColor="#2f5da8" gradientStopColor="#8fb0e6" />
+      <AnimatedBeam containerRef={container} fromRef={wallet} toRef={escrow} curvature={44} duration={3.2} pathColor="currentColor" pathWidth={3} pathOpacity={0.16} gradientStartColor="#ff5a1f" gradientStopColor="#ffb08a" {...beam} />
+      <AnimatedBeam containerRef={container} fromRef={escrow} toRef={biller} curvature={44} duration={3.2} delay={1.2} pathColor="currentColor" pathWidth={3} pathOpacity={0.16} gradientStartColor="#1e7a4e" gradientStopColor="#5bc18a" {...beam} />
+      <AnimatedBeam containerRef={container} fromRef={escrow} toRef={qiedex} duration={2.4} delay={0.6} pathColor="currentColor" pathWidth={2} pathOpacity={0.14} gradientStartColor="#8a8784" gradientStopColor="#ff5a1f" {...beam} />
+      <AnimatedBeam containerRef={container} fromRef={wallet} toRef={escrow} curvature={-48} reverse duration={4} delay={2.2} pathColor="currentColor" pathWidth={3} pathOpacity={0.16} gradientStartColor="#2f5da8" gradientStopColor="#8fb0e6" {...beam} />
     </div>
   );
 }

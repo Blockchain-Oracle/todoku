@@ -4,11 +4,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Fuel } from "lucide-react";
 import { useState } from "react";
 import { type Hex, encodeFunctionData, parseAbi } from "viem";
-import { useConnection, useReadContract } from "wagmi";
+import { useReadContract } from "wagmi";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormError } from "@/components/ui/form-error";
+import { useConnection } from "@/hooks/use-connection";
+import { useCopy } from "@/hooks/use-copy";
 import { useNow } from "@/hooks/use-now";
 import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
 import { formatToken } from "@/lib/format";
@@ -51,7 +54,7 @@ export function GetQieScreen() {
       {status !== "connected" || !address ? (
         <section className="rounded-3xl bg-wash p-5">
           <p className="font-semibold">Connect first</p>
-          <p className="mt-1 text-sm text-muted-foreground">We&apos;ll show your address and what you can claim.</p>
+          <p className="mt-1 text-sm text-muted-foreground">We’ll show your address and what you can claim.</p>
           <Button className="mt-4" onClick={open}>
             Connect wallet
           </Button>
@@ -67,21 +70,19 @@ export function GetQieScreen() {
 }
 
 function AddressCard({ address }: { address: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copy, copied } = useCopy();
   return (
     <section className="rounded-[28px] border border-border bg-card p-4">
       <p className="text-sm text-muted-foreground">Your address on {appChain.name}</p>
       <div className="mt-1 flex items-center gap-2">
-        <code className="flex-1 break-all font-mono text-sm">{address}</code>
+        <code translate="no" className="flex-1 break-all font-mono text-sm">
+          {address}
+        </code>
         <Button
           variant="outline"
           size="icon-sm"
-          aria-label="Copy address"
-          onClick={async () => {
-            await navigator.clipboard.writeText(address);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          }}
+          aria-label={copied ? "Address copied" : "Copy address"}
+          onClick={() => copy(address, "Address")}
         >
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
@@ -157,16 +158,16 @@ function TestnetFaucets({ address }: { address: `0x${string}` }) {
     <>
       <OptionCard
         logo="/logos/qie-mark.png"
-        title="Test QIE from QIE's faucet"
+        title="Test QIE from QIE’s faucet"
         body="2 test QIE a day for each wallet. Paste your address on the faucet page."
       >
         <Button asChild variant="outline">
           <a href="https://www.qie.digital/faucet" target="_blank" rel="noreferrer">
-            Open QIE&apos;s faucet <ExternalLink className="size-4" />
+            Open QIE’s faucet <ExternalLink className="size-4" />
           </a>
         </Button>
         <p className="mt-3 text-xs text-muted-foreground">
-          If it says it&apos;s offline, QIE&apos;s testnet node is down for a while. Try again later.
+          If it says it’s offline, QIE’s testnet node is down for a while. Try again later.
         </p>
       </OptionCard>
 
@@ -184,7 +185,7 @@ function TestnetFaucets({ address }: { address: `0x${string}` }) {
               <Fuel className="size-3.5" /> You need a little test QIE for the network fee first.
             </p>
           ) : null}
-          {flow.error ? <p className="mt-3 text-sm text-destructive">{flow.error}</p> : null}
+          {flow.error ? <FormError className="mt-3">{flow.error}</FormError> : null}
         </OptionCard>
       ) : null}
     </>
@@ -282,12 +283,12 @@ function MainnetOptions({ address }: { address: `0x${string}` }) {
               (at least {Number(quote.data.minAmountOut).toFixed(3)}). Cost {quote.data.totalCostPct.toFixed(2)}%.
             </p>
           ) : quote.isError ? (
-            <p className="mt-3 text-sm text-destructive">QIEDEX is not answering right now. Try again in a moment.</p>
+            <FormError className="mt-3">QIEDEX is not answering right now. Try again in a moment.</FormError>
           ) : null}
           {quote.data && !quote.data.sufficient ? (
-            <p className="mt-2 text-sm text-destructive">That&apos;s more than you have.</p>
+            <FormError className="mt-2">That’s more than you have.</FormError>
           ) : null}
-          {flow.error ? <p className="mt-2 text-sm text-destructive">{flow.error}</p> : null}
+          {flow.error ? <FormError className="mt-2">{flow.error}</FormError> : null}
         </OptionCard>
       ) : null}
     </>

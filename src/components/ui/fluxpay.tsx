@@ -49,10 +49,12 @@ export interface FluxPayNavItem extends FluxPayLink {
   active?: boolean
 }
 
-/** One figure on the stats shelf. It counts up from zero once the shelf has risen into place. */
+/** One figure on the stats shelf, shown at its final value. */
 export interface FluxPayStat {
-  /** The final number the figure counts up to. */
+  /** The number. */
   value: number
+  /** Shown instead of the number (a dash while it loads). */
+  text?: string
   /** Digits after the decimal point. Defaults to 0. */
   decimals?: number
   /** Text before the number, for example `$`. */
@@ -158,6 +160,9 @@ export interface FluxPayRippleOptions {
   width?: number
   /** px a ring nudges squares outward as it passes. 0 is colour only. Default 3. */
   push?: number
+  /** Rings in all, the first with the reveal; 0 loops for ever. Default 0. (Todoku passes 2: motion that never stops
+   *  next to words needs a pause control, so the field only ripples on load and answers the pointer after that.) */
+  rounds?: number
 }
 
 /** How the grid answers the mouse. Mouse and trackpad only; off with reduced motion. */
@@ -238,7 +243,7 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   /** Accessible name of the logo link. Default `<brandName> home`, or `Home` when there is no `brandName`. */
   logoLabel?: string
   /** Badge above the headline, set in mono capitals after a glowing dot. Omit for no badge. */
-  badge?: string
+  badge?: ReactNode
   /**
    * The headline, one entry per line on tablets and up. Words between `*asterisks*` are set in the italic serif;
    * the rest in the sans. Omit for no headline.
@@ -250,6 +255,8 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   description?: ReactNode
   /** Todoku: your own centrepiece in place of the transfer card (the bills you can pay, playing a purchase). */
   showcase?: ReactNode
+  /** Replaces the figures inside the stats shelf, so a page can stream them (FluxPayStats) behind a Suspense. */
+  shelf?: ReactNode
   /** Heading element for the headline: `1` renders an `h1`, `2` an `h2`. Default `1`. */
   headingLevel?: 1 | 2
   /** Light primary button under the card, with a gleam on hover. Omit to hide it. */
@@ -297,7 +304,6 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   /** The glow rising from the bottom edge. */
   glow?: FluxPayGlowOptions
   /** Count-up timing of the stats shelf. */
-  count?: FluxPayCountOptions
   /** Timing of the transfer card's loop. */
   transferTiming?: FluxPayTransferTiming
   /** Height of the whole hero as a CSS length. From 1024px up it is exact (minimum 620px); below, a minimum. Default `100dvh`. */
@@ -344,7 +350,8 @@ const DEFAULT_RIPPLE: Required< FluxPayRippleOptions > = {
   every: 3,
   travel: 6.2,
   width: 48,
-  push: 3
+  push: 3,
+  rounds: 0
 }
 
 const DEFAULT_CURSOR: Required< FluxPayCursorOptions > = {
@@ -368,11 +375,6 @@ const DEFAULT_GLOW: Required< FluxPayGlowOptions > = {
   height: 60
 }
 
-const DEFAULT_COUNT: Required< FluxPayCountOptions > = {
-  duration: 1.6,
-  delay: 0.95,
-  stagger: 0.12
-}
 
 const DEFAULT_TRANSFER_TIMING: Required< FluxPayTransferTiming > = {
   travel: 1.8,
@@ -570,20 +572,23 @@ const glowAt = (glow: Required< FluxPayGlowOptions >, x: number, y: number, widt
 
 interface PixelFieldProps {
   areaRef: RefObject< HTMLElement | null >
+  /** Where the pointer is followed (the whole hero), when the field's own box sits behind the content. */
+  pointerRef?: RefObject< HTMLElement | null >
   config: CanvasConfig
   reduce: boolean
 }
 
-const PixelField = ({ areaRef, config, reduce }: PixelFieldProps) => {
+const PixelField = ({ areaRef, pointerRef, config, reduce }: PixelFieldProps) => {
   // Refs
   const canvasRef = useRef< HTMLCanvasElement >(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
     const area = areaRef.current
+    const hover = pointerRef?.current ?? area
     const ctx = canvas?.getContext('2d')
 
-    if (!canvas || !area || !ctx) return
+    if (!canvas || !area || !hover || !ctx) return
 
     const { palette, field, ripple, cursor, glow } = config
 
@@ -632,8 +637,8 @@ const PixelField = ({ areaRef, config, reduce }: PixelFieldProps) => {
     let onScreen = true
 
     const layout = () => {
-      width = area.clientWidth
-      height = area.clientHeight
+      width = canvas.clientWidth || area.clientWidth
+      height = canvas.clientHeight || area.clientHeight
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const cell = clamp(width / field.columns, field.minCell, field.maxCell)
@@ -696,7 +701,7 @@ const PixelField = ({ areaRef, config, reduce }: PixelFieldProps) => {
       const speed = reach / (ripple.travel * 1000)
 
       // Rings start from the same point the grid spreads from, the first with the reveal itself
-      if (animating && ripple.every > 0 && now - lastRing >= ripple.every * 1000) {
+      if (animating && ripple.every > 0 && (ripple.rounds === 0 || ringCount < ripple.rounds) && now - lastRing >= ripple.every * 1000) {
         rings.push({ born: now, id: ringCount++ })
         lastRing = now
       }
@@ -883,8 +888,8 @@ const PixelField = ({ areaRef, config, reduce }: PixelFieldProps) => {
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     if (!reduce) {
-      area.addEventListener('pointermove', handlePointerMove, { passive: true })
-      area.addEventListener('pointerleave', handlePointerLeave)
+      hover.addEventListener('pointermove', handlePointerMove, { passive: true })
+      hover.addEventListener('pointerleave', handlePointerLeave)
       window.addEventListener('blur', handlePointerLeave)
       play()
     }
@@ -894,13 +899,13 @@ const PixelField = ({ areaRef, config, reduce }: PixelFieldProps) => {
       resizeObserver.disconnect()
       viewObserver.disconnect()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
-      area.removeEventListener('pointermove', handlePointerMove)
-      area.removeEventListener('pointerleave', handlePointerLeave)
+      hover.removeEventListener('pointermove', handlePointerMove)
+      hover.removeEventListener('pointerleave', handlePointerLeave)
       window.removeEventListener('blur', handlePointerLeave)
     }
-  }, [areaRef, config, reduce])
+  }, [areaRef, pointerRef, config, reduce])
 
-  return <canvas ref={canvasRef} aria-hidden='true' tabIndex={-1} className='fxp-field' />
+  return <canvas ref={canvasRef} aria-hidden='true' tabIndex={-1} className='fxp-field layer' />
 }
 
 /* -------------------------------------------------------------------------------------------------------------------
@@ -1050,43 +1055,25 @@ const Navbar = ({
   return (
     <header ref={headerRef} className='fxp-header'>
       {hasBrand ? (
-        <m.a
-          href={logoHref}
-          aria-label={logoLabel}
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6, delay: 0.2, ease: EASE_OUT }}
-          className='fxp-logo'
-        >
+        <a href={logoHref} aria-label={logoLabel} className='fxp-logo fxp-in' style={{ '--fxp-d': '0.15s' } as CSSProperties}>
           {logo}
           {brandName}
-        </m.a>
+        </a>
       ) : (
         <span />
       )}
 
       {hasNav && (
-        <m.nav
-          aria-label={navLabel}
-          initial={{ y: '-105%' }}
-          animate={{ y: 0 }}
-          transition={{ duration: 0.75, delay: 0.1, ease: EASE_OUT }}
-          className='fxp-tab'
-        >
+        <nav aria-label={navLabel} className='fxp-tab fxp-in-tab'>
           <Shoulder className='fxp-tab-shoulder' />
           <div className='fxp-tab-body'>
             <NavLinks items={navItems} pillId={pillId} />
           </div>
           <Shoulder className='fxp-tab-shoulder fxp-flip-x' />
-        </m.nav>
+        </nav>
       )}
 
-      <m.div
-        initial={{ opacity: 0, x: 10 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.6, delay: 0.25, ease: EASE_OUT }}
-        className='fxp-header-end'
-      >
+      <div className='fxp-header-end fxp-in' style={{ '--fxp-d': '0.2s' } as CSSProperties}>
         {signUp && (
           <a href={signUp.href} data-slot='fluxpay-sign-up' className='fxp-btn fxp-btn-primary'>
             {signUp.label}
@@ -1119,7 +1106,7 @@ const Navbar = ({
             </svg>
           </button>
         )}
-      </m.div>
+      </div>
 
       <AnimatePresence>
         {open && hasNav && (
@@ -1157,11 +1144,8 @@ const Navbar = ({
  * Headline and buttons
  * ---------------------------------------------------------------------------------------------------------------- */
 
-const rise = (delay: number) => ({
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.6, delay, ease: EASE_OUT }
-})
+/** The entrance is CSS (`.fxp-in`), so the words are in the page and readable before any script runs. */
+const rise = (delay: number) => ({ style: { '--fxp-d': `${delay}s` } as CSSProperties })
 
 // "Payments *Built for*" → the sans, then the italic serif for the starred words
 const TitleText = ({ line }: { line: string }) => {
@@ -1187,14 +1171,9 @@ const TitleText = ({ line }: { line: string }) => {
 const TitleLine = ({ delay, children }: { delay: number; children: ReactNode }) => {
   return (
     <span className='fxp-title-mask'>
-      <m.span
-        className='fxp-title-line'
-        initial={{ opacity: 0, y: '75%', filter: 'blur(10px)' }}
-        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-        transition={{ duration: 0.8, delay, ease: EASE_OUT }}
-      >
+      <span className='fxp-title-line fxp-in-line' style={{ '--fxp-d': `${delay}s` } as CSSProperties}>
         {children}
-      </m.span>
+      </span>
     </span>
   )
 }
@@ -1455,91 +1434,34 @@ const TransferCard = ({
 const formatStat = (value: number, decimals: number, prefix: string, suffix: string) =>
   `${prefix}${value.toFixed(decimals)}${suffix}`
 
-interface CountUpProps {
-  stat: FluxPayStat
-  delay: number
-  duration: number
-  reduce: boolean
-}
-
-/**
- * Counts from zero once the shelf has risen, writing the text directly rather than through state
- * so a 1.6s count doesn't re-render the shelf every frame. Screen readers get the final figure
- * from the hidden copy beside it
- */
-const CountUp = ({ stat, delay, duration, reduce }: CountUpProps) => {
-  // Refs
-  const ref = useRef< HTMLSpanElement >(null)
-
-  // Vars
-  const { value, decimals = 0, prefix = '', suffix = '' } = stat
-
-  useEffect(() => {
-    const node = ref.current
-
-    if (!node) return
-
-    if (reduce) {
-      node.textContent = formatStat(value, decimals, prefix, suffix)
-
-      return
-    }
-
-    const controls = animate(0, value, {
-      duration,
-      delay,
-      ease: EASE_OUT,
-      onUpdate: current => {
-        node.textContent = formatStat(current, decimals, prefix, suffix)
-      }
-    })
-
-    return () => controls.stop()
-  }, [value, decimals, prefix, suffix, delay, duration, reduce])
-
-  return (
-    <span ref={ref} aria-hidden='true'>
-      {formatStat(0, decimals, prefix, suffix)}
-    </span>
-  )
-}
-
-interface StatsShelfProps {
-  stats: FluxPayStat[]
-  count: Required< FluxPayCountOptions >
-  reduce: boolean
-}
-
 /**
  * The pale shelf rising from the bottom edge. From 1024px up it's the nav tab
  * turned upside down, with the same width, height and curved shoulders
  */
-const StatsShelf = ({ stats, count, reduce }: StatsShelfProps) => {
+const StatsShelf = ({ stats, children }: { stats: FluxPayStat[]; children?: ReactNode }) => {
   return (
-    <m.div
-      initial={{ y: '102%' }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.85, delay: 0.5, ease: EASE_OUT }}
-      className='fxp-shelf'
-    >
+    <div className='fxp-shelf fxp-in-shelf'>
       <Shoulder className='fxp-shelf-shoulder fxp-flip-y' />
-      <dl className='fxp-shelf-body'>
-        {stats.map((stat, index) => (
-          <div key={`${stat.label}-${index}`} className='fxp-stat'>
-            <dt className='fxp-stat-label'>{stat.label}</dt>
-            <dd className='fxp-stat-value'>
-              <CountUp stat={stat} delay={count.delay + index * count.stagger} duration={count.duration} reduce={reduce} />
-              <span className='fxp-sr'>
-                {formatStat(stat.value, stat.decimals ?? 0, stat.prefix ?? '', stat.suffix ?? '')}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {children ?? <FluxPayStats stats={stats} />}
       <Shoulder className='fxp-shelf-shoulder fxp-flip-xy' />
-    </m.div>
+    </div>
   )
 }
+
+/**
+ * The figures themselves, final values in the HTML (a count from zero would show a false 0 until it ran). Exported so
+ * a page can stream them into the shelf (`shelf`) while the rest of the hero is already on screen.
+ */
+export const FluxPayStats = ({ stats, busy = false }: { stats: FluxPayStat[]; busy?: boolean }) => (
+  <dl data-ui className='fxp-shelf-body' aria-busy={busy || undefined}>
+    {stats.map((stat, index) => (
+      <div key={`${stat.label}-${index}`} className='fxp-stat'>
+        <dt className='fxp-stat-label'>{stat.label}</dt>
+        <dd className='fxp-stat-value'>{stat.text ?? formatStat(stat.value, stat.decimals ?? 0, stat.prefix ?? '', stat.suffix ?? '')}</dd>
+      </div>
+    ))}
+  </dl>
+)
 
 /* -------------------------------------------------------------------------------------------------------------------
  * Styles. Every selector sits under `.fxp` (the root's class) and every class and keyframe is prefixed `fxp-`, so
@@ -1549,9 +1471,11 @@ const StatsShelf = ({ stats, count, reduce }: StatsShelfProps) => {
 const BLOCK_CSS = `
 .fxp {
   --fxp-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fxp-gutter: clamp(16px, 4.3vw, 72px);
+  /* The page's edges (globals.css .wrap): content starts on the same line as every section below, less the 8 or 10px
+     the panel is inset by. */
+  --fxp-gutter: max(calc(var(--gut, 24px) - 8px), calc((100% - 1280px) / 2));
   --fxp-radius: clamp(8px, 0.97vw, 15px);
-  --fxp-tab-h: clamp(60px, 4.9vw, 80px);
+  --fxp-tab-h: clamp(68px, 4.9vw, 80px);
   --fxp-shoulder: calc(var(--fxp-tab-h) * 0.5);
   --fxp-tab-w: clamp(520px, 39vw, 660px);
   --fxp-head-h: 76px;
@@ -1562,12 +1486,15 @@ const BLOCK_CSS = `
   --fxp-pill: color-mix(in oklab, var(--color-primary) 10%, transparent);
   --fxp-pill-ring: color-mix(in oklab, var(--color-primary) 16%, transparent);
 
+  --fxp-frame: 8px;
   box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
   display: flex;
   width: 100%;
-  min-height: var(--fxp-height, 100dvh);
-  padding: 8px;
-  background-color: var(--color-background);
+  min-height: var(--fxp-height, 100svh);
+  /* Top and bottom only: the content's width comes from .wrap against the full page, like every section. */
+  padding: var(--fxp-frame) 0;
   color: var(--color-foreground);
   font-family: var(--fxp-font-sans);
   -webkit-font-smoothing: antialiased;
@@ -1578,9 +1505,9 @@ const BLOCK_CSS = `
 @media (min-width: 1024px) {
   .fxp {
     --fxp-head-h: calc(var(--fxp-tab-h) * 1);
-    height: var(--fxp-height, 100dvh);
+    --fxp-frame: 10px;
+    height: var(--fxp-height, 100svh);
     min-height: 620px;
-    padding: 10px;
   }
 }
 
@@ -1604,42 +1531,45 @@ const BLOCK_CSS = `
 
 /* ---------- Panel ---------- */
 
-.fxp .fxp-panel {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
+/* The ink ground with its glow, inset by the frame and rounded: the section's own background, drawn behind it all. */
+.fxp::before {
+  content: '';
+  position: absolute;
+  inset: var(--fxp-frame) var(--fxp-frame);
+  z-index: 0;
   border-radius: var(--fxp-radius);
   background-color: var(--fxp-night);
-  color: var(--fxp-ink);
-}
-
-/* Light rising from the bottom edge, behind the grid. Colours, strength and size come from the props */
-.fxp .fxp-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: radial-gradient(
+  background-image: radial-gradient(
     var(--fxp-glow-w) var(--fxp-glow-h) at 50% 100%,
-    var(--fxp-glow-core) 0%,
-    var(--fxp-glow-mid) 32%,
-    color-mix(in srgb, var(--fxp-glow-wash) 55%, transparent) 62%,
+    color-mix(in srgb, var(--fxp-glow-core) calc(var(--fxp-glow) * 100%), transparent) 0%,
+    color-mix(in srgb, var(--fxp-glow-mid) calc(var(--fxp-glow) * 100%), transparent) 32%,
+    color-mix(in srgb, var(--fxp-glow-wash) calc(var(--fxp-glow) * 55%), transparent) 62%,
     transparent 100%
   );
-  opacity: var(--fxp-glow);
   pointer-events: none;
 }
 
+/* The content: one column on the page's own edges (.wrap), over the ground. */
+.fxp .fxp-panel {
+  --fxp-gutter: 0px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--fxp-ink);
+}
+
 /* The grid fades out behind the copy so the headline reads cleanly */
+/* Spans the whole section (a full background layer), clipped to the ground's rounded inset. */
 .fxp .fxp-field {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   width: 100%;
   height: 100%;
+  clip-path: inset(var(--fxp-frame) round var(--fxp-radius));
   pointer-events: none;
   -webkit-mask-image: radial-gradient(
     var(--fxp-clear-w) var(--fxp-clear-h) at 50% var(--fxp-clear-y),
@@ -1726,11 +1656,10 @@ const BLOCK_CSS = `
   padding-inline: clamp(12px, 1.2vw, 20px);
   border-radius: 999px;
   color: var(--color-muted-foreground);
-  font-family: var(--fxp-font-mono);
-  font-size: clamp(11.5px, 0.45rem + 0.35vw, 13px);
+  font-family: var(--font-funnel-sans, var(--fxp-font-sans));
+  font-size: 15px;
   font-weight: 500;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
   transition: color 200ms ease-out;
 }
 
@@ -1785,11 +1714,10 @@ const BLOCK_CSS = `
   padding-inline: 16px;
   border-radius: 14px;
   color: var(--color-muted-foreground);
-  font-family: var(--fxp-font-mono);
-  font-size: 13.5px;
+  font-family: var(--font-funnel-sans, var(--fxp-font-sans));
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
   transition: background-color 200ms ease-out, color 200ms ease-out;
 }
 
@@ -1802,6 +1730,9 @@ const BLOCK_CSS = `
 /* ---------- Copy ---------- */
 
 /* Whatever height the header and shelf leave; the copy sits in its middle */
+/* The nav and the copy, one column that takes what the shelf leaves. */
+.fxp .fxp-main { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
 .fxp .fxp-stage {
   position: relative;
   z-index: 10;
@@ -1814,7 +1745,7 @@ const BLOCK_CSS = `
 
 .fxp .fxp-copy { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; }
 
-/* A dark pill with a glowing dot and mono capitals, the quietest step of the hierarchy */
+/* A quiet notice line above the headline: one sentence-case line with a live figure, after a dot */
 .fxp .fxp-badge {
   display: inline-flex;
   align-items: center;
@@ -1826,13 +1757,12 @@ const BLOCK_CSS = `
   background-color: rgb(40 32 26 / 0.7);
   box-shadow: inset 0 0 0 1px rgb(255 179 138 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.06);
   color: rgb(246 232 218 / 0.92);
-  font-family: var(--fxp-font-mono);
-  font-size: clamp(10.5px, 0.45rem + 0.25vw, 12px);
+  font-family: var(--font-funnel-sans, var(--fxp-font-sans));
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
-  letter-spacing: 0.08em;
-  text-align: left;
-  text-transform: uppercase;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
@@ -1848,11 +1778,9 @@ const BLOCK_CSS = `
   height: 6px;
   border-radius: 1px;
   background-color: #ffb38a;
+  border-radius: 999px;
   box-shadow: 0 0 8px 1px rgb(255 106 51 / 0.85);
-  animation: fxp-blink 2.4s ease-in-out infinite;
 }
-
-@keyframes fxp-blink { 50% { opacity: 0.45; } }
 
 /* Hugs its lines. A regular-weight sans, with the starred words in an italic serif set a touch larger so the two faces
    share an x-height. The shadow is a drop-shadow because the lines' gradient fill would paint over a text-shadow */
@@ -1884,30 +1812,22 @@ const BLOCK_CSS = `
 /* Each line runs white at the top of its letters to a pale sky at the baseline, picking up the colour of the glow below */
 .fxp .fxp-title-line {
   display: block;
-  background-image: linear-gradient(180deg, #ffffff 20%, #f6e6d6 62%, #ffc29e 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--fxp-ink);
 }
 
 /* The mask each line rises through. Padded and pulled back so the descender and the italic's overhang aren't clipped */
 .fxp .fxp-title-mask {
   display: block;
-  overflow: hidden;
-  padding: 0 0.12em 0.1em;
-  margin: 0 -0.12em -0.1em;
   text-wrap: balance;
 }
 
+/* The starred words: the same face, in a softer paper grey (about 6.5:1 on the panel), the brand's "second line" */
 .fxp .fxp-title-serif {
-  font-family: var(--fxp-font-serif);
-  font-size: 1.12em;
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-style: normal;
+  color: #c4bab0;
 }
 
-.fxp .fxp-showcase { width: min(100%, 760px); margin-top: clamp(14px, 2.8dvh, 28px); }
+.fxp .fxp-showcase { width: 100%; margin-top: clamp(14px, 2.8dvh, 28px); }
 
 .fxp .fxp-desc {
   max-width: 34rem;
@@ -1924,90 +1844,50 @@ const BLOCK_CSS = `
 .fxp .fxp-actions-row:first-child { margin-top: 0; }
 .fxp .fxp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 
-/* Compact, square-shouldered and set in tracked mono caps. Each face carries a light top edge and a hairline border,
-   so it reads as a solid key. Nothing lifts on hover; the effect plays across the face instead */
+/* The site's one button: a pill in the body face, sentence case. It steps up a pixel on hover and presses on click;
+   no gleam, no glow (Todoku's buttons, globals and components/ui/button.tsx). */
 .fxp .fxp-btn {
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: clamp(42px, 5.6dvh, 48px);
-  padding-inline: clamp(18px, 1.6vw, 24px);
-  overflow: hidden;
-  border-radius: 10px;
-  font-family: var(--fxp-font-mono);
-  font-size: clamp(12px, 0.5rem + 0.3vw, 13.5px);
-  font-weight: 500;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  gap: 8px;
+  height: 48px;
+  padding-inline: 24px;
+  border-radius: 999px;
+  font-family: var(--font-funnel-sans, var(--fxp-font-sans));
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.011em;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: background-color 240ms ease-out, box-shadow 240ms ease-out, scale 150ms var(--fxp-ease);
+  transition: background-color 160ms ease-out, box-shadow 160ms ease-out, translate 160ms var(--fxp-ease), scale 120ms var(--fxp-ease);
 }
 
-@media (pointer: coarse) {
-  .fxp .fxp-btn { min-height: 44px; }
+
+@media (hover: hover) {
+  .fxp .fxp-btn:hover { translate: 0 -1px; }
 }
 
-.fxp .fxp-btn:active { scale: 0.98; }
+.fxp .fxp-btn:active { translate: 0 1px; scale: 0.985; }
 
 .fxp .fxp-btn-primary {
-  background-color: #fbf5ef;
-  background-image: linear-gradient(180deg, #ffffff, #f3e7dc);
-  color: #161412;
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -1px 0 rgb(40 30 22 / 0.14),
-    0 0 0 1px rgb(255 255 255 / 0.4),
-    0 10px 28px -12px rgb(255 106 51 / 0.7);
+  background-color: #f6efe6;
+  color: #161617;
+  box-shadow: 0 10px 28px -14px rgb(255 106 51 / 0.65);
 }
 
-.fxp .fxp-btn-primary:is(:hover, :focus-visible) {
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -1px 0 rgb(40 30 22 / 0.14),
-    0 0 0 4px rgb(255 150 110 / 0.22),
-    0 14px 34px -12px rgb(255 106 51 / 0.9);
-}
-
-/* A sky-blue gleam that crosses the light face once per hover. It sits under the label, and has no transition on the
-   way back, so it jumps home unseen */
-.fxp .fxp-btn-primary::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: linear-gradient(
-    105deg,
-    rgb(255 140 90 / 0) 22%,
-    rgb(255 140 90 / 0.45) 44%,
-    rgb(255 106 51 / 0.55) 50%,
-    rgb(255 140 90 / 0.45) 56%,
-    rgb(255 140 90 / 0) 78%
-  );
-  translate: -110% 0;
-}
-
-.fxp .fxp-btn-primary:is(:hover, :focus-visible)::before {
-  translate: 110% 0;
-  transition: translate 850ms cubic-bezier(0.45, 0, 0.25, 1);
-}
+.fxp .fxp-btn-primary:hover { background-color: #ffffff; }
 
 .fxp .fxp-btn-secondary {
-  background-color: rgb(20 18 16 / 0.86);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0));
+  background-color: rgb(20 18 16 / 0.6);
   color: var(--fxp-ink);
-  box-shadow: inset 0 0 0 1px rgb(214 196 180 / 0.26), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(214 196 180 / 0.3);
 }
 
-.fxp .fxp-btn-secondary:is(:hover, :focus-visible) {
-  background-color: rgb(30 27 24 / 0.92);
-  box-shadow:
-    inset 0 0 0 1px rgb(214 196 180 / 0.34),
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    0 10px 28px -14px rgb(255 106 51 / 0.6);
+.fxp .fxp-btn-secondary:hover {
+  background-color: rgb(30 27 24 / 0.9);
+  box-shadow: inset 0 0 0 1px rgb(214 196 180 / 0.45);
 }
 
 /* ---------- Live transfer card ---------- */
@@ -2246,8 +2126,25 @@ const BLOCK_CSS = `
   align-items: center;
   min-width: 0;
   margin-inline: -3px;
-  padding-top: 6px;
+  padding-bottom: 16px;
+  isolation: isolate;
+}
+
+.fxp .fxp-shelf-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background-color: var(--color-background);
+}
+
+/* Phones: the shelf runs the page's width, a paper bar with rounded top corners instead of the cut tab; the copy sits
+   a little tighter so the whole hero is exactly one screen. */
+@media (max-width: 639px) {
+  .fxp .fxp-stage { padding-top: clamp(10px, 2dvh, 24px); padding-bottom: clamp(10px, 1.6dvh, 20px); }
+  .fxp .fxp-shelf-shoulder { display: none; }
+  .fxp .fxp-shelf-body { flex: 1 1 auto; margin-inline: 0; padding-top: 10px; border-radius: 18px 18px 0 0; }
 }
 
 @media (min-width: 1024px) {
@@ -2297,19 +2194,29 @@ const BLOCK_CSS = `
   .fxp .fxp-stat-label { white-space: nowrap; }
 }
 
+/* ---------- Entrance ----------
+   Once, on load, in CSS: the nav tab drops in, the copy rises line by line, the shelf lifts; done in about 1.2 s. The
+   words are in the HTML from the start, so with no script (or reduced motion) the hero simply stands. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .fxp:not([data-motion='reduced']) .fxp-in { animation: fxp-rise 0.6s var(--fxp-ease) var(--fxp-d, 0s) both; }
+  .fxp:not([data-motion='reduced']) .fxp-in-line { animation: fxp-rise 0.7s var(--fxp-ease) var(--fxp-d, 0s) both; }
+  .fxp:not([data-motion='reduced']) .fxp-in-tab { animation: fxp-drop 0.7s var(--fxp-ease) 0.05s both; }
+  .fxp:not([data-motion='reduced']) .fxp-in-shelf { animation: fxp-lift 0.75s var(--fxp-ease) 0.35s both; }
+}
+
+@keyframes fxp-rise { from { opacity: 0; translate: 0 14px; } }
+@keyframes fxp-drop { from { translate: 0 -105%; } }
+@keyframes fxp-lift { from { translate: 0 102%; } }
+
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .fxp:not([data-motion='full']) .fxp-badge-dot,
   .fxp:not([data-motion='full']) .fxp-tx-live-dot::after { animation: none; }
-
-  .fxp:not([data-motion='full']) .fxp-btn-primary:is(:hover, :focus-visible)::before { transition: none; }
+  .fxp:not([data-motion='full']) .fxp-btn { transition: none; }
 }
 
-.fxp[data-motion='reduced'] .fxp-badge-dot,
 .fxp[data-motion='reduced'] .fxp-tx-live-dot::after { animation: none; }
-
-.fxp[data-motion='reduced'] .fxp-btn-primary:is(:hover, :focus-visible)::before { transition: none; }
 `
 
 /* -------------------------------------------------------------------------------------------------------------------
@@ -2330,6 +2237,7 @@ export function FluxPay({
   titleLinesPhone,
   description,
   showcase,
+  shelf,
   headingLevel = 1,
   primaryAction,
   secondaryAction,
@@ -2353,16 +2261,15 @@ export function FluxPay({
   cursor,
   clear,
   glow,
-  count,
   transferTiming,
-  height = '100dvh',
+  height = '100svh',
   reducedMotion = 'user',
   className,
   style,
   ...rest
 }: FluxPayProps) {
   // Refs
-  const panelRef = useRef< HTMLDivElement >(null)
+  const rootRef = useRef< HTMLElement >(null)
 
   // Hooks
   const id = useId()
@@ -2389,7 +2296,6 @@ export function FluxPay({
   const mergedCursor = withDefaults(DEFAULT_CURSOR, cursor)
   const mergedClear = withDefaults(DEFAULT_CLEAR, clear)
   const mergedGlow = withDefaults(DEFAULT_GLOW, glow)
-  const mergedCount = withDefaults(DEFAULT_COUNT, count)
   const mergedTiming = withDefaults(DEFAULT_TRANSFER_TIMING, transferTiming)
 
   /**
@@ -2409,8 +2315,6 @@ export function FluxPay({
   const timingKey = JSON.stringify(mergedTiming)
   const timing = useMemo(() => JSON.parse(timingKey) as Required< FluxPayTransferTiming >, [timingKey])
 
-  const countKey = JSON.stringify(mergedCount)
-  const countOptions = useMemo(() => JSON.parse(countKey) as Required< FluxPayCountOptions >, [countKey])
 
   const rootStyle = {
     '--fxp-height': height,
@@ -2436,6 +2340,7 @@ export function FluxPay({
     <LazyMotion features={domMax}>
       <MotionConfig reducedMotion={reducedMotion}>
         <section
+          ref={rootRef}
           data-slot='fluxpay'
           data-motion={reducedMotion === 'always' ? 'reduced' : reducedMotion === 'never' ? 'full' : undefined}
           aria-labelledby={lines.length > 0 ? titleId : undefined}
@@ -2445,9 +2350,12 @@ export function FluxPay({
         >
           <style dangerouslySetInnerHTML={{ __html: BLOCK_CSS }} />
 
-          <div ref={panelRef} className='fxp-panel'>
-            <div aria-hidden='true' className='fxp-glow' />
-            <PixelField areaRef={panelRef} config={canvasConfig} reduce={reduce} />
+          {/* The section is the ground (ink with its glow, inside a paper frame); the pixel field is a canvas layer on it,
+              and the content sits on the page's edges like every other section. */}
+          <PixelField areaRef={rootRef} config={canvasConfig} reduce={reduce} />
+
+          <div className='fxp-panel wrap'>
+            <div className='hero-text fxp-main'>
 
             <Navbar
               brandName={brandName}
@@ -2466,10 +2374,10 @@ export function FluxPay({
             <div className='fxp-stage'>
               <div className='fxp-copy'>
                 {badge && (
-                  <m.p {...rise(0.3)} className='fxp-badge'>
+                  <p {...rise(0.25)} className='fxp-badge fxp-in'>
                     <span aria-hidden='true' className='fxp-badge-dot' />
                     {badge}
-                  </m.p>
+                  </p>
                 )}
 
                 {/* Two visual line sets, one for phones and one for wider screens; screen readers get the plain sentence once */}
@@ -2478,7 +2386,7 @@ export function FluxPay({
                     <span className='fxp-sr'>{plainTitle}</span>
                     <span aria-hidden='true' className='fxp-title-set fxp-title-set-wide'>
                       {lines.map((line, index) => (
-                        <TitleLine key={`${index}-${line}`} delay={0.42 + index * 0.12}>
+                        <TitleLine key={`${index}-${line}`} delay={0.3 + index * 0.08}>
                           <TitleText line={line} />
                         </TitleLine>
                       ))}
@@ -2486,7 +2394,7 @@ export function FluxPay({
                     {hasPhoneTitle && (
                       <span aria-hidden='true' className='fxp-title-set fxp-title-set-phone'>
                         {phoneLines.map((line, index) => (
-                          <TitleLine key={`${index}-${line}`} delay={0.42 + index * 0.1}>
+                          <TitleLine key={`${index}-${line}`} delay={0.3 + index * 0.06}>
                             <TitleText line={line} />
                           </TitleLine>
                         ))}
@@ -2496,15 +2404,34 @@ export function FluxPay({
                 )}
 
                 {description && (
-                  <m.p {...rise(0.66)} className='fxp-desc'>
+                  <p {...rise(0.46)} className='fxp-desc fxp-in'>
                     {description}
-                  </m.p>
+                  </p>
+                )}
+
+                {/* The two actions come straight after the line that explains them, so they sit above the fold at every
+                    width; the picture follows. */}
+                {hasActions && (
+                  <div {...rise(0.54)} className='fxp-actions-row fxp-in'>
+                    <div className='fxp-actions'>
+                      {primaryAction && (
+                        <a href={primaryAction.href} data-slot='fluxpay-primary' className='fxp-btn fxp-btn-primary'>
+                          {primaryAction.label}
+                        </a>
+                      )}
+                      {secondaryAction && (
+                        <a href={secondaryAction.href} data-slot='fluxpay-secondary' className='fxp-btn fxp-btn-secondary'>
+                          {secondaryAction.label}
+                        </a>
+                      )}
+                    </div>
+                  </div>
                 )}
 
                 {showcase ? (
-                  <m.div {...rise(0.7)} className='fxp-showcase'>
+                  <div {...rise(0.62)} className='fxp-showcase fxp-in'>
                     {showcase}
-                  </m.div>
+                  </div>
                 ) : null}
 
                 {!showcase && examples.length > 0 && (
@@ -2520,27 +2447,12 @@ export function FluxPay({
                     reduce={reduce}
                   />
                 )}
-
-                {hasActions && (
-                  <m.div {...rise(0.86)} className='fxp-actions-row'>
-                    <div className='fxp-actions'>
-                      {primaryAction && (
-                        <a href={primaryAction.href} data-slot='fluxpay-primary' className='fxp-btn fxp-btn-primary'>
-                          {primaryAction.label}
-                        </a>
-                      )}
-                      {secondaryAction && (
-                        <a href={secondaryAction.href} data-slot='fluxpay-secondary' className='fxp-btn fxp-btn-secondary'>
-                          {secondaryAction.label}
-                        </a>
-                      )}
-                    </div>
-                  </m.div>
-                )}
               </div>
             </div>
 
-            {figures.length > 0 && <StatsShelf stats={figures} count={countOptions} reduce={reduce} />}
+            </div>
+
+            {(figures.length > 0 || shelf) && <StatsShelf stats={figures}>{shelf}</StatsShelf>}
           </div>
         </section>
       </MotionConfig>

@@ -3,14 +3,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, Copy, Gift, Hourglass, RotateCw, Share2, Undo2, X } from "lucide-react";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { encodeFunctionData, type Hex } from "viem";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormError } from "@/components/ui/form-error";
+import { useConnection } from "@/hooks/use-connection";
+import { useCopy } from "@/hooks/use-copy";
 import { useNow } from "@/hooks/use-now";
-import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
+import { useTxFlow } from "@/hooks/use-tx-flow";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { formatNaira, formatToken, shortAddress } from "@/lib/format";
 import { qieSymbol, qusdcSymbol } from "@/lib/network";
@@ -28,6 +30,7 @@ import { ReceiptTicket } from "./receipt-ticket";
 import { SaleCard } from "./sale-card";
 import { SupportCard } from "./support-card";
 import { TokenCard } from "./token-card";
+import { StepStatus } from "../step-status";
 
 /**
  * The order page (C5): follows the order every 2 seconds until nothing more will happen. In progress it shows the
@@ -69,8 +72,13 @@ export function OrderScreen({ id }: { id: string }) {
 
   return (
     <div className="space-y-5 pb-4">
+      <h1 className="sr-only">{`${orderTitle(view)}, ${formatNaira(view.amountLocal)}`}</h1>
+      {/* Read out each time the status moves (polled every 2 s until it settles). */}
+      <p role="status" className="sr-only">
+        {statusLabel(view.status).label}
+      </p>
       <div className="flex items-center justify-between pt-1">
-        <Button asChild variant="outline" size="icon" aria-label="Close" className="bg-card">
+        <Button asChild variant="outline" size="icon" aria-label="Close" className="size-11 bg-card">
           <Link href={view.sale ? "/app/agent" : "/app"}>
             <X className="size-5" />
           </Link>
@@ -192,7 +200,7 @@ function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"
 const subscribeNothing = () => () => {};
 
 function ShareButton({ view }: { view: OrderView }) {
-  const [copied, setCopied] = useState(false);
+  const { copy, copied } = useCopy();
   // The share sheet exists on phones and some desktops; read it only in the browser.
   const canShare = useSyncExternalStore(subscribeNothing, () => "share" in navigator, () => false);
   const share = async () => {
@@ -206,9 +214,7 @@ function ShareButton({ view }: { view: OrderView }) {
         // Closed the share sheet: fall through to copying the link.
       }
     }
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    await copy(url, "Receipt link");
   };
   return (
     <Button size="lg" onClick={share}>
@@ -259,19 +265,20 @@ function ReclaimCard({ view, onDone }: { view: OrderView; onDone: () => void }) 
           <p className="text-sm text-muted-foreground">
             {open
               ? "The escrow lets the wallet that paid take it back now, without waiting for us."
-              : `If this isn't settled by ${clock.format(new Date(at))}, you can take it back yourself here.`}
+              : `If this isn’t settled by ${clock.format(new Date(at))}, you can take it back yourself here.`}
           </p>
         </div>
       </div>
       {open ? (
         <div className="mt-4">
-          <Button className="w-full" size="lg" onClick={reclaim} disabled={!isPayer || flow.busy}>
-            {stepLabel(flow.step, `Take back ${formatNaira(view.amountLocal)}`)}
+          <Button className="w-full" size="lg" onClick={reclaim} disabled={!isPayer} loading={flow.busy}>
+            {`Take back ${formatNaira(view.amountLocal)}`}
           </Button>
+          <StepStatus step={flow.step} className="mt-2 min-h-5 text-center text-sm text-muted-foreground" />
           {!isPayer ? (
             <p className="mt-2 text-center text-xs text-muted-foreground">Connect the wallet that paid to do this.</p>
           ) : null}
-          {flow.error ? <p className="mt-2 text-center text-sm text-destructive">{flow.error}</p> : null}
+          {flow.error ? <FormError className="mt-2 text-center">{flow.error}</FormError> : null}
         </div>
       ) : null}
     </section>

@@ -129,7 +129,7 @@ function cleanText(value: string | undefined, max: number, what: string): string
   if (text.length > max) throw new AgentError("bad_request", `Keep the ${what} under ${max} characters`);
   if (!/^[\p{L}\p{N} &'.,()\/-]+$/u.test(text)) throw new AgentError("bad_request", `Use letters and numbers in the ${what}`);
   if (/\d{6,}/.test(text.replace(/[\s-]/g, ""))) throw new AgentError("bad_request", `Put the phone number in its own field, not in the ${what}`);
-  if (/todoku/i.test(text)) throw new AgentError("bad_request", `The ${what} can't use the Todoku name`);
+  if (/todoku/i.test(text)) throw new AgentError("bad_request", `The ${what} can’t use the Todoku name`);
   return text;
 }
 
@@ -154,7 +154,7 @@ async function assertHandleFree(handle: string, wallet: string, ownLabel: string
   if (handle !== ownLabel) {
     // Fails closed: if QIE ID can't say who owns the name, the link isn't given out.
     const result = await qieNameOwnerStrict(`${handle}.qie`).catch(() => null);
-    if (!result) throw new AgentError("try_later", "Couldn't check that link with QIE ID. Try again in a minute");
+    if (!result) throw new AgentError("try_later", "Couldn’t check that link with QIE ID. Try again in a minute");
     if (result.owner && result.owner.toLowerCase() !== wallet) {
       throw new AgentError("handle_taken", `${handle}.qie belongs to someone else`);
     }
@@ -196,14 +196,14 @@ export async function applyAsAgent(wallet: Address, input: AgentInput): Promise<
     throw new AgentError(
       "not_qualified",
       q.paidName === null
-        ? "Couldn't check your QIE ID on chain. Try again in a minute"
+        ? "Couldn’t check your QIE ID on chain. Try again in a minute"
         : "Agents need a verified QIE ID or a paid .qie name",
     );
   }
   const shopName = cleanText(input.shopName, AGENT.shopNameMax, "shop name");
   const area = cleanText(input.area, AGENT.areaMax, "area");
   const phone = normalizeNgPhone(input.phone ?? "");
-  if (!isValidNgPhone(phone)) throw new AgentError("bad_request", "Enter the shop's phone number");
+  if (!isValidNgPhone(phone)) throw new AgentError("bad_request", "Enter the shop’s phone number");
 
   const ownLabel = q.qieName ? q.qieName.replace(/\.qie$/, "").toLowerCase() : null;
   const existing = await agentRow(address);
@@ -247,7 +247,7 @@ export async function updateAgent(wallet: Address, input: AgentInput): Promise<A
   if (input.area !== undefined) set.area = cleanText(input.area, AGENT.areaMax, "area");
   if (input.phone !== undefined) {
     const phone = normalizeNgPhone(input.phone);
-    if (!isValidNgPhone(phone)) throw new AgentError("bad_request", "Enter the shop's phone number");
+    if (!isValidNgPhone(phone)) throw new AgentError("bad_request", "Enter the shop’s phone number");
     set.phoneEnc = encrypt(phone);
   }
   if (input.handle !== undefined && input.handle.trim().toLowerCase() !== agent.handle) {

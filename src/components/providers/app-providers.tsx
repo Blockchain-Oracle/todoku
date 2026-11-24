@@ -26,7 +26,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <QieWalletAutoConnect />
         {children}
-        <Toaster position="top-center" richColors closeButton />
+        <Toaster position="top-center" richColors closeButton mobileOffset={{ top: "max(env(safe-area-inset-top), 16px)" }} />
       </QueryClientProvider>
     </WagmiProvider>
   );

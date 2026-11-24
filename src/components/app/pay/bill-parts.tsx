@@ -15,6 +15,7 @@ import { isTestnet } from "@/lib/network";
 import { formatNgPhone, isValidNgPhone, normalizeNgPhone } from "@/lib/phone";
 import { demoLineQuery, verifyQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 
 /**
  * The parts electricity, TV and exam PINs share: the big number field with its "where is it?" helper, the verify
@@ -129,7 +130,7 @@ export function NumberField({
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:underline"
+            className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:underline"
           >
             <CircleHelp className="size-4" /> {helpLabel}
           </button>
@@ -175,13 +176,14 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+    <div role="radiogroup" onKeyDown={radioKeys} aria-label={label} className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cn(
             "rounded-full py-2 text-sm font-semibold transition-colors",
@@ -248,14 +250,14 @@ export function VerifyCard({
 
   const problem =
     r.problem === "cannot_vend"
-      ? { title: `This ${noun} can't be paid right now`, body: `${service.name} isn't accepting payments for it. Contact ${service.shortName}.`, retry: false }
+      ? { title: `This ${noun} can’t be paid right now`, body: `${service.name} isn’t accepting payments for it. Contact ${service.shortName}.`, retry: false }
       : r.problem === "not_open"
-        ? { title: `${service.shortName} payments aren't open yet`, body: "We're switching on our live provider. Check back soon.", retry: false }
+        ? { title: `${service.shortName} payments aren’t open yet`, body: "We’re switching on our live provider. Check back soon.", retry: false }
         : r.problem === "rate_limited"
         ? { title: "Too many checks", body: "Wait a minute, then try again.", retry: true }
         : r.problem === "provider_unavailable"
-          ? { title: `Can't reach ${service.shortName} right now`, body: `We check every ${noun} before you pay. Try again in a moment.`, retry: true }
-          : { title: `We couldn't find this ${noun} with ${service.name}`, body: notFound, retry: false };
+          ? { title: `Can’t reach ${service.shortName} right now`, body: `We check every ${noun} before you pay. Try again in a moment.`, retry: true }
+          : { title: `We couldn’t find this ${noun} with ${service.name}`, body: notFound, retry: false };
 
   return (
     <section role="alert" className="flex gap-3 rounded-2xl bg-danger-surface p-4 text-sm text-destructive">

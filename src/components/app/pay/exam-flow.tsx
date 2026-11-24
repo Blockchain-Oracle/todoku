@@ -13,6 +13,7 @@ import { formatNaira } from "@/lib/format";
 import type { PlanView } from "@/lib/plans";
 import { plansQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { radioKeys } from "@/lib/radio-keys";
 
 import {
   CheckDot,
@@ -30,6 +31,7 @@ import { PayHeader } from "./pay-header";
 import { useSaleHome } from "./sale-mode";
 import { ReviewSheet } from "./review-sheet";
 import { useReview } from "./use-review";
+import { LoadError } from "../load-error";
 
 /**
  * Exam PINs (C14, add-on 6): WAEC result checker PINs, as many as needed, or a JAMB UTME e-PIN for a profile
@@ -56,7 +58,7 @@ export function ExamFlow() {
     <div className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5 pb-[env(safe-area-inset-bottom)] md:min-h-0">
       <PayHeader title="Exam PINs" onBack={() => router.push(home)} />
 
-      <div role="radiogroup" aria-label="Exam" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" onKeyDown={radioKeys} aria-label="Exam" className="grid grid-cols-2 gap-2">
         {[WAEC, JAMB].map((s) => {
           const active = exam.id === s.id;
           return (
@@ -65,6 +67,7 @@ export function ExamFlow() {
               type="button"
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => setExam(s)}
               className={cn(
                 "relative flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
@@ -133,6 +136,14 @@ function WaecForm({
   const plan = plans.data?.plans[0] ?? null;
   const [quantity, setQuantity] = useState(1);
   const phoneOk = useSmsPhoneValid(smsPhone);
+
+  if (plans.isError) {
+    return (
+      <LoadError onRetry={() => plans.refetch()} retrying={plans.isFetching}>
+        The WAEC price didn’t load.
+      </LoadError>
+    );
+  }
 
   return (
     <form
@@ -223,7 +234,12 @@ function JambForm({
         if (ready && plan && result?.holderName) onReview(plan, profile, result.holderName);
       }}
     >
-      <div role="radiogroup" aria-label="PIN type" className="space-y-2">
+      <div role="radiogroup" onKeyDown={radioKeys} aria-label="PIN type" className="space-y-2">
+        {plans.isError ? (
+          <LoadError onRetry={() => plans.refetch()} retrying={plans.isFetching}>
+            The JAMB PIN types didn’t load.
+          </LoadError>
+        ) : null}
         {plans.isPending
           ? Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-14 w-full rounded-2xl" />)
           : (plans.data?.plans ?? []).map((p) => {
@@ -234,6 +250,7 @@ function JambForm({
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={active || (!plan && p.code === plans.data?.plans[0]?.code) ? 0 : -1}
                   onClick={() => setCode(p.code)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
@@ -265,7 +282,7 @@ function JambForm({
         help={
           <p>
             Text <span className="font-semibold">NIN</span> followed by your NIN to <span className="font-semibold">55019</span>{" "}
-            from the phone you&apos;ll use for JAMB. JAMB replies with your 10-digit profile code.
+            from the phone you’ll use for JAMB. JAMB replies with your 10-digit profile code.
           </p>
         }
       />

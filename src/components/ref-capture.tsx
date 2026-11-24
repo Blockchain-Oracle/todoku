@@ -126,7 +126,7 @@ export function RefCapture() {
 
   // A storefront link names the shop; an invite link names the friend.
   const note = shopShown
-    ? { who: shopShown, text: "You're buying through this shop. Same prices, same money-back promise." }
+    ? { who: shopShown, text: "You’re buying through this shop. Same prices, same money-back promise." }
     : shown
       ? { who: shown, text: "invited you. You get QIE back on every bill you pay." }
       : null;

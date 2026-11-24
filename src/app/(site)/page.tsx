@@ -1,97 +1,138 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { Billers } from "@/components/landing/billers";
-import { EscrowFlow } from "@/components/landing/escrow-flow";
-import { Proof } from "@/components/landing/proof";
-import { Hero } from "@/components/landing/hero";
-import { LiveStrip } from "@/components/landing/live-strip";
-import { BuiltOnQie, Closing, Drops, Faq, HowSteps, QieBack, SectionHead, Shops } from "@/components/landing/sections";
+import { Head, Section } from "@/components/landing/frame";
+import { Hero, HeroStatsFallback, heroStats } from "@/components/landing/hero";
+import { HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components/landing/hero-showcase";
+import { Moments } from "@/components/landing/moments";
+import { PayWindow } from "@/components/landing/pay-window";
+import { BuiltOnQie, Drops, Faq, How, RecordSection, Rewards, Shops, Statement } from "@/components/landing/sections";
+import { FluxPayStats } from "@/components/ui/fluxpay";
 import { SCORECARD } from "@/config/constants";
-import { activeNetwork } from "@/server/chain/network";
-import { escrowSnapshot, recentOutcomes } from "@/server/landing";
+import { SERVICES, serviceById } from "@/config/services";
+import { formatDuration, formatNaira } from "@/lib/format";
+import { recentOutcomes } from "@/server/landing";
 import { currentRate } from "@/server/rates";
 import { qiePerUsd } from "@/server/rates/qie";
 import { scorecard } from "@/server/scorecard";
 
+
 /**
- * The landing page (S15, ui-revamp.md): what Todoku is in one line, the product paying a bill beside it, then proof
- * instead of promises. The phone's times and record, the live strip and the public record are read from the
- * database; the headline and sections render instantly and the numbers stream in.
+ * The landing page (S15; tasteskill 2.5 software plan, ui-revamp.md): the hero says what Todoku is and shows a bill
+ * going through; then the product itself in a window, how the money moves, the promise, the ways in for shops and
+ * groups, the public record, QIE back, the QIE parts, and the questions. Every section is one screen at 1440x900.
+ * The words render at once; today's price, the scorecard and the bills that just finished stream in, and if the
+ * database or QIEDEX is unreachable those slots stand down instead of taking the page with them.
  */
 
 export const metadata: Metadata = {
-  title: { absolute: "Todoku · Airtime, power and TV, paid in QIE" },
+  title: { absolute: "Todoku · Nigerian airtime, data, power and TV, paid with QIE" },
   description:
-    "Pay airtime, data, electricity, TV and exam PINs in Nigeria with QIE. An escrow on QIE holds each payment until the bill lands, and refunds it if it doesn't.",
+    "Buy Nigerian airtime, data, electricity, TV and exam PINs with QIE. An escrow on QIE holds each payment until the bill arrives, and refunds it if it doesn’t.",
 };
 
-// The live reads are the only part of the landing that can fail. If the database or QIEDEX is unreachable they
-// stand down (the phone plays without numbers, the strip stays away, the record points to the scorecard) rather
-// than taking the whole page with them.
+const BILLERS = SERVICES.filter((s) => s.country === "NG").length;
 
-async function LiveHero() {
+async function nairaPerQie(): Promise<number | null> {
+  const [rate, qie] = await Promise.all([currentRate("NGN").catch(() => null), qiePerUsd().catch(() => null)]);
+  // qiePerUsd is QIE for one dollar, so one QIE is localPerUsd / qie naira.
+  return rate && qie ? rate.localPerUsd / qie : null;
+}
+
+function qieText(naira: number, perQie: number | null): string | null {
+  if (!perQie) return null;
+  const n = naira / perQie;
+  return `${n.toLocaleString("en-NG", { maximumFractionDigits: n < 10 ? 2 : 1 })} QIE`;
+}
+
+async function RateBadge() {
   await connection();
-  const [s, rate, qie] = await Promise.all([
-    scorecard().catch(() => null),
-    currentRate("NGN").catch(() => null),
-    qiePerUsd().catch(() => null),
-  ]);
+  const perQie = await nairaPerQie();
+  if (!perQie) return <>Live on QIE mainnet</>;
+  return <>1 QIE = {formatNaira(perQie, { kobo: perQie < 100 })} today</>;
+}
+
+async function LiveStats() {
+  await connection();
+  const s = await scorecard().catch(() => null);
   return (
-    <Hero
-      facts={{
-        // qiePerUsd is QIE for one dollar, so one QIE is localPerUsd / qie naira.
-        nairaPerQie: rate && qie ? rate.localPerUsd / qie : null,
-        deliverSeconds: s?.times.deliverP50 ?? null,
-        refundSeconds: s?.times.refundP50 ?? null,
+    <FluxPayStats
+      stats={heroStats({
+        billers: BILLERS,
         deliveredRate: s?.totals.deliveredRate ?? null,
-      }}
+        refundSeconds: s?.times.refundP50 ?? null,
+        windowDays: s?.windowDays ?? null,
+      })}
     />
   );
 }
 
-/** Holds the hero's place (same panel, same height) for the moment its numbers take to read. */
-function HeroFrame() {
-  return (
-    <div aria-hidden className="h-dvh min-h-[620px] p-2 lg:p-2.5">
-      <div className="h-full rounded-[15px] bg-[var(--hero-night)]" />
-    </div>
-  );
-}
+const KIND_WORD: Record<ShowcaseKind, string> = { airtime: "airtime", data: "data", electricity: "token", tv: "subscription", exam: "PIN" };
 
-async function LiveFeed() {
-  await connection();
-  const live = await Promise.all([recentOutcomes(), escrowSnapshot()]).catch(() => null);
-  if (!live) return null;
-  const [outcomes, escrow] = live;
-  if (!outcomes.length && !escrow.heldOrders) return null;
-  return <LiveStrip outcomes={outcomes} escrow={escrow} network={activeNetwork()} />;
-}
+/** Quotes when nothing has finished yet: real billers, round amounts, today's price. */
+const QUOTES: { serviceId: string; naira: number }[] = [
+  { serviceId: "ng-airtime-mtn", naira: 1_000 },
+  { serviceId: "ng-power-ikedc", naira: 5_000 },
+  { serviceId: "ng-data-airtel", naira: 1_500 },
+  { serviceId: "ng-tv-dstv", naira: 10_000 },
+];
 
-async function Record() {
+async function LiveShowcase() {
   await connection();
-  const s = await scorecard().catch(() => null);
-  if (!s) {
-    return (
-      <Link href="/scorecard" className="block rounded-[32px] border border-border bg-card p-8 text-center font-semibold">
-        See every number on the scorecard →
-      </Link>
-    );
+  const [outcomes, perQie] = await Promise.all([recentOutcomes().catch(() => []), nairaPerQie()]);
+  // One bill per kind, newest first, so the tiles take turns.
+  const seen = new Set<string>();
+  const real: ShowcaseItem[] = [];
+  for (const o of outcomes) {
+    if (seen.has(o.service.kind) || real.length >= 4) continue;
+    seen.add(o.service.kind);
+    real.push({
+      kind: o.service.kind as ShowcaseKind,
+      logo: o.service.logo,
+      title: `${formatNaira(o.amountLocal)} ${o.service.name} ${KIND_WORD[o.service.kind as ShowcaseKind] ?? ""}`.trim(),
+      outcome: o.outcome,
+      took: o.seconds !== null ? `in ${formatDuration(o.seconds)}` : "",
+      qie: null,
+    });
   }
+  const items: ShowcaseItem[] = real.length
+    ? real
+    : QUOTES.flatMap(({ serviceId, naira }) => {
+        const s = serviceById(serviceId);
+        if (!s) return [];
+        return [{ kind: s.kind, logo: s.logo, title: `${formatNaira(naira)} ${s.name} ${KIND_WORD[s.kind]}`, outcome: null, took: "", qie: qieText(naira, perQie) }];
+      });
+  return <HeroShowcase items={items} />;
+}
+
+async function LivePayWindow() {
+  await connection();
+  return <PayWindow nairaPerQie={await nairaPerQie()} />;
+}
+
+async function LiveRecord() {
+  await connection();
+  const [s, outcomes] = await Promise.all([scorecard().catch(() => null), recentOutcomes().catch(() => null)]);
+  // Read once per request, after connection(): the "3 min ago" times are relative to this response.
+  const now = new Date().getTime();
   return (
-    <Proof
-      n={{
-        windowDays: s.windowDays,
-        paid: s.totals.paid,
-        deliveredRate: s.totals.deliveredRate,
-        volumeLocal: s.totals.volumeLocal,
-        deliverP50: s.times.deliverP50,
-        refundP50: s.times.refundP50,
-        matches: s.reconciliation.matches,
-        referenceRefundHours: SCORECARD.referenceMedianRefundHours,
-      }}
+    <RecordSection
+      now={now}
+      outcomes={outcomes}
+      numbers={
+        s
+          ? {
+              windowDays: s.windowDays,
+              paid: s.totals.paid,
+              deliveredRate: s.totals.deliveredRate,
+              deliverP50: s.times.deliverP50,
+              refundP50: s.times.refundP50,
+              matches: s.reconciliation.matches,
+              referenceRefundHours: SCORECARD.referenceMedianRefundHours,
+            }
+          : null
+      }
     />
   );
 }
@@ -99,72 +140,48 @@ async function Record() {
 export default function Landing() {
   return (
     <>
-      {/* Hero: 21st.dev clevision/fluxpay, retuned to Payday Paper; then the live feed from the escrow. */}
-      <Suspense fallback={<HeroFrame />}>
-        <LiveHero />
-      </Suspense>
-      <section aria-label="Live on QIE" className="mx-auto w-full max-w-6xl px-5 pb-12 pt-8">
-        <Suspense fallback={null}>
-          <LiveFeed />
-        </Suspense>
-      </section>
+      {/* The hero enters once on load (tasteskill motion: html.m-enter marks a page whose hero plays its entrance). */}
+      <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('m-enter')" }} />
+      <Hero
+        badge={
+          <Suspense fallback="Live on QIE mainnet">
+            <RateBadge />
+          </Suspense>
+        }
+        showcase={
+          <Suspense fallback={<HeroShowcase items={[]} />}>
+            <LiveShowcase />
+          </Suspense>
+        }
+        shelf={
+          <Suspense fallback={<HeroStatsFallback billers={BILLERS} />}>
+            <LiveStats />
+          </Suspense>
+        }
+      />
 
-      {/* Billers */}
-      <section aria-label="Billers" className="pb-20">
-        <Billers />
-      </section>
-
-      {/* [01] How it works */}
-      <section id="how" className="mx-auto w-full max-w-6xl scroll-mt-24 space-y-12 px-5 pb-24">
-        <SectionHead n="01" eyebrow="How the money moves" title="Your payment waits in the open." second="Not in someone's account.">
+      <Section id="pay" phoneScreens={2}>
+        <Head title="Every bill you pay in Nigeria, in one QIE wallet.">
           <p>
-            Most bill apps take your money first and ask questions later. Todoku puts it in an escrow contract on QIE, where
-            anyone can see it held, released or sent back.
+            {`${BILLERS} billers: the four networks, 12 DisCos, the TV providers and the exam boards. Pick one, and the price shows in QIE before you pay.`}
           </p>
-        </SectionHead>
-        <div className="rounded-[36px] bg-sand px-2 py-8 sm:px-8 sm:py-12">
-          <EscrowFlow />
-        </div>
-        <HowSteps />
-      </section>
-
-      {/* [02] The record */}
-      <section id="record" className="mx-auto w-full max-w-6xl scroll-mt-24 space-y-12 px-5 pb-24">
-        <SectionHead n="02" eyebrow="The record is public" title="Don't take our word for it." second="Count it.">
-          <p>Every bill paid on Todoku, delivered or refunded, counted from the escrow&apos;s own events. Updated every minute.</p>
-        </SectionHead>
-        <Suspense fallback={<div className="h-[30rem] rounded-[32px] bg-secondary" aria-hidden />}>
-          <Record />
+        </Head>
+        <Suspense fallback={<PayWindow nairaPerQie={null} />}>
+          <LivePayWindow />
         </Suspense>
-      </section>
+      </Section>
 
-      {/* [03] Shops */}
-      <section id="shops" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
-        <Shops />
-      </section>
-
-      {/* QIE back */}
-      <section id="drops" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
-        <Drops />
-      </section>
-
-      <section id="rewards" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
-        <QieBack />
-      </section>
-
-      {/* Built on QIE */}
-      <section id="qie" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
-        <BuiltOnQie />
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24">
-        <Faq />
-      </section>
-
-      <section className="mx-auto w-full max-w-6xl px-5">
-        <Closing />
-      </section>
+      <How />
+      <Statement />
+      <Shops />
+      <Drops />
+      <Suspense fallback={<RecordSection numbers={null} outcomes={null} now={0} />}>
+        <LiveRecord />
+      </Suspense>
+      <Rewards />
+      <BuiltOnQie />
+      <Faq />
+      <Moments />
     </>
   );
 }

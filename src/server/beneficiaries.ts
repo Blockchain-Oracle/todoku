@@ -92,7 +92,7 @@ async function ownOrder(orderId: string, wallet: string) {
   if (!order) throw new BeneficiaryError("not_found", "Order not found");
   if (order.payer !== wallet.toLowerCase()) throw new BeneficiaryError("forbidden", "Only the wallet that paid can do this");
   // A drop's funder is the payer of every claim, but the numbers belong to the claimers (C13).
-  if (order.surface === "drop") throw new BeneficiaryError("forbidden", "Drop claims can't be saved or bought again");
+  if (order.surface === "drop") throw new BeneficiaryError("forbidden", "Drop claims can’t be saved or bought again");
   return order;
 }
 
@@ -102,7 +102,7 @@ export async function saveFromOrder(input: { orderId: string; wallet: string; la
   const service = serviceById(order.serviceId);
   const kind = service ? recipientKind(service) : null;
   if (!service || !kind || order.surface === "demo_line") {
-    throw new BeneficiaryError("bad_request", "This recipient can't be saved");
+    throw new BeneficiaryError("bad_request", "This recipient can’t be saved");
   }
   const wallet = input.wallet.toLowerCase();
   const label = (input.label?.trim() || defaultLabel(service, order.holderMasked, kind)).slice(
@@ -141,7 +141,7 @@ export async function saveFromOrder(input: { orderId: string; wallet: string; la
       })
       .returning();
     const saved = toBeneficiary(row);
-    if (!saved) throw new BeneficiaryError("bad_request", "This recipient can't be saved");
+    if (!saved) throw new BeneficiaryError("bad_request", "This recipient can’t be saved");
     return saved;
   });
 }

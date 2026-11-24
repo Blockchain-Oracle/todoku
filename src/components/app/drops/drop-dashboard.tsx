@@ -7,10 +7,12 @@ import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
 import { formatUnits } from "viem";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormError } from "@/components/ui/form-error";
+import { useConnection } from "@/hooks/use-connection";
+import { useCopy } from "@/hooks/use-copy";
 import { useNow } from "@/hooks/use-now";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
@@ -39,7 +41,7 @@ const CLAIM_STATUS: Record<string, { label: string; className: string }> = {
   released: { label: "Delivered", className: "bg-success text-success-foreground" },
   failed: { label: "Failed", className: "bg-refund-surface text-refund" },
   refunded: { label: "Back in the pot", className: "bg-refund-surface text-refund" },
-  expired: { label: "Didn't start", className: "bg-muted text-muted-foreground" },
+  expired: { label: "Didn’t start", className: "bg-muted text-muted-foreground" },
   needs_review: { label: "Checking", className: "bg-warning text-warning-foreground" },
 };
 
@@ -73,13 +75,13 @@ export function DropDashboard({ id }: { id: string }) {
   return (
     <div className="space-y-5 pb-8 pt-1">
       <header className="flex items-center gap-2">
-        <Link href="/app/drops" aria-label="Back" className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card hover:bg-muted">
+        <Link href="/app/drops" aria-label="Back" className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card hover:bg-muted">
           <ArrowLeft className="size-5" />
         </Link>
         <h1 className="ml-1 truncate font-display text-[1.85rem] font-semibold leading-none tracking-[-0.045em]">Your drop</h1>
       </header>
 
-      <DropTicket drop={drop} funder={funderName} now={now} />
+      <DropTicket drop={drop} funder={funderName} now={now} heading="h2" />
 
       {isFunder && !session.loading && !session.signedIn ? (
         <SignInCard compact title="Sign in to see the claims" body="Who claimed stays private to you." />
@@ -100,7 +102,7 @@ export function DropDashboard({ id }: { id: string }) {
               </button>
             ))}
           </div>
-          {funding.error ? <p className="text-sm text-destructive">{funding.error}</p> : null}
+          {funding.error ? <FormError>{funding.error}</FormError> : null}
           <Button className="w-full" size="lg" disabled={funding.busy} onClick={() => funding.fund({ dropId: drop.id, asset }).then(() => query.refetch())}>
             {funding.busy ? <Loader2 className="size-4 animate-spin" /> : null}
             {funding.label(`Fund ${formatNaira(drop.perClaimLocal * drop.claims)}`)}
@@ -189,7 +191,7 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: "su
 }
 
 function ShareCard({ link, qr, title }: { link: string; qr: string | null; title: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copy, copied } = useCopy();
   const canShare = useSyncExternalStore(subscribeNothing, () => "share" in navigator, () => false);
   const share = async () => {
     if (canShare) {
@@ -200,9 +202,7 @@ function ShareCard({ link, qr, title }: { link: string; qr: string | null; title
         // Closed the sheet: copy instead.
       }
     }
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    await copy(link, "Drop link");
   };
   return (
     <section className="flex gap-4 rounded-[26px] bg-butter p-4">

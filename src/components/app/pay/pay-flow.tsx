@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useConnection } from "wagmi";
 
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
+import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
+import { useStepParam } from "@/hooks/use-step-param";
 import { prefillQuery } from "@/lib/query-keys";
 import type { Prefill } from "@/server/beneficiaries";
 
@@ -27,6 +28,8 @@ import { type ReviewRequest, ReviewSheet } from "./review-sheet";
  */
 
 const TITLES = { airtime: "Airtime", data: "Data" } as const;
+/** In the URL (?step=amount), so the phone's back gesture goes back a step. */
+const STEPS = ["number", "amount"] as const;
 
 export type PhoneKind = keyof typeof TITLES;
 
@@ -36,7 +39,7 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
   const { status } = useConnection();
   const { open: openConnect } = useConnectSheet();
 
-  const [step, setStep] = useState<"number" | "amount">("number");
+  const [step, setStep] = useStepParam(STEPS);
   const [phone, setPhone] = useState("");
   const [manual, setManual] = useState<NgNetwork | null>(null);
   const [amount, setAmount] = useState("");

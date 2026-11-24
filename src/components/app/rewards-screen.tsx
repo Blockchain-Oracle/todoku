@@ -3,14 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BadgeCheck, Check, Copy, Gift, Share2, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
-import { useConnection } from "wagmi";
+import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QIE_APIS } from "@/config/chain";
 import { REWARDS } from "@/config/constants";
 import { clientEnv } from "@/config/env";
+import { useConnection } from "@/hooks/use-connection";
+import { useCopy } from "@/hooks/use-copy";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira, formatToken } from "@/lib/format";
 import { qieSymbol } from "@/lib/network";
@@ -21,6 +22,7 @@ import type { RewardsSummary } from "@/server/rewards";
 import { useConnectSheet } from "./connect-sheet";
 import { OperatorLogo } from "./pay/operator-logo";
 import { SignInCard } from "./sign-in-card";
+import { LoadError } from "./load-error";
 
 /**
  * Rewards (C12, C21): QIE back on every delivered bill, the rate your QIE ID earns and how to raise it, and an
@@ -66,12 +68,14 @@ export function RewardsScreen() {
           <Invite data={summary.data} />
           <Recent data={summary.data} />
           <p className="px-1 text-xs text-muted-foreground">
-            Rewards are paid in {qieSymbol} from Todoku&apos;s rewards wallet once a bill is delivered, never on refunds. Up to{" "}
+            Rewards are paid in {qieSymbol} from Todoku’s rewards wallet once a bill is delivered, never on refunds. Up to{" "}
             {formatNaira(summary.data.caps.perOrder)} per order and {formatNaira(summary.data.caps.perDay)} a day.
           </p>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">Couldn&apos;t load your rewards. Pull to refresh or try again soon.</p>
+        <LoadError onRetry={() => summary.refetch()} retrying={summary.isFetching}>
+          Your rewards didn’t load.
+        </LoadError>
       )}
     </div>
   );
@@ -166,17 +170,13 @@ function Rate({ data }: { data: RewardsSummary }) {
 const subscribeNothing = () => () => {};
 
 function Invite({ data }: { data: RewardsSummary }) {
-  const [copied, setCopied] = useState(false);
+  const { copy: copyText, copied } = useCopy();
   const canShare = useSyncExternalStore(subscribeNothing, () => "share" in navigator, () => false);
   const handle = data.invite.name ?? data.invite.code;
   const link = `${clientEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/?ref=${encodeURIComponent(handle)}`;
   const share = Math.round(REWARDS.referralShare * 100);
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
+  const copy = () => copyText(link, "Invite link");
 
   return (
     <section aria-labelledby="invite" className="space-y-4 rounded-[28px] border border-border bg-card p-5">
@@ -186,7 +186,7 @@ function Invite({ data }: { data: RewardsSummary }) {
             Invite friends, earn {qieSymbol}
           </h2>
           <p className="text-sm text-muted-foreground">
-            After a friend&apos;s first bill arrives, you get {share}% of what Todoku earns on every bill they pay.
+            After a friend’s first bill arrives, you get {share}% of what Todoku earns on every bill they pay.
           </p>
         </div>
         <Gift className="size-5 shrink-0 text-success-ink" />
@@ -204,7 +204,7 @@ function Invite({ data }: { data: RewardsSummary }) {
           className="w-full"
           onClick={() =>
             navigator
-              .share({ title: "Todoku", text: "Pay airtime, data, electricity and TV with QIE. Money back if it doesn't arrive.", url: link })
+              .share({ title: "Todoku", text: "Pay airtime, data, electricity and TV with QIE. Money back if it doesn’t arrive.", url: link })
               .catch(() => null)
           }
         >
@@ -247,7 +247,7 @@ function Recent({ data }: { data: RewardsSummary }) {
     return (
       <section className="space-y-2 rounded-3xl border border-dashed border-border p-5 text-center">
         <p className="font-semibold">No rewards yet</p>
-        <p className="text-sm text-muted-foreground">Pay a bill and your QIE back shows up here once it&apos;s delivered.</p>
+        <p className="text-sm text-muted-foreground">Pay a bill and your QIE back shows up here once it’s delivered.</p>
         <Button asChild variant="outline" size="sm">
           <Link href="/app">Pay a bill</Link>
         </Button>

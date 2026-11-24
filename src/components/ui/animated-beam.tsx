@@ -1,7 +1,7 @@
 "use client";
 
 import { RefObject, useEffect, useId, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,10 @@ export interface AnimatedBeamProps {
   startYOffset?: number;
   endXOffset?: number;
   endYOffset?: number;
+  /** How many times the pulse runs, then the line rests (Infinity loops). */
+  rounds?: number;
+  /** Change it to run the pulse again (a hover on the diagram, say). */
+  playKey?: number;
 }
 
 export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
@@ -43,10 +47,15 @@ export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
   startYOffset = 0,
   endXOffset = 0,
   endYOffset = 0,
+  rounds = Number.POSITIVE_INFINITY,
+  playKey = 0,
 }) => {
   const id = useId();
+  const reduce = useReducedMotion();
   const [pathD, setPathD] = useState("");
-  const [svgDimensions, setSvgDimensions] = useState({ width: 0, height: 0 });
+  // The svg covers only the beam's own box (its curve and a margin), not the whole diagram: a mostly empty layer the
+  // size of the diagram reads as a blank picture.
+  const [svgBox, setSvgBox] = useState({ x: 0, y: 0, width: 0, height: 0 });
 
   // Calculate the gradient coordinates based on the reverse prop
   const gradientCoordinates = reverse
@@ -70,10 +79,6 @@ export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
         const rectA = fromRef.current.getBoundingClientRect();
         const rectB = toRef.current.getBoundingClientRect();
 
-        const svgWidth = containerRect.width;
-        const svgHeight = containerRect.height;
-        setSvgDimensions({ width: svgWidth, height: svgHeight });
-
         const startX =
           rectA.left - containerRect.left + rectA.width / 2 + startXOffset;
         const startY =
@@ -84,9 +89,14 @@ export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
           rectB.top - containerRect.top + rectB.height / 2 + endYOffset;
 
         const controlY = startY - curvature;
-        const d = `M ${startX},${startY} Q ${
-          (startX + endX) / 2
-        },${controlY} ${endX},${endY}`;
+        const controlX = (startX + endX) / 2;
+        const pad = pathWidth * 2 + 2;
+        const x = Math.min(startX, endX, controlX) - pad;
+        const y = Math.min(startY, endY, controlY) - pad;
+        const width = Math.max(startX, endX, controlX) + pad - x;
+        const height = Math.max(startY, endY, controlY) + pad - y;
+        setSvgBox({ x, y, width, height });
+        const d = `M ${startX - x},${startY - y} Q ${controlX - x},${controlY - y} ${endX - x},${endY - y}`;
         setPathD(d);
       }
     };
@@ -115,19 +125,22 @@ export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
     startYOffset,
     endXOffset,
     endYOffset,
+    pathWidth,
   ]);
 
   return (
     <svg
+      aria-hidden="true"
       fill="none"
-      width={svgDimensions.width}
-      height={svgDimensions.height}
+      width={svgBox.width}
+      height={svgBox.height}
+      style={{ left: svgBox.x, top: svgBox.y }}
       xmlns="http://www.w3.org/2000/svg"
       className={cn(
         "pointer-events-none absolute left-0 top-0 transform-gpu stroke-2",
         className,
       )}
-      viewBox={`0 0 ${svgDimensions.width} ${svgDimensions.height}`}
+      viewBox={`0 0 ${svgBox.width} ${svgBox.height}`}
     >
       <path
         d={pathD}
@@ -136,15 +149,17 @@ export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
         strokeOpacity={pathOpacity}
         strokeLinecap="round"
       />
+      {/* Reduced motion: the path is drawn in its colour, still. */}
       <path
         d={pathD}
         strokeWidth={pathWidth}
-        stroke={`url(#${id})`}
-        strokeOpacity="1"
+        stroke={reduce ? gradientStopColor : `url(#${id})`}
+        strokeOpacity={reduce ? 0.7 : 1}
         strokeLinecap="round"
       />
       <defs>
         <motion.linearGradient
+          key={playKey}
           className="transform-gpu"
           id={id}
           gradientUnits={"userSpaceOnUse"}
@@ -164,7 +179,7 @@ export const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
             delay,
             duration,
             ease: [0.16, 1, 0.3, 1], // https://easings.net/#easeOutExpo
-            repeat: Infinity,
+            repeat: rounds - 1,
             repeatDelay: 0,
           }}
         >

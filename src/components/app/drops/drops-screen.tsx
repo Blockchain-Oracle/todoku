@@ -4,10 +4,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Gift, Plus } from "lucide-react";
 import Link from "next/link";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConnection } from "@/hooks/use-connection";
 import { useNow } from "@/hooks/use-now";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { formatNaira } from "@/lib/format";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { useConnectSheet } from "../connect-sheet";
 import { SignInCard } from "../sign-in-card";
 import { NETWORK_LOGO, dropWhat, endsIn } from "./drop-parts";
+import { LoadError } from "../load-error";
 
 /** Your drops (C13): each with how many claimed, what's left and when it ends; and the way to start one. */
 
@@ -54,6 +55,10 @@ export function DropsScreen() {
         </Empty>
       ) : !session.loading && !session.signedIn ? (
         <SignInCard title="Sign in to see your drops" body="Your drops and who claimed stay private to your wallet." />
+      ) : drops.isError ? (
+        <LoadError onRetry={() => drops.refetch()} retrying={drops.isFetching}>
+          Your drops didn’t load.
+        </LoadError>
       ) : drops.isPending ? (
         <div className="space-y-3">
           <Skeleton className="h-28 w-full rounded-[26px]" />

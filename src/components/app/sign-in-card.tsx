@@ -1,8 +1,9 @@
 "use client";
 
-import { KeyRound, Loader2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { cn } from "@/lib/utils";
 
@@ -29,26 +30,26 @@ export function SignInCard({
           <KeyRound className="size-5 text-success-ink" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{title}</p>
+          <h2 className="font-semibold">{title}</h2>
           <p className="text-sm text-muted-foreground">{body}</p>
         </div>
         {compact ? (
-          <Button size="sm" variant="outline" onClick={session.signIn} disabled={session.pending}>
-            {session.pending ? <Loader2 className="size-4 animate-spin" /> : null}
-            {session.pending ? "Confirm…" : "Sign in"}
+          <Button size="sm" variant="outline" onClick={session.signIn} loading={session.pending}>
+            Sign in
           </Button>
         ) : null}
       </div>
       {!compact ? (
         <div className="mt-4">
-          <Button className="w-full" onClick={session.signIn} disabled={session.pending}>
-            {session.pending ? <Loader2 className="size-4 animate-spin" /> : null}
-            {session.pending ? "Confirm in wallet…" : "Sign in with your wallet"}
+          <Button className="w-full" onClick={session.signIn} loading={session.pending}>
+            Sign in with your wallet
           </Button>
-          <p className="mt-2 text-center text-xs text-muted-foreground">One signature. No fee, nothing moves.</p>
+          <p role="status" className="mt-2 text-center text-xs text-muted-foreground">
+            {session.pending ? "Confirm in your wallet…" : "One signature. No fee, nothing moves."}
+          </p>
         </div>
       ) : null}
-      {session.error ? <p className="mt-2 text-sm text-destructive">{session.error}</p> : null}
+      {session.error ? <FormError className="mt-2">{session.error}</FormError> : null}
     </section>
   );
 }

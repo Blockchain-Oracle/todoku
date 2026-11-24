@@ -1,335 +1,786 @@
-/* eslint-disable @next/next/no-img-element -- local logos */
-import { ArrowRight, BadgeCheck, Gem, Layers, PenLine, Plus, Printer, QrCode, RotateCcw, Store, Users } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BadgeCheck,
+  Check,
+  Copy,
+  Gem,
+  Layers,
+  LifeBuoy,
+  PenLine,
+  Plus,
+  Printer,
+  QrCode,
+  RotateCcw,
+  Smartphone,
+  Store,
+  Tv,
+  Users,
+  Wifi,
+  Zap,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AGENT, REWARDS } from "@/config/constants";
+import { OperatorLogo } from "@/components/app/pay/operator-logo";
+import { QIE_NETWORKS } from "@/config/chain";
+import { AGENT, DEMO_LINE, DROP, LIMITS, REWARDS } from "@/config/constants";
 import { serviceById } from "@/config/services";
-import { formatNaira } from "@/lib/format";
+import { formatDuration, formatNaira, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { Outcome } from "@/server/landing";
+
+import { EscrowFlow } from "./escrow-flow";
+import { Head, Section } from "./frame";
+import { QieHub } from "./qie-hub";
 
 /**
- * The landing page's server-rendered sections. Every example figure is computed from the same constants the app
- * charges with (MTN's 3% commission, the 50% agent share, the 25% cashback and invite shares), so the page can never
- * promise something the product doesn't do.
+ * The landing page's sections after the hero and the pay window (tasteskill software plan: what it does, show it,
+ * prove it, then the other ways in). Every figure is computed from the constants the app charges with or read from the
+ * database; there are no invented orders, shops or people. Each section is one screen at 1440x900, its two columns on
+ * the page's one split line (column 7), and every product picture is marked as a drawn mock (data-ui).
  */
 
-const mtn = serviceById("ng-airtime-mtn");
-const commissionOn1000 = 1000 * (mtn?.commission ?? 0);
-const agentKeeps = Math.floor(commissionOn1000 * AGENT.discountShare * 100) / 100;
-const pctOfMargin = (share: number) => `${Math.round(share * 100)}%`;
+const mtn = serviceById("ng-airtime-mtn")!;
+const earnedOn1000 = 1000 * mtn.commission;
+const agentKeeps = Math.floor(earnedOn1000 * AGENT.discountShare * 100) / 100;
+const pct = (share: number) => `${Math.round(share * 100)}%`;
+const kobo = (n: number) => formatNaira(n, { kobo: !Number.isInteger(n) });
 
-export function SectionHead({ n, eyebrow, title, second, children }: { n?: string; eyebrow: string; title: string; second?: string; children?: ReactNode }) {
+/** A card that holds a piece of the product: white, rounded, one border. */
+const MOCK = "rounded-[28px] border border-border bg-card p-5 sm:p-6";
+
+function Point({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof Store;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="max-w-3xl space-y-4">
-      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
-        {n ? <span className="text-foreground">[{n}] </span> : null}
-        {eyebrow}
-      </p>
-      <h2 className="text-balance font-display text-[2.3rem] font-semibold leading-[1.02] tracking-[-0.045em] sm:text-5xl">
-        {title}
-        {second ? <span className="block text-second">{second}</span> : null}
-      </h2>
-      {children ? <div className="max-w-2xl text-[17px] leading-relaxed text-muted-foreground">{children}</div> : null}
-    </div>
-  );
-}
-
-// ── [01] How it works: captions under the escrow beam ──────────────────────────────────────────
-
-export function HowSteps() {
-  const steps = [
-    {
-      title: "You pay in QIE",
-      body: "One signature from your own wallet. Inside the same transaction, QIEDEX swaps it into the exact QUSDC the bill costs; the change comes straight back.",
-    },
-    {
-      title: "The escrow holds it",
-      body: "The money waits in a contract on QIE that only knows three ways out: to Todoku once the bill arrives, back to you if it fails, or back to you when you ask after 24 hours.",
-    },
-    {
-      title: "It arrives, or comes back",
-      body: "Airtime and data land in seconds, tokens and PINs come to you privately. If the provider fails, the refund is automatic, usually within a minute.",
-    },
-  ];
-  return (
-    <ol className="grid gap-4 md:grid-cols-3">
-      {steps.map((step, i) => (
-        <li key={step.title} className="space-y-2 border-t border-foreground/15 pt-4">
-          <p className="font-mono text-xs text-muted-foreground">0{i + 1}</p>
-          <p className="text-lg font-semibold tracking-[-0.02em]">{step.title}</p>
-          <p className="text-[15px] leading-relaxed text-muted-foreground">{step.body}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// ── [03] For shops ─────────────────────────────────────────────────────────────────────────────
-
-function ShopPoint({ icon: Icon, title, children }: { icon: typeof Store; title: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card">
-        <Icon className="size-4" />
+    <li className="flex gap-3.5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card">
+        <Icon className="size-[18px]" />
       </span>
       <div>
-        <p className="font-semibold tracking-[-0.01em]">{title}</p>
-        <p className="text-[15px] text-muted-foreground">{children}</p>
+        <h3 className="text-[17px] font-semibold tracking-[-0.015em]">
+          {title}
+        </h3>
+        <p className="mt-0.5 text-base leading-relaxed text-body">{children}</p>
       </div>
     </li>
   );
 }
 
-/** A shop receipt as it prints on 58 mm paper (the real print layout's content, with an example sale). */
-function SampleReceipt() {
+// ── How the money moves ──────────────────────────────────────────────────────────────────────────
+
+export function How() {
+  const steps = [
+    {
+      title: "Pay in QIE",
+      body: "One signature. QIEDEX swaps it into the exact QUSDC the bill costs.",
+    },
+    {
+      title: "Held on QIE",
+      body: "The escrow can only pay the biller or refund you.",
+    },
+    {
+      title: "Delivered, or refunded",
+      body: "A failed bill comes back. After 24 hours you can also take it back yourself.",
+    },
+  ];
   return (
-    <div className="relative mx-auto w-fit">
-    <figure className="relative mx-auto w-[15.5rem] rotate-[-1deg] bg-[#fffdf8] px-4 pb-6 pt-5 font-mono text-[11px] leading-snug text-[#161617] shadow-[0_30px_50px_-28px_rgb(22_22_23/0.6)] [clip-path:polygon(0_0,100%_0,100%_calc(100%-8px),95%_100%,90%_calc(100%-8px),85%_100%,80%_calc(100%-8px),75%_100%,70%_calc(100%-8px),65%_100%,60%_calc(100%-8px),55%_100%,50%_calc(100%-8px),45%_100%,40%_calc(100%-8px),35%_100%,30%_calc(100%-8px),25%_100%,20%_calc(100%-8px),15%_100%,10%_calc(100%-8px),5%_100%,0_calc(100%-8px))]">
-      <p className="text-center text-[13px] font-bold uppercase">Your shop name</p>
-      <p className="text-center">Your area · your number</p>
-      <div className="my-2 border-t border-dashed border-[#161617]" />
-      <p className="flex justify-between"><span>Customer</span><span>Walk-in</span></p>
-      <p className="flex justify-between"><span>Meter</span><span>4512 0098 7731</span></p>
-      <p className="font-bold">Ikeja Electric · Prepaid</p>
-      <p className="flex justify-between"><span>Amount</span><span className="font-bold">₦5,000</span></p>
-      <p className="flex justify-between"><span>Status</span><span className="font-bold">DELIVERED</span></p>
-      <div className="my-2 border-t border-dashed border-[#161617]" />
-      <p className="text-center">TOKEN</p>
-      <p className="text-center text-[14px] font-bold tracking-wide">1234 5678 9012 3456 7890</p>
-      <div className="my-2 border-t border-dashed border-[#161617]" />
-      <p className="text-center text-[10px]">If it doesn&apos;t arrive, the shop gets the money back and refunds you.</p>
-      <figcaption className="sr-only">A sample shop receipt</figcaption>
-    </figure>
-    <span aria-hidden className="absolute -right-4 -top-3 rotate-[6deg] rounded-full bg-live px-2.5 py-1 text-[11px] font-semibold text-white">
-      Sample receipt
-    </span>
-    </div>
+    <Section id="how" phoneScreens={2}>
+      <Head title="Your money waits in an escrow on QIE, not in our account.">
+        <p>
+          Anyone can watch it on the explorer: held, then paid to the biller or
+          sent back to you.
+        </p>
+      </Head>
+      <div className="mt-10 grid flex-1 items-start gap-8 lg:mt-12 lg:grid-cols-12 lg:gap-6">
+        <div className="grid gap-8 lg:col-span-6">
+          <ol className="grid gap-8">
+            {steps.map((step, i) => (
+              <li
+                key={step.title}
+                className="grid grid-cols-[2.5rem_1fr] gap-x-4"
+              >
+                <span className="amount grid size-10 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-xl font-semibold tracking-[-0.02em]">
+                    {step.title}
+                  </h3>
+                  <p className="mt-1 text-base leading-relaxed text-body">
+                    {step.body}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <Link
+            href="/scorecard"
+            className="flex items-center gap-2 font-semibold"
+          >
+            <span className="lp-link">
+              See every release and refund on the scorecard
+            </span>
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        <div
+          data-diagram
+          className="grid h-full min-h-[22rem] place-items-center rounded-[28px] border border-border bg-card px-2 py-8 sm:px-6 sm:max-lg:min-h-0 sm:max-lg:py-4 lg:col-span-6"
+        >
+          <EscrowFlow />
+        </div>
+      </div>
+    </Section>
   );
 }
+
+// ── The statement (dealt moment: letters-assemble) ───────────────────────────────────────────────
+
+export function Statement() {
+  return (
+    <Section
+      label="Bills arrive, or come back"
+      moment="letters-assemble"
+      momentOpts={{ spread: 0.5 }}
+      className="overflow-clip"
+    >
+      <div className="my-auto">
+        <h2 className="mo-la__type">Bills arrive, or come back.</h2>
+        <p className="mo-la__sub">
+          <span lang="ja" translate="no">
+            届く
+          </span>{" "}
+          (todoku) means “to arrive”. When a bill can’t, the escrow sends the
+          money back to the wallet that paid.
+        </p>
+      </div>
+    </Section>
+  );
+}
+
+// ── For shops (sand band; dealt moment: line-carries-colour) ─────────────────────────────────────
 
 export function Shops() {
   return (
-    <div className="grid items-center gap-10 rounded-[36px] bg-butter p-6 sm:p-10 lg:grid-cols-[1.2fr_1fr]">
-      <div className="space-y-8">
-        <SectionHead n="03" eyebrow="For shops and agents" title="Sell bills to people who pay cash." second="Keep part of every sale.">
-          <p>
-            Your customer hands you cash; you pay in QIE at the agent price and print their receipt. On ₦1,000 of MTN airtime
-            you pay {formatNaira(1000 - agentKeeps, { kobo: !Number.isInteger(agentKeeps) })} and keep{" "}
-            {formatNaira(agentKeeps, { kobo: !Number.isInteger(agentKeeps) })}.
-          </p>
-        </SectionHead>
-        <ul className="grid gap-4 sm:grid-cols-2">
-          <ShopPoint icon={BadgeCheck} title="Qualify with QIE ID">A verified QIE ID or a paid .qie name opens your shop in a minute.</ShopPoint>
-          <ShopPoint icon={Printer} title="Receipts with your name">Printed on 58 or 80 mm, token included, with a QR to check it arrived.</ShopPoint>
-          <ShopPoint icon={Layers} title="Twenty numbers, one payment">Bulk sales for offices and families, each number with its own status.</ShopPoint>
-          <ShopPoint icon={Store} title="Your own page">todoku/a/your-name. Earn {pctOfMargin(AGENT.shopShare)} of the margin on every bill paid through it.</ShopPoint>
-        </ul>
-        <Link
-          href="/app/agent"
-          className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
-        >
-          Open your shop <ArrowRight className="size-4" />
-        </Link>
+    <Section
+      id="shops"
+      ground="surface"
+      moment="line-carries-colour"
+      momentOpts={{ from: "base" }}
+      phoneScreens={2}
+    >
+      <Head title="Sell airtime and bills to people who pay cash.">
+        <p>
+          Your customer pays you cash. You pay in QIE at the agent price and
+          keep the difference.
+        </p>
+      </Head>
+      <div className="mt-10 flex flex-1 flex-col justify-between gap-10 lg:mt-12 lg:grid lg:grid-cols-12 lg:items-start lg:justify-normal lg:gap-6">
+        <div className="flex flex-col gap-8 lg:col-span-6">
+          <ul className="grid gap-5">
+            <Point icon={BadgeCheck} title="Open with your QIE ID">
+              A verified QIE ID or a paid .qie name opens your shop.
+            </Point>
+            <Point icon={Printer} title="Receipts with your shop’s name">
+              {`Printed on ${AGENT.printWidthsMm.join(" or ")} mm paper, with the token and a QR.`}
+            </Point>
+            <Point
+              icon={Layers}
+              title={`Bulk sales: ${LIMITS.maxBulkLines} numbers, one payment`}
+            >
+              For offices and families, each number with its own status.
+            </Point>
+          </ul>
+          <Link href="/app/agent" className="lp-btn lp-btn-primary self-start">
+            Open your shop <ArrowRight className="size-4" />
+          </Link>
+        </div>
+
+        {/* The agent's sale, priced with the real agent share, and the shop's own page */}
+        <div className="grid gap-4 lg:col-span-6">
+          <div
+            data-ui
+            className={cn(MOCK, "shadow-[0_30px_60px_-40px_rgb(22_22_23/0.4)]")}
+          >
+            <h3 className="font-semibold">Sell to a walk-in customer</h3>
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3">
+              <OperatorLogo
+                name={mtn.name}
+                logo={mtn.logo}
+                className="size-9"
+              />
+              <p className="font-semibold">
+                <span translate="no">MTN</span> airtime
+              </p>
+              <p className="amount ml-auto font-display text-xl font-semibold tracking-[-0.03em]">
+                ₦1,000
+              </p>
+            </div>
+            <dl className="mt-2 divide-y divide-border text-base">
+              <div className="flex justify-between gap-4 py-3">
+                <dt className="text-body">Customer gives you</dt>
+                <dd className="amount font-semibold">₦1,000 cash</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-3">
+                <dt className="text-body">You pay, in QIE</dt>
+                <dd className="amount font-semibold">
+                  {kobo(1000 - agentKeeps)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="font-semibold">You keep</dt>
+                <dd className="amount font-display text-xl font-semibold tracking-[-0.03em] text-success-ink">
+                  {kobo(agentKeeps)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <div data-ui className={cn(MOCK, "sm:max-lg:hidden")}>
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+                <Store className="size-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-semibold">Your own shop page</h3>
+                <p className="text-sm text-muted-foreground">{`${pct(AGENT.shopShare)} of what Todoku earns on bills paid there`}</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-4 gap-2">
+              {[
+                { icon: Smartphone, label: "Airtime" },
+                { icon: Wifi, label: "Data" },
+                { icon: Zap, label: "Power" },
+                { icon: Tv, label: "TV" },
+              ].map(({ icon: Icon, label }) => (
+                <span
+                  key={label}
+                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-muted py-3 text-sm font-semibold"
+                >
+                  <Icon className="size-[18px]" />
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
-      <SampleReceipt />
-    </div>
+    </Section>
   );
 }
 
-// ── Drops ──────────────────────────────────────────────────────────────────────────────────────
+// ── Drops (sand band) ────────────────────────────────────────────────────────────────────────────
 
-/** [04] Drops (C13): airtime for a whole group, funded once, claimed with a signature, the rest comes back. */
+function StepCard({
+  n,
+  title,
+  body,
+  children,
+}: {
+  n: number;
+  title: string;
+  body: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex flex-col gap-5 rounded-[28px] bg-card p-5 sm:p-6">
+      <div>
+        <p className="lp-label">Step {n}</p>
+        <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em]">
+          {title}
+        </h3>
+        <p className="mt-1 text-base leading-relaxed text-body">{body}</p>
+      </div>
+      <div data-ui className="flex-1 rounded-2xl border border-border p-4">
+        {children}
+      </div>
+    </li>
+  );
+}
+
 export function Drops() {
   return (
-    <div className="grid items-center gap-10 rounded-[36px] bg-blush p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
-      <SampleDrop />
-      <div className="space-y-8">
-        <SectionHead n="04" eyebrow="Drops" title="Gift airtime to a whole group." second="Each person claims their own.">
-          <p>
-            Fund it once in QIE and share one link. Everyone claims with their own number and one signature, with no gas
-            and no app to install. Whatever nobody claims comes back to you when it ends.
-          </p>
-        </SectionHead>
-        <ul className="grid gap-4 sm:grid-cols-2">
-          <ShopPoint icon={Users} title="One per person">One claim per number and per wallet, or verified QIE IDs only.</ShopPoint>
-          <ShopPoint icon={QrCode} title="A link or a QR">Share it in a group chat, or show the code in a room.</ShopPoint>
-          <ShopPoint icon={PenLine} title="A signature, no gas">Claiming costs nothing. New wallets get a little QIE to start.</ShopPoint>
-          <ShopPoint icon={RotateCcw} title="The rest comes back">Unclaimed money returns to your wallet on its own at the end.</ShopPoint>
-        </ul>
-        <Link
-          href="/app/drops/new"
-          className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
+    <Section id="drops" ground="surface" phoneScreens={2}>
+      <Head title="Gift airtime to a whole group, paid once in QIE.">
+        <p>
+          Share one link. Everyone claims their own airtime, and what nobody
+          claims comes back to you.
+        </p>
+      </Head>
+      <ol className="mt-10 grid flex-1 gap-4 md:grid-cols-3 lg:mt-12 lg:gap-6">
+        <StepCard
+          n={1}
+          title="Fund it once"
+          body="Pick the amount and how many people."
         >
+          <dl className="grid h-full grid-cols-2 content-center gap-x-3 gap-y-6 text-[15px]">
+            <div>
+              <dt className="lp-label">Each person</dt>
+              <dd className="amount mt-0.5 font-semibold">{`${formatNaira(DROP.minPerClaimLocal)} to ${formatNaira(DROP.maxPerClaimLocal)}`}</dd>
+            </div>
+            <div>
+              <dt className="lp-label">People</dt>
+              <dd className="amount mt-0.5 font-semibold">{`Up to ${DROP.maxClaims}`}</dd>
+            </div>
+            <div>
+              <dt className="lp-label">Runs for</dt>
+              <dd className="mt-0.5 font-semibold">{`${DROP.minHours} hour to ${DROP.maxDays} days`}</dd>
+            </div>
+            <div>
+              <dt className="lp-label">Who can claim</dt>
+              <dd className="mt-0.5 font-semibold">Anyone, or QIE IDs</dd>
+            </div>
+          </dl>
+        </StepCard>
+        <StepCard
+          n={2}
+          title="Share one link"
+          body="In a group chat, or as a QR code in the room."
+        >
+          <div className="flex h-full flex-col items-center justify-center gap-4">
+            <QrCode aria-hidden className="size-28" strokeWidth={1.2} />
+            <div className="flex w-full items-center gap-2 rounded-full bg-muted py-1.5 pl-4 pr-1.5">
+              <p
+                translate="no"
+                className="min-w-0 flex-1 truncate font-mono text-[13px]"
+              >
+                todoku · /d/…
+              </p>
+              <span className="flex h-9 items-center gap-1.5 rounded-full bg-card px-3 text-sm font-semibold">
+                <Copy className="size-3.5" /> Copy
+              </span>
+            </div>
+          </div>
+        </StepCard>
+        <StepCard
+          n={3}
+          title="Each person claims"
+          body="Their own number and one signature. No gas, no app."
+        >
+          <div className="flex h-full flex-col justify-center">
+            <div className="mb-4 flex -space-x-1.5">
+              {["mtn", "airtel", "glo", "9mobile"].map((n) => (
+                <OperatorLogo
+                  key={n}
+                  name={n}
+                  logo={`${n}.png`}
+                  className="size-8 ring-2 ring-card"
+                />
+              ))}
+            </div>
+            <p className="lp-label">Their number</p>
+            <p className="mt-1 flex h-12 items-center rounded-xl border border-border px-3 text-[15px] text-muted-foreground">
+              Phone number
+            </p>
+            <p className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground">
+              <PenLine className="size-4" /> Claim with a signature
+            </p>
+          </div>
+        </StepCard>
+      </ol>
+      <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Link href="/app/drops/new" className="lp-btn lp-btn-primary">
           Start a drop <ArrowRight className="size-4" />
         </Link>
-      </div>
-    </div>
-  );
-}
-
-/** What a drop looks like to the people it's for (the real gift card's layout, with an example drop). */
-function SampleDrop() {
-  return (
-    <div className="relative mx-auto w-full max-w-sm">
-      <span aria-hidden className="absolute -right-3 -top-3 z-10 rotate-[6deg] rounded-full bg-live px-2.5 py-1 text-[11px] font-semibold text-white">
-        Example drop
-      </span>
-      <figure className="relative overflow-hidden rounded-[30px] bg-ink p-6 text-ink-foreground shadow-[0_30px_60px_-30px_rgb(22_22_23/0.7)]">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-[radial-gradient(closest-side,rgb(255_90_31/0.35),transparent)]" />
-        <div className="relative flex items-center justify-between">
-          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-foreground/65">
-            <span className="size-2 rounded-full bg-live" /> Airtime drop
-          </p>
-          <span className="flex -space-x-1.5">
-            {["mtn", "airtel", "glo", "9mobile"].map((n) => (
-              <img key={n} src={`/logos/${n}.png`} alt="" className="size-7 rounded-full bg-white ring-2 ring-ink" />
-            ))}
-          </span>
-        </div>
-        <p className="relative mt-5 font-display text-[1.45rem] font-semibold tracking-[-0.03em]">Your group&apos;s name here</p>
-        <p className="relative mt-1 text-sm text-ink-foreground/65">from your.qie</p>
-        <p className="relative mt-6 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-foreground/55">Each person gets</p>
-        <p className="amount relative font-display text-[2.6rem] font-semibold leading-none tracking-[-0.05em]">₦500</p>
-        <p className="relative mt-1 text-sm text-ink-foreground/70">Any network airtime</p>
-        <div className="relative mt-5 h-2 overflow-hidden rounded-full bg-ink-foreground/10">
-          <div className="h-full w-[40%] rounded-full bg-live" />
-        </div>
-        <p className="relative mt-2 text-xs text-ink-foreground/65">Claimed with one signature · no gas</p>
-        <figcaption className="sr-only">An example drop</figcaption>
-      </figure>
-    </div>
-  );
-}
-
-// ── QIE back ───────────────────────────────────────────────────────────────────────────────────
-
-export function QieBack() {
-  const tiers = [
-    { icon: Plus, label: "Every wallet", mult: REWARDS.tierMultiplier.default, note: "Pay any bill" },
-    { icon: Gem, label: "Paid .qie name", mult: REWARDS.tierMultiplier.paidId, note: "Own a paid name on QIE ID" },
-    { icon: BadgeCheck, label: "Verified QIE ID", mult: REWARDS.tierMultiplier.verified, note: "Verify once on QIE ID" },
-  ];
-  return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:items-end">
-      <SectionHead eyebrow="QIE back" title="Every bill that arrives pays you back." second="In QIE, minutes later.">
-        <p>
-          Cashback is a share of what Todoku earns on your bill, so it never costs more than the bill makes. Invite a friend
-          and you earn {pctOfMargin(REWARDS.referralShare)} of it on their bills for {REWARDS.referralWindowDays} days.
+        <p className="flex items-center gap-2 text-base text-body">
+          <Users className="size-4" /> One claim per number and per wallet
         </p>
-      </SectionHead>
-      <ol className="grid grid-cols-3 gap-2 sm:gap-3">
-        {tiers.map((tier, i) => (
-          <li
-            key={tier.label}
-            className={cn(
-              "flex flex-col justify-between gap-6 rounded-3xl border border-border bg-card p-4 sm:gap-10 sm:p-5",
-              ["sm:min-h-44", "sm:min-h-52", "sm:min-h-60"][i],
-            )}
-          >
-            <tier.icon className="size-5" />
-            <div>
-              <p className="amount font-display text-[2rem] font-semibold leading-none tracking-[-0.05em] sm:text-5xl">{tier.mult}×</p>
-              <p className="mt-2 text-sm font-semibold leading-tight sm:text-base">{tier.label}</p>
-              <p className="hidden text-sm text-muted-foreground sm:block">{tier.note}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
+      </div>
+    </Section>
   );
 }
 
-// ── Built on QIE ───────────────────────────────────────────────────────────────────────────────
+// ── The public record ────────────────────────────────────────────────────────────────────────────
+
+export interface RecordNumbers {
+  windowDays: number;
+  paid: number;
+  deliveredRate: number | null;
+  deliverP50: number | null;
+  refundP50: number | null;
+  matches: boolean;
+  referenceRefundHours: number;
+}
+
+function ago(iso: string, now: number): string {
+  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} h ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+const KIND_WORD: Record<string, string> = {
+  airtime: "airtime",
+  data: "data",
+  electricity: "token",
+  tv: "subscription",
+  exam: "PIN",
+};
+
+export function RecordSection({
+  numbers,
+  outcomes,
+  now,
+}: {
+  numbers: RecordNumbers | null;
+  outcomes: Outcome[] | null;
+  now: number;
+}) {
+  const rows: { label: string; value: string; note?: string }[] = numbers
+    ? [
+        {
+          label: "Bills paid",
+          value: numbers.paid.toLocaleString("en-NG"),
+          note: `last ${numbers.windowDays} days`,
+        },
+        { label: "Arrived", value: formatPercent(numbers.deliveredRate) },
+        {
+          label: "Median time to arrive",
+          value: formatDuration(numbers.deliverP50),
+        },
+        {
+          label: "Median refund",
+          value: formatDuration(numbers.refundP50),
+          note: `${numbers.referenceRefundHours} h on the app we measured`,
+        },
+        {
+          label: "Matches the escrow’s events",
+          value: numbers.matches ? "Yes" : "Checking",
+        },
+      ]
+    : [];
+  return (
+    <Section id="record" phoneScreens={2}>
+      <Head title="Every bill, counted in public.">
+        <p>
+          Delivered or refunded, read from the escrow’s own events on QIE every
+          minute.{" "}
+          <Link
+            href="/scorecard"
+            className="lp-link font-semibold text-foreground"
+          >
+            Open the scorecard
+          </Link>
+        </p>
+      </Head>
+      <div className="mt-10 grid flex-1 gap-6 lg:mt-12 lg:grid-cols-12">
+        <div data-ui className={cn(MOCK, "lg:col-span-6")}>
+          <h3 className="lp-label">The scorecard</h3>
+          {rows.length ? (
+            <dl className="mt-2 divide-y divide-border">
+              {rows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-baseline justify-between gap-4 py-3.5 sm:max-lg:py-2.5"
+                >
+                  <dt className="text-base">
+                    {row.label}
+                    {row.note ? (
+                      <span className="block text-[13px] text-muted-foreground">
+                        {row.note}
+                      </span>
+                    ) : null}
+                  </dt>
+                  <dd className="amount font-display text-2xl font-semibold tracking-[-0.03em]">
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-3 text-base text-body">
+              The numbers are taking a moment.{" "}
+              <Link
+                href="/scorecard"
+                className="lp-link font-semibold text-foreground"
+              >
+                See them on the scorecard
+              </Link>
+            </p>
+          )}
+        </div>
+
+        <div data-ui className={cn(MOCK, "flex flex-col lg:col-span-6")}>
+          <h3 className="lp-label">Just finished on QIE</h3>
+          {outcomes && outcomes.length ? (
+            <ul className="mt-2 divide-y divide-border sm:max-lg:[&>li:nth-child(n+4)]:hidden">
+              {outcomes.slice(0, 5).map((item, i) => {
+                const delivered = item.outcome === "delivered";
+                return (
+                  <li
+                    key={`${item.finishedAt}-${i}`}
+                    className="flex items-center gap-3 py-3"
+                  >
+                    <OperatorLogo
+                      name={item.service.name}
+                      logo={item.service.logo}
+                      className="size-9"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <div className="min-w-0 sm:flex-1">
+                        <p className="truncate text-base font-semibold">
+                          <span translate="no">{item.service.name}</span>{" "}
+                          {KIND_WORD[item.service.kind] ?? ""}{" "}
+                          <span className="amount font-normal text-body">
+                            {formatNaira(item.amountLocal)}
+                          </span>
+                        </p>
+                        <p className="text-[13px] text-muted-foreground">
+                          {ago(item.finishedAt, now)}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold",
+                          delivered
+                            ? "bg-success text-success-ink"
+                            : "bg-refund-surface text-refund",
+                        )}
+                      >
+                        {delivered ? (
+                          <Check className="size-3.5" />
+                        ) : (
+                          <RotateCcw className="size-3.5" />
+                        )}
+                        {delivered ? "Delivered" : "Refunded"}
+                        {item.seconds !== null
+                          ? ` in ${formatDuration(item.seconds)}`
+                          : ""}
+                      </span>
+                    </div>
+                    {item.txUrl ? (
+                      <a
+                        href={item.txUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="See the release on the QIE explorer"
+                        className="-m-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <ArrowUpRight className="size-4" />
+                      </a>
+                    ) : (
+                      <span aria-hidden className="size-7 shrink-0" />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-3 text-base text-body">
+              {outcomes
+                ? "No bill has finished here yet this week."
+                : "The list is taking a moment."}
+            </p>
+          )}
+          <Link
+            href="/app/try"
+            className="mt-auto flex items-center gap-2 pt-5 font-semibold"
+          >
+            <span className="lp-link">{`Watch one land: gift ${formatNaira(DEMO_LINE.amountLocal)} of airtime`}</span>
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+// ── QIE back and invites ─────────────────────────────────────────────────────────────────────────
+
+export function Rewards() {
+  const tiers = [
+    { icon: Plus, label: "Every wallet", mult: REWARDS.tierMultiplier.default },
+    { icon: Gem, label: "Paid .qie name", mult: REWARDS.tierMultiplier.paidId },
+    {
+      icon: BadgeCheck,
+      label: "Verified QIE ID",
+      mult: REWARDS.tierMultiplier.verified,
+    },
+  ];
+  const back = (mult: number) =>
+    kobo(Math.round(earnedOn1000 * REWARDS.cashbackShare * mult * 100) / 100);
+  return (
+    <Section id="rewards" phoneScreens={2}>
+      <Head title="QIE back on every bill that arrives.">
+        <p>{`Cashback is ${pct(REWARDS.cashbackShare)} of what Todoku earns on your bill, times your QIE ID tier.`}</p>
+      </Head>
+      <div className="mt-10 grid flex-1 gap-6 lg:mt-12 lg:grid-cols-12">
+        <div
+          data-ui
+          className={cn(MOCK, "flex min-w-0 flex-col lg:col-span-6")}
+        >
+          <h3 className="lp-label">
+            Back on ₦1,000 of <span translate="no">MTN</span> airtime
+          </h3>
+          <ol className="mt-2 divide-y divide-border">
+            {tiers.map((tier) => (
+              <li
+                key={tier.label}
+                className="flex items-center gap-3 py-5 sm:gap-4 sm:py-4 lg:py-6"
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted sm:size-11">
+                  <tier.icon className="size-5" />
+                </span>
+                <p className="min-w-0 flex-1 text-base font-semibold sm:text-[17px]">
+                  {tier.label}
+                </p>
+                <p className="amount hidden w-12 text-right text-base text-body sm:block">
+                  {tier.mult}×
+                </p>
+                <p className="amount text-right font-display text-2xl font-semibold tracking-[-0.04em] sm:w-28 sm:text-4xl">
+                  {back(tier.mult)}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-auto border-t border-border pt-4 text-[13px] text-muted-foreground">
+            {`Paid in QIE once the bill arrives. Up to ${formatNaira(REWARDS.perOrderMaxLocal)} an order and ${formatNaira(REWARDS.perWalletDailyLocal)} a day.`}
+          </p>
+        </div>
+        <div
+          data-ui
+          className={cn(MOCK, "flex min-w-0 flex-col lg:col-span-6")}
+        >
+          <h3 className="text-xl font-semibold tracking-[-0.02em]">
+            Invite a friend
+          </h3>
+          <p className="mt-1 text-base leading-relaxed text-body">
+            {`You earn ${pct(REWARDS.referralShare)} of what Todoku makes on their bills for ${REWARDS.referralWindowDays} days, paid in QIE.`}
+          </p>
+          <ol className="mt-5 grid gap-3 sm:max-lg:hidden">
+            {[
+              "They open your link and pay a bill",
+              "The bill arrives",
+              `${pct(REWARDS.referralShare)} of Todoku’s share comes to you in QIE`,
+            ].map((line, i) => (
+              <li key={line} className="flex items-center gap-3 text-base">
+                <span className="amount grid size-8 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold">
+                  {i + 1}
+                </span>
+                {line}
+              </li>
+            ))}
+          </ol>
+          <div className="mt-auto pt-6">
+            <p className="lp-label">Your invite link</p>
+            <p
+              translate="no"
+              className="mt-1.5 flex h-12 items-center truncate rounded-full border border-border px-4 font-mono text-[13px]"
+            >
+              todoku · ?ref=…
+            </p>
+            <Link
+              href="/app/rewards"
+              className="mt-4 flex items-center gap-2 font-semibold"
+            >
+              <span className="lp-link">Get your invite link</span>
+              <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+// ── Built on QIE ─────────────────────────────────────────────────────────────────────────────────
 
 export function BuiltOnQie() {
-  const parts = [
-    { logo: "/logos/qie-mark.png", name: "QIE mainnet", role: "The escrow contract holds every payment and settles it in the open." },
-    { logo: "/logos/qie-wallet.png", name: "QIE Wallet", role: "Todoku opens inside it; paying is one signature." },
-    { logo: "/logos/qiedex.png", name: "QIEDEX", role: "Swaps QIE into the exact QUSDC a bill costs, inside the payment." },
-    { logo: "/logos/qusdc.png", name: "QUSDC", role: "Every order is held and refunded in a stable amount." },
-    { logo: "/logos/qie-id.png", name: "QIE ID", role: "Names on receipts, the cashback tier, and who may run a shop." },
-    { logo: "/logos/qie-mark.png", name: "Naira feed", role: "The naira rate Todoku prices with, published on QIE for any app to read." },
-  ];
   return (
-    <div className="space-y-10">
-      <SectionHead eyebrow="Built on QIE" title="Every part that moves money" second="runs on QIE." />
-      <ul className="grid gap-px overflow-hidden rounded-[28px] border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-        {parts.map((part) => (
-          <li key={part.name} className="flex gap-4 bg-background p-6">
-            <img src={part.logo} alt="" className="size-10 shrink-0 rounded-full bg-card object-contain p-0.5" />
-            <div>
-              <p className="font-semibold tracking-[-0.01em]">{part.name}</p>
-              <p className="text-[15px] text-muted-foreground">{part.role}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Section id="qie" phoneScreens={2}>
+      <Head title="Every part that moves money runs on QIE.">
+        <p>
+          The chain, the wallet, the swap, the stable coin and the names: each
+          one does a real job in Todoku.{" "}
+          <a
+            href={QIE_NETWORKS.mainnet.explorerUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="lp-link font-semibold text-foreground"
+          >
+            Open the QIE explorer
+          </a>
+        </p>
+      </Head>
+      <QieHub />
+    </Section>
   );
 }
 
-// ── FAQ ────────────────────────────────────────────────────────────────────────────────────────
+// ── Questions ────────────────────────────────────────────────────────────────────────────────────
 
 export function Faq() {
   const items = [
     {
-      q: "What happens if my airtime or token never arrives?",
-      a: "The escrow sends your money back on its own as soon as the provider reports a failure, usually within a minute. If nothing is heard for 24 hours, a Take it back button lets you reclaim it yourself, with no one's permission.",
+      q: "What if my airtime or token never arrives?",
+      a: "The escrow refunds you as soon as the provider reports a failure. After 24 hours you can also take it back yourself.",
     },
     {
-      q: "Do I need naira, a bank account or to sign up?",
-      a: "No. You pay with the QIE or QUSDC already in your wallet. There's no account to make; signing in with your wallet is only for seeing your history and tokens.",
+      q: "Do I need naira, a bank account or a sign-up?",
+      a: "No. You pay with the QIE or QUSDC in your wallet.",
     },
     {
       q: "What does it cost?",
-      a: "The bill's face value and nothing more: Todoku is paid from the provider's commission, not from you. Paying in QIE includes the QIEDEX swap, shown before you pay.",
+      a: "The bill’s face value. Todoku is paid from the provider’s commission, and the swap is shown before you pay.",
     },
     {
-      q: "Who holds my money while it's on its way?",
-      a: "A contract on QIE, not a company account. It can only pay the bill, refund you, or let you take it back. Anyone can read its events on the explorer.",
+      q: "Who holds my money while it’s on its way?",
+      a: "A contract on QIE. It can only pay the bill, refund you, or let you take it back.",
     },
     {
-      q: "Where does it work?",
-      a: "Nigeria: airtime and data on MTN, Airtel, Glo and T2, electricity on 12 DisCos, DStv, GOtv, StarTimes and Showmax, WAEC and JAMB PINs.",
+      q: "Which bills can I pay?",
+      a: "Airtime and data on all four networks, power on 12 DisCos, the TV providers, and WAEC and JAMB PINs.",
     },
   ];
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
-      <SectionHead eyebrow="Questions" title="Plain answers." />
-      <div className="divide-y divide-border border-y border-border">
-        {items.map((item) => (
-          <details key={item.q} className="group py-5 [&_summary::-webkit-details-marker]:hidden">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold tracking-[-0.02em]">
-              {item.q}
-              <Plus className="size-5 shrink-0 transition-transform group-open:rotate-45" />
-            </summary>
-            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">{item.a}</p>
-          </details>
-        ))}
+    <Section id="faq" phoneScreens={2}>
+      <div className="grid flex-1 grid-rows-[auto_1fr] items-start gap-8 lg:grid-cols-12 lg:grid-rows-1 lg:gap-6">
+        <div className="space-y-8 lg:col-[1/7]">
+          <h2 className="lp-h2">Questions about paying with QIE</h2>
+          {/* Help lives on every order: the same card the order page shows */}
+          <div data-ui className={cn(MOCK, "max-w-md")}>
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted">
+                <LifeBuoy className="size-[18px]" />
+              </span>
+              <h3 className="font-semibold">Something wrong with an order?</h3>
+            </div>
+            <p className="mt-4 rounded-xl border border-border px-3 py-3 text-[15px] text-muted-foreground">
+              Tell us what happened…
+            </p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-[13px] text-muted-foreground">
+                Replies show on the order page
+              </p>
+              <span className="flex h-12 items-center rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground">
+                Send
+              </span>
+            </div>
+          </div>
+        </div>
+        <dl className="flex flex-col justify-between divide-y divide-border self-stretch lg:col-[7/13]">
+          {items.map((item) => (
+            <div key={item.q} className="py-5 sm:max-lg:py-3.5">
+              <dt className="text-lg font-semibold tracking-[-0.02em]">
+                {item.q}
+              </dt>
+              <dd className="mt-1.5 text-base leading-relaxed text-body">
+                {item.a}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-    </div>
-  );
-}
-
-// ── Closing band ───────────────────────────────────────────────────────────────────────────────
-
-export function Closing() {
-  return (
-    <div className="relative overflow-hidden rounded-[36px] bg-primary px-6 py-14 text-primary-foreground sm:px-12 sm:py-20">
-      <p className="font-mono text-[11px] uppercase tracking-[0.1em] opacity-60">届く · to arrive</p>
-      <h2 className="mt-4 max-w-3xl text-balance font-display text-[2.6rem] font-semibold leading-[1] tracking-[-0.05em] sm:text-6xl">
-        Arrives, or comes back.
-      </h2>
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/app" className="inline-flex h-12 items-center gap-2 rounded-full bg-primary-foreground px-6 font-semibold text-primary">
-          Pay a bill <ArrowRight className="size-4" />
-        </Link>
-        <Link href="/app/try" className="inline-flex h-12 items-center gap-2 rounded-full border border-primary-foreground/30 px-6 font-semibold">
-          Gift ₦100 and watch it land
-        </Link>
-      </div>
-      <span aria-hidden className="absolute right-8 top-8 size-4 rounded-full bg-live sm:right-12 sm:top-12 sm:size-5" />
-    </div>
+    </Section>
   );
 }

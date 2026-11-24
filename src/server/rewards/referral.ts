@@ -43,7 +43,7 @@ export async function ensureRefCode(wallet: Address): Promise<string> {
       // Another wallet already has that code: draw again.
     }
   }
-  throw new Error("Couldn't make an invite code");
+  throw new Error("Couldn’t make an invite code");
 }
 
 export interface ResolvedRef {
@@ -143,7 +143,7 @@ export async function referrerFor(order: OrderRow): Promise<Address | null> {
     console.warn(`[referral] ${payer} and ${ref} have funded each other; no referral`);
     return null;
   }
-  if (linked === null) console.warn(`[referral] explorer couldn't check ${payer} ↔ ${ref}; recording the referral`);
+  if (linked === null) console.warn(`[referral] explorer couldn’t check ${payer} ↔ ${ref}; recording the referral`);
 
   await db().insert(wallets).values({ address: payer }).onConflictDoNothing();
   const [set] = await db()

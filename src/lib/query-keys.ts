@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { parseEther } from "viem";
 
 import { BILLS, POLLING, REWARDS } from "@/config/constants";
@@ -98,6 +98,8 @@ export const historyQuery = (wallet: string | undefined, filter: HistoryFilter, 
     enabled: Boolean(wallet),
     retry: noRetryWhenSignedOut,
     staleTime: 15_000,
+    // A filter change keeps the old list on screen until the new one arrives, instead of flashing a skeleton.
+    placeholderData: keepPreviousData,
   });
 
 export const beneficiariesQuery = (wallet: string | undefined) =>

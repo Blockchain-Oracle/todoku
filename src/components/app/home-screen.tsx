@@ -3,11 +3,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Gift, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HISTORY, REWARDS } from "@/config/constants";
+import { useConnection } from "@/hooks/use-connection";
 import { useReclaimDelay } from "@/hooks/use-reclaim-delay";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { qieSymbol } from "@/lib/network";
@@ -21,6 +21,7 @@ import { SavedRow } from "./saved-recipients";
 import { ServiceGrid } from "./service-grid";
 import { SignInCard } from "./sign-in-card";
 import { TryCard } from "./try-screen";
+import { LoadError } from "./load-error";
 
 export function HomeScreen() {
   const { status } = useConnection();
@@ -28,8 +29,10 @@ export function HomeScreen() {
   const pending = status === "reconnecting" || status === "connecting";
 
   return (
-    <div data-wide className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div data-wide className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
       <div className="space-y-6">
+        {/* Signed out, the welcome card carries the page's heading; signed in, the balance does the talking. */}
+        {connected ? <h1 className="sr-only">Home</h1> : null}
         {pending ? <Skeleton className="h-60 w-full rounded-[32px]" /> : connected ? <BalanceCard /> : <Welcome />}
         <ServiceGrid />
       </div>
@@ -105,12 +108,19 @@ function YourActivity() {
 function RecentOrders({ wallet }: { wallet: string | undefined }) {
   const history = useInfiniteQuery(historyQuery(wallet, "all"));
   const items = history.data?.pages[0]?.items.slice(0, HISTORY.homeRecent) ?? [];
+  if (history.isError) {
+    return (
+      <LoadError onRetry={() => history.refetch()} retrying={history.isFetching}>
+        Your recent orders didn’t load.
+      </LoadError>
+    );
+  }
   if (!history.isPending && items.length === 0) return null;
   return (
     <section aria-label="Recent orders" className="rounded-[28px] border border-border bg-card p-2">
       <div className="flex items-center justify-between px-3 pb-1 pt-2">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Recent</h2>
-        <Link href="/app/orders" className="text-sm font-semibold text-muted-foreground hover:text-foreground">
+        <Link href="/app/orders" className="-my-2 flex min-h-11 items-center px-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
           See all →
         </Link>
       </div>

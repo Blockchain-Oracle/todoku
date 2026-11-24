@@ -61,7 +61,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ han
         <Stat label="Success" value={formatPercent(shop.stats.successRate)} />
         <Stat label="Usual time" value={formatDuration(shop.stats.medianSeconds)} />
       </section>
-      <p className="-mt-3 px-1 text-xs text-muted-foreground">This shop&apos;s orders over the last 90 days.</p>
+      <p className="-mt-3 px-1 text-xs text-muted-foreground">This shop’s orders over the last 90 days.</p>
 
       <ServiceGrid title="Buy here" only={shop.offers} query={query} closed={!shop.open} />
 

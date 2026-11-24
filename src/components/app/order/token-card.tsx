@@ -2,11 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, EyeOff, KeyRound, RotateCw } from "lucide-react";
-import { useState } from "react";
-import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConnection } from "@/hooks/use-connection";
+import { useCopy } from "@/hooks/use-copy";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { groupDigits } from "@/lib/bills";
 import { formatNaira } from "@/lib/format";
@@ -37,7 +37,7 @@ export function TokenCard({ view }: { view: OrderView }) {
   if (vault.isError || !vault.data) {
     return (
       <section className="flex items-center justify-between gap-3 rounded-[28px] border border-border bg-card p-4 text-sm">
-        <span>Couldn&apos;t load your {what}.</span>
+        <span>Couldn’t load your {what}.</span>
         <Button variant="outline" size="sm" onClick={() => vault.refetch()}>
           <RotateCw className="size-3.5" /> Try again
         </Button>
@@ -110,7 +110,7 @@ function VaultView({ view, vault }: { view: OrderView; vault: DeliveryVault }) {
 
       <p className="text-xs opacity-70">
         {electricity
-          ? "Type it into your meter's keypad. It works on this meter only, and once."
+          ? "Type it into your meter’s keypad. It works on this meter only, and once."
           : "Each PIN works once. Keep this page private."}
       </p>
     </section>
@@ -118,24 +118,20 @@ function VaultView({ view, vault }: { view: OrderView; vault: DeliveryVault }) {
 }
 
 function SecretRow({ label, value, copy, small = false }: { label: string; value: string; copy: string; small?: boolean }) {
-  const [copied, setCopied] = useState(false);
+  const { copy: copyText, copied } = useCopy();
   return (
     <div className="flex items-end justify-between gap-3">
       <div className="min-w-0">
         <p className="text-xs opacity-70">{label}</p>
-        <p className={small ? "amount font-mono text-lg font-semibold" : "amount break-words font-mono text-2xl font-bold tracking-wide sm:text-3xl"}>
+        <p translate="no" className={small ? "amount break-all font-mono text-lg font-semibold" : "amount break-words font-mono text-2xl font-bold tracking-wide sm:text-3xl"}>
           {value}
         </p>
       </div>
       <button
         type="button"
-        onClick={async () => {
-          await navigator.clipboard.writeText(copy);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-        aria-label={`Copy ${label}`}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-white/25"
+        onClick={() => copyText(copy, label)}
+        aria-label={copied ? `${label} copied` : `Copy ${label}`}
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-sm font-semibold transition-colors hover:bg-white/25"
       >
         {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         {copied ? "Copied" : "Copy"}

@@ -23,11 +23,11 @@ export function shortAddress(address: string): string {
 /** "8 s", "2.5 min", "1.4 h", "2 days": how long something took, at a precision people read at a glance. */
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "–";
-  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s`;
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))}\u00a0s`;
   const minutes = seconds / 60;
-  if (minutes < 60) return `${minutes < 10 ? Math.round(minutes * 10) / 10 : Math.round(minutes)} min`;
+  if (minutes < 60) return `${minutes < 10 ? Math.round(minutes * 10) / 10 : Math.round(minutes)}\u00a0min`;
   const hours = minutes / 60;
-  if (hours < 48) return `${Math.round(hours * 10) / 10} h`;
+  if (hours < 48) return `${Math.round(hours * 10) / 10}\u00a0h`;
   return `${Math.round(hours / 24)} days`;
 }
 

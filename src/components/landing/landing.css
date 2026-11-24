@@ -1,0 +1,224 @@
+/*
+ * The landing page's frame (tasteskill 2.5 layout-v4: one section per screen).
+ * Every section is one or two screens tall (--h), padded --padt above and --padb below, its h2 first and top-aligned;
+ * sections part by a change of ground or by space, never by rules or inset coloured boxes. From 640px the box grows
+ * past its screens rather than let content spill into the next section; a phone counts --hm screens of 100lvh.
+ */
+
+/* In the components layer, so a Tailwind utility on the same element (h-10, w-full, justify-between) still wins. */
+@layer components {
+
+
+.lp-section {
+  --padt: 120px;
+  --padb: 72px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--h, 1) * 100vh);
+  min-height: calc(var(--h, 1) * 100svh);
+  padding: var(--padt) 0 var(--padb);
+}
+
+.lp-section > .wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+/* Tablets held upright: a little less air, so each section's stacked content stays one screen. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .lp-section {
+    --padt: 96px;
+    --padb: 56px;
+  }
+}
+
+@media (max-width: 639px) {
+  .lp-section {
+    --padt: 96px;
+    --padb: 48px;
+    min-height: calc(var(--hm, var(--h, 1)) * 100vh);
+    min-height: calc(var(--hm, var(--h, 1)) * 100lvh);
+  }
+}
+
+/* A content block that takes what the screen has left (an app window, a diagram). */
+.lp-section .lp-fill {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* The hero's field clears a wider space behind the words on a phone, where the copy runs to more lines. */
+@media (max-width: 639px) {
+  .fxp.hero {
+    --fxp-clear-w: 150% !important;
+    --fxp-clear-h: 62% !important;
+  }
+}
+
+/* Grounds. The page is paper; one sand band holds the shops and drops sections (surface pairs). */
+.lp-ground-surface {
+  background-color: var(--sand);
+}
+
+/* Section heads: the h2 on the left line, its grey lead on the split line (column 7 at 1440). */
+.lp-head {
+  display: grid;
+  gap: 16px 24px;
+}
+
+@media (min-width: 1024px) {
+  .lp-head {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+  }
+  .lp-head > :first-child {
+    grid-column: span 5;
+  }
+  .lp-head > :nth-child(2) {
+    grid-column: 7 / span 6;
+  }
+}
+
+.lp-h2 {
+  font-family: var(--font-funnel-display);
+  font-size: clamp(28px, 1.5rem + 1.6vw, 46px);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.lp-lead {
+  color: var(--body);
+  font-size: 17px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+@media (min-width: 1024px) {
+  .lp-lead {
+    font-size: 19px;
+  }
+}
+
+/* Links that draw their underline on hover (150ms in, 120ms out). */
+.lp-link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  transition: background-size 120ms ease-out;
+}
+
+.lp-link:hover {
+  background-size: 100% 1px;
+  transition-duration: 150ms;
+}
+
+/* A linked card lifts 2px on hover. */
+.lp-lift {
+  transition: translate 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease-out;
+}
+
+@media (hover: hover) {
+  .lp-lift:hover {
+    translate: 0 -2px;
+    box-shadow: 0 18px 40px -22px rgb(22 22 23 / 0.35);
+  }
+}
+
+/* The site's buttons: one pill, a step up on hover, a press on click. */
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding-inline: 24px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.011em;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: translate 160ms cubic-bezier(0.22, 1, 0.36, 1), scale 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease-out;
+}
+
+@media (hover: hover) {
+  .lp-btn:hover {
+    translate: 0 -1px;
+  }
+}
+
+.lp-btn:active {
+  translate: 0 1px;
+  scale: 0.985;
+}
+
+.lp-btn-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.lp-btn-primary:hover {
+  background-color: color-mix(in oklab, var(--primary) 88%, var(--background));
+}
+
+.lp-btn-quiet {
+  box-shadow: inset 0 0 0 1px var(--border);
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.lp-btn-quiet:hover {
+  background-color: var(--card);
+}
+
+/* Small labels: sentence case, 13px, medium. */
+.lp-label {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* ── The dealt moments' tokens (public/taste/moments). They read the kit's names; these map them onto ours. ── */
+
+[data-moment] {
+  --font-display: var(--font-funnel-display);
+  --display-weight: 500;
+  --t-lead: 19px;
+  --s-6: 24px;
+  --r-lg: 28px;
+}
+
+.mo-la__type {
+  --ink: var(--foreground);
+  font-family: var(--font-funnel-display);
+  font-weight: 500;
+}
+
+.mo-la__sub {
+  --muted: var(--body);
+}
+
+/* line-carries-colour: the cover is the paper of the section before; the line is the live orange. */
+.lp-section[data-moment="line-carries-colour"] {
+  --mo-from: var(--background);
+}
+
+.lp-section[data-moment="line-carries-colour"] .mo-lc__line {
+  background: var(--live);
+}
+
+/* The anchors land on the section's top: the fixed nav covers part of its top padding, never its heading. */
+html:has(main > section.hero) {
+  scroll-padding-top: 0;
+}
+
+}

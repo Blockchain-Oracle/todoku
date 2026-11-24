@@ -20,7 +20,7 @@ export function PayHeader({ title, onBack, aside }: { title: string; onBack: () 
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted"
+        className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted"
       >
         <ArrowLeft className="size-5" />
       </button>

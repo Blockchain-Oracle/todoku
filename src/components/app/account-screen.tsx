@@ -3,16 +3,19 @@
 import { BadgeCheck, ExternalLink, Gem, Laptop, LogOut, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
-import { useConnection, useDisconnect } from "wagmi";
+import { useDisconnect } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { LIMITS } from "@/config/constants";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { appChain, explorerUrl } from "@/lib/network";
+import { radioKeys } from "@/lib/radio-keys";
 
 import { useConnectSheet } from "./connect-sheet";
 import { AddressAvatar, IdentityBadges, useIdentity } from "./identity";
 import { SavedManager } from "./saved-recipients";
+import { LoadError } from "./load-error";
 
 const QIE_ID_URL = "https://id.qie.digital/";
 const QIE_ID_VERIFY_URL = "https://id.qie.digital/verify";
@@ -83,7 +86,14 @@ function WalletCard({ address, walletName }: { address: `0x${string}`; walletNam
 
 /** What QIE ID changes in Todoku, in plain words: limits now; cashback multipliers arrive with Rewards. */
 function QieIdCard({ address }: { address: `0x${string}` }) {
-  const { data, isLoading } = useIdentity(address);
+  const { data, isLoading, isError, refetch, isFetching } = useIdentity(address);
+  if (isError) {
+    return (
+      <LoadError onRetry={() => refetch()} retrying={isFetching}>
+        Your QIE ID didn’t load.
+      </LoadError>
+    );
+  }
   if (isLoading || !data) return <Skeleton className="h-40 w-full rounded-3xl" />;
 
   return (
@@ -141,7 +151,7 @@ function ThemeCard() {
   return (
     <section className="flex items-center justify-between rounded-[28px] border border-border bg-card p-4">
       <span className="font-semibold">Appearance</span>
-      <div role="radiogroup" aria-label="Appearance" className="flex rounded-full bg-muted p-1">
+      <div role="radiogroup" onKeyDown={radioKeys} aria-label="Appearance" className="flex rounded-full bg-muted p-1">
         {THEMES.map(({ value, label, icon: Icon }) => {
           const active = mounted && theme === value;
           return (
@@ -150,6 +160,7 @@ function ThemeCard() {
               type="button"
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => setTheme(value)}
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
                 active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"

@@ -2,8 +2,9 @@
 
 import { useCallback, useState } from "react";
 import { BaseError, type Hex, decodeErrorResult } from "viem";
-import { useConnection, usePublicClient, useSendTransaction } from "wagmi";
+import { usePublicClient, useSendTransaction } from "wagmi";
 
+import { useConnection } from "@/hooks/use-connection";
 import { CHAIN } from "@/config/constants";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { appChain } from "@/lib/network";
@@ -25,8 +26,8 @@ const ESCROW_ERRORS: [string, string][] = [
   ["OrderExists", "This order was already paid."],
   ["WrongPayer", "Pay from the wallet that asked for the price."],
   ["AmountOutOfRange", "That amount is over the limit for one order."],
-  ["NotHeld", "This payment isn't held any more; it was already settled."],
-  ["TooEarly", "It's too early to take this back yourself."],
+  ["NotHeld", "This payment isn’t held any more; it was already settled."],
+  ["TooEarly", "It’s too early to take this back yourself."],
   ["NotPayer", "Only the wallet that paid can take it back."],
   ["EnforcedPause", "Payments are paused for a moment. Nothing was taken."],
 ];
@@ -95,7 +96,7 @@ export function useTxFlow() {
         // Once the wallet has sent it, it may still land: never tell people nothing was taken.
         setError(
           sent && !String((e as Error)?.message).includes("reverted")
-            ? "Sent to QIE but not confirmed yet. Check your wallet's activity before trying again."
+            ? "Sent to QIE but not confirmed yet. Check your wallet’s activity before trying again."
             : txErrorCopy(e),
         );
         setStep("error");

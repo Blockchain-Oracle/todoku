@@ -95,7 +95,7 @@ export async function openTicket(input: {
       .where(and(eq(tickets.orderId, order.id), inArray(tickets.status, ["open", "answered"])))
       .limit(TICKET_LIMITS.openPerOrder);
     if (open.length >= TICKET_LIMITS.openPerOrder) {
-      throw new TicketError("already_open", "There's already an open report for this order");
+      throw new TicketError("already_open", "There’s already an open report for this order");
     }
     const [ticket] = await tx
       .insert(tickets)
