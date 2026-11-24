@@ -1,0 +1,31 @@
+---
+title: Why your money is safe
+description: The promise is in a contract, not in a support queue. What the escrow guarantees on its own, and what Todoku adds around it.
+icon: ShieldCheck
+---
+
+## What the contract guarantees, whatever Todoku does
+
+| Guarantee | Because |
+| --- | --- |
+| Your payment can only go to Todoku's treasury after delivery, back to you, or (for drops) to the funder | Those are the only paths in `TodokuEscrow`; it can't be upgraded |
+| You can take a held payment back yourself | `reclaim` works for the wallet that paid once `RECLAIM_DELAY` passes, even while the contract is paused |
+| Refunds still work when Todoku pauses | `pause` stops new payments, drop funding and claims, and releases; `refund`, `reclaim` and `reclaimPot` keep working |
+| Nobody can take more than the price Todoku signed | Each order's amount is fixed in the signed quote; the contract checks the exact QUSDC |
+| The contract never pays out what it owes to anyone else | The admin can sweep only the balance above what it owes; tested as an invariant. Only an outside QUSDC burn could push the balance below it ([Risks](/docs/trust/risks)) |
+| A price can't be replayed | Every order id is single-use, and quotes expire |
+
+## What Todoku adds
+
+| Practice | Where |
+| --- | --- |
+| Verify before pay: meters, smartcards and JAMB codes are checked by name | [Electricity](/docs/guide/electricity), [TV](/docs/guide/tv) |
+| Only the provider's answer settles an order; webhooks are only a hint | [Bill providers](/docs/developers/providers) |
+| Refunds as soon as the provider says failed, in seconds | [Scorecard](/docs/trust/scorecard) |
+| Caps, kill switches, a float breaker and a duplicate guard on every price | [Safety rails](/docs/trust/safety-rails) |
+| A public record checked against the escrow's events | [Scorecard](/docs/trust/scorecard) |
+| Numbers encrypted; tokens and PINs only for the payer | [Privacy](/docs/trust/privacy) |
+
+## The keys
+
+The admin key (roles, limits, unpause) stays off the server, and handing it over takes a one-day delay. The operator key can only release or refund along the contract's paths. The quote key only signs prices. The rewards key pays from its own small wallet under daily caps. Details: [The worker](/docs/developers/worker#signing-lanes).

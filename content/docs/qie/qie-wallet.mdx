@@ -1,0 +1,24 @@
+---
+title: QIE Wallet
+description: Todoku looks for QIE Wallet first, lists it as Recommended, and connects on its own inside QIE Wallet's browser.
+icon: WalletMinimal
+---
+
+| | |
+| --- | --- |
+| How it is found | QIE Wallet announces itself through EIP-6963 as `me.qiewallet`. When it doesn't, Todoku falls back to `window.qie`. It is never matched through `window.ethereum`, because QIE Wallet reports itself there as MetaMask |
+| In the connect sheet | First, as "Recommended". Other browser wallets show as "Browser wallet" |
+| Inside QIE Wallet's app browser | Todoku connects once by itself |
+| No wallet at all | "No wallet in this browser: install QIE Wallet, or open Todoku inside the QIE Wallet app", with **Get QIE Wallet** |
+| Wrong network | "Your wallet is on another network. Todoku runs on QIE Mainnet." with **Switch to QIE** |
+
+What you sign with it:
+
+| Action | Signatures |
+| --- | --- |
+| Pay a bill in QIE | 1 transaction |
+| Pay in QUSDC | 1 approval (when the allowance is short, usually every time), 1 payment |
+| Sign in for private pages | 1 message, free |
+| Claim a drop | 1 typed message, free, no gas |
+| Connect an AI app | 1 message, free |
+| Take your money back | 1 transaction |

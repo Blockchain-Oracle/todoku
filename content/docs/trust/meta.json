@@ -1,0 +1,7 @@
+{
+  "title": "Trust",
+  "description": "Why your money is safe, and what to watch",
+  "icon": "ShieldCheck",
+  "root": true,
+  "pages": ["index", "safety-rails", "operator-console", "scorecard", "privacy", "risks", "regulation", "status"]
+}

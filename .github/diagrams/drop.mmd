@@ -1,0 +1,17 @@
+sequenceDiagram
+  autonumber
+  actor F as Funder
+  participant E as TodokuEscrow
+  participant T as Todoku
+  actor C as Claimer
+  participant V as VTpass
+  F->>E: fundPotWithQIE: 3 × ₦100 airtime, one payment
+  Note over E: PotFunded · the pot holds QUSDC
+  C->>T: Number + one DropClaim signature (no gas)
+  T->>T: Checks: one claim per number, wallet, QIE ID
+  T->>E: claimFromPot: one claim becomes a held order
+  T->>V: Buy ₦100 airtime
+  V-->>T: Delivered
+  T->>E: release(orderId)
+  Note over E: A failed claim goes back into the pot
+  Note over E: After the end: reclaimPot sends what is left to the funder

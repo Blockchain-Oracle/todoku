@@ -1,0 +1,35 @@
+---
+title: Airtime drops
+description: Fund airtime or data for a group in one payment. Each person claims on their own number with one signature and no gas; what's left comes back to you.
+icon: Gift
+---
+
+<Phones>
+  <Phone src="drop-new" alt="New drop: Airtime or Data, any network, ₦200 each, 25 people, runs for 3 days, Anyone can claim" caption="Set it up" />
+  <Phone src="drop-claim" alt="Walk drop from jun.qie: ₦100 any network airtime, 2 of 3 left, Claim it with your wallet" caption="What a claimer sees" />
+</Phones>
+
+## Start a drop
+
+[New drop](/app/drops/new) (sign-in needed):
+
+| Choice | Options |
+| --- | --- |
+| What each person gets | Airtime (any network or one) or one network's data plan; ₦100, ₦200, ₦500, ₦1,000 or Other (₦50 to ₦5,000) |
+| How many people | 10, 25, 50, 100 or Other (1 to 500) |
+| Runs for | 6 hours, 1 day, 3 days or 7 days |
+| Who can claim | **Anyone**: one claim per phone number and per wallet · **Verified QIE IDs**: one each |
+
+Add a title and a message, then **Fund the drop**. One payment in QIE or QUSDC funds the whole pot on chain (`fundPotWithQIE` or `fundPotWithQUSDC`), and the drop opens at once.
+
+## Claim
+
+The claimer opens `/d/…`, connects a QIE wallet, enters their number and taps **Claim with a signature**. That signature costs nothing and moves nothing. Todoku checks the rules, then moves one claim out of the pot into a normal escrow order, so it is delivered, released or refunded like any bill. A failed claim goes back into the pot and the person can try again.
+
+First-time claimers holding less than 0.01 QIE get 0.01 QIE for gas once their airtime is delivered.
+
+## Your drop
+
+<Shot src="drop-dashboard" url="todokupay.xyz/app/drops/…" alt="Your drop: Walk drop ₦100 any network, Share this link with a QR, 1 of 3 claimed, ₦100 delivered, ₦200 still in the pot, and the claims list" />
+
+Share the link or the QR, and watch claims, deliveries and what is still in the pot. When the drop ends, Todoku calls `reclaimPot` and the rest goes back to your wallet; anyone can call it, but the money can only go to the funder.

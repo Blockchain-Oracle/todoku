@@ -1,0 +1,34 @@
+---
+title: The naira rate on QIE
+description: Todoku will publish the reference naira rate it prices from as a Chainlink-style feed on QIE, so any contract or app can read it. Built and tested; not deployed yet.
+icon: Activity
+---
+
+`FiatRateFeed` is the same shape as QIE Oracle's own feeds (`AggregatorV3Interface`, 8 decimals), one deployment per currency, naira first ("NGN / USD").
+
+| | |
+| --- | --- |
+| Answer | US dollars per 1 naira × 10⁸. ₦1,440 to the dollar is 69,444. Naira per dollar = 10⁸ ÷ answer |
+| Source | Paycrest's rate for selling USDC into naira, before Todoku's 1% margin |
+| When it publishes | Todoku's worker checks every 5 minutes and publishes when there is no round yet, the rate moved 0.5% or more, or the last round is 6 hours old |
+| Who can publish | Only the feed's owner (Todoku's feed key) |
+| Reads | `latestRoundData()`, `getRoundData(roundId)`, `latestRoundId()`, `decimals()`, `description()` |
+
+<Contracts />
+
+## Read it
+
+```ts title="read-naira-rate.ts"
+import { createPublicClient, http, parseAbi } from "viem";
+
+const feed = "0x…"; // FiatRateFeed NGN / USD, from the table above
+const abi = parseAbi([
+  "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+]);
+
+const client = createPublicClient({ transport: http("https://rpc5mainnet.qie.digital") });
+const [roundId, answer, , updatedAt] = await client.readContract({ address: feed, abi, functionName: "latestRoundData" });
+console.log(`₦${(1e8 / Number(answer)).toFixed(2)} per $1, round ${roundId}, at ${new Date(Number(updatedAt) * 1000).toISOString()}`);
+```
+
+The scorecard shows the latest round. Before the first round, `latestRoundData` reverts with `RoundNotFound`.

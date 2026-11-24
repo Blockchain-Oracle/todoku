@@ -1,0 +1,24 @@
+---
+title: The scorecard
+description: Every order paid in the last 30 days, delivered or refunded, with the times, checked against the escrow's own events. Here is how each number is counted.
+icon: ChartColumn
+---
+
+<Shot src="scorecard" url="todokupay.xyz/scorecard" alt="The scorecard on the test build: Delivered 72%, Time to deliver 9 s, Time to refund 15 s, Orders paid 58, and a 30-day chart" caption="The test build's scorecard, from its sandbox orders." />
+
+[/scorecard](/scorecard) is public and recomputed every minute.
+
+| Number | How it is counted |
+| --- | --- |
+| **Delivered** | Delivered ÷ (delivered + refunded + taken back), over orders paid in the last 30 days. Delivered means released, or delivered after a refund |
+| **Time to deliver** | From paid to delivered: the median, and the time 9 in 10 finished within |
+| **Time to refund** | From paid to the money back (refund or reclaim): the median, next to a reference: 1.4 hours for AbaPay on Celo |
+| **Orders paid** | Orders paid in the window, and the naira delivered |
+| **Last 30 days** | Delivered and refunded per Lagos day, with a table view |
+| **By service** | Orders, the delivered rate and the usual time to deliver, per service |
+
+## Checked against the escrow
+
+The page compares, for all time on the current escrow, how many orders Todoku's database says were released, refunded and taken back with how many `OrderReleased`, `OrderRefunded` (and refunded-to-pot) and `OrderReclaimed` events the escrow emitted. When all three match it says "Every finished order ended where it should". The events come from Todoku's own index of the escrow; anyone can recount them on the explorer.
+
+The page also shows the latest round of the naira rate feed on QIE, once it is deployed.

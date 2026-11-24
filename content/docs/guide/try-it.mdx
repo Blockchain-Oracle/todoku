@@ -1,0 +1,43 @@
+---
+title: Try it from anywhere
+description: No Nigerian number needed. Gift ₦100 of airtime to the Todoku demo line and watch it land on QIE.
+icon: Sparkles
+---
+
+Judges and QIE holders outside Nigeria can still see a real bill go through. **Try it from anywhere** ([/app/try](/app/try)) gifts ₦100 of airtime to the Todoku demo line, a real Nigerian SIM. It runs through the same price, caps and escrow as every other order, so you see the whole path: paid into the escrow, bought from the provider, released on QIE, and the receipt.
+
+<Shot src="try" url="todokupay.xyz/app/try" alt="Try it from anywhere: the Todoku demo line card with Gift ₦100, three numbered steps, and See every outcome with three test numbers" caption="The test build adds three sandbox numbers that always deliver, stay pending, or fail." />
+
+## How it goes
+
+<Steps>
+<Step>
+
+**Gift ₦100.** Connect a QIE wallet and tap **Gift ₦100**. The review sheet opens like any bill, showing the demo line only as "MTN •••• 8218" on production.
+
+</Step>
+<Step>
+
+**The escrow holds it.** Your one signature pays the escrow; it swaps your QIE on QIEDEX for the exact QUSDC.
+
+</Step>
+<Step>
+
+**Delivered, or your money back.** Delivered: released to Todoku. Failed: back to your wallet, on QIE.
+
+</Step>
+</Steps>
+
+## See every outcome (test build only)
+
+Where Todoku runs on VTpass's sandbox, the page also offers three test numbers, so you can watch each ending on purpose:
+
+| Card | What happens |
+| --- | --- |
+| Always delivers | Delivered, then released on QIE |
+| Stays pending | Watch Todoku keep asking the provider. It never settles on its own, so after the reclaim delay you can take your money back (or an operator reviews it after 24 hours) |
+| Always fails | Refunded in seconds, the money back on QIE |
+
+<Callout type="warn" title="Opens with the mainnet escrow">
+  The gift button needs the escrow contract. Until it is deployed on QIE mainnet, production answers "Payments aren't open yet". One open gift per wallet at a time.
+</Callout>

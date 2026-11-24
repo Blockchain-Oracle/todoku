@@ -1,0 +1,34 @@
+---
+title: Borrow, don't sell
+description: Keep your QIE. Borrow the bill in QUSDC against it on QIELend in a few guided steps, then pay as usual.
+icon: Landmark
+---
+
+When your QUSDC is short and QIELend can lend it, the review sheet offers **Pay with a QIE-backed loan** ("Keep your QIE · x% a year on QIELend"). Todoku guides the loan; QIELend makes it; you sign every step in your wallet. Todoku never holds the loan or your collateral.
+
+## The steps
+
+A stepper walks **Wrap → Allow → Supply → Collateral → Borrow**, one signature each, skipping any step already done:
+
+| Step | What you sign |
+| --- | --- |
+| Wrap | QIE into WQIE |
+| Allow | Let QIELend take the WQIE |
+| Supply | Supply the WQIE to QIELend |
+| Collateral | Use WQIE as collateral |
+| Borrow | Borrow the QUSDC the bill needs, plus 1% (rounded up to 0.01 QUSDC) |
+
+Each step is simulated first and its result checked. If QIELend doesn't confirm a step: "Nothing moved; try again." Then the sheet switches to QUSDC ("Borrowed on QIELend. Now pay with QUSDC.") and you pay the bill as usual.
+
+## Kept safe on purpose
+
+- Todoku supplies enough QIE to aim for a **health of 2** and refuses a loan under **1.5**.
+- It leaves 0.05 QIE in your wallet for network fees.
+- The sheet shows the health gauge, the borrow rate, the collateral factor, the QIE price at which QIELend would sell, the QUSDC QIELend has available, and warns when QIE's price feed is over an hour old.
+- It refuses when QIELend's pool is short, when borrowing is paused, or when QIELend doesn't answer.
+
+After the bill, the order page shows **Paid with a QIE-backed loan**, your loan health, and **Repay on QIELend**.
+
+<Callout type="warn" title="Mainnet only">
+  QIELend lives on QIE mainnet, so the loan option is hidden on the test build. It was walked end to end on a fork of QIE mainnet; the first real-mainnet walk follows the escrow's mainnet deploy.
+</Callout>

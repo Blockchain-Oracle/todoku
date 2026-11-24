@@ -1,0 +1,35 @@
+---
+title: Risks
+description: What could still go wrong, said plainly, with what Todoku does about each one today and what isn't built yet.
+icon: TriangleAlert
+---
+
+## QUSDC can be burned by its issuer's role
+
+QUSDC is QIE's dollar stablecoin and what the escrow holds. Its contract lets any holder of `VAULT_ROLE` mint, and burn QUSDC **from any address**, without an allowance. Today that role sits with QIE's vault contract, and the role's admin is a single wallet that could grant it to anyone. QUSDC has no pause and no blocklist. In the worst case, QUSDC held in Todoku's escrow could be burned.
+
+What limits the damage today:
+
+- **Small holds.** At most 100 QUSDC per order and 300 QUSDC a day per wallet (1,000 verified).
+- **Short holds.** Airtime and data usually settle in seconds; the money sits in the escrow only between payment and delivery.
+- **A solvency check every minute.** If the escrow ever holds less than it owes, Todoku turns on the `global` switch and stops taking new payments.
+
+<Callout type="warn" title="Not built yet">
+  A watcher on QUSDC's `RoleGranted(VAULT_ROLE)` events that pauses intake and alerts the team was planned. Today only the solvency check above would notice, after the fact.
+</Callout>
+
+## The contract trusts Todoku to say "delivered"
+
+The escrow can't see whether airtime reached a phone. Todoku's operator key tells it, after the provider confirms. The contract still stops that key from sending money anywhere except Todoku's treasury or back to the payer, or from touching an order twice. Every release is public on QIE, and the [scorecard](/docs/trust/scorecard) counts them against Todoku's own records.
+
+## The provider
+
+Nigerian bills are bought from VTpass with a naira float. If VTpass is down or the float runs low, the float breaker stops new prices and paid orders are refunded or wait for an answer; nothing is charged for a bill that can't be bought. A reversal **after** Todoku has released the payment isn't detected automatically and has no refund path in the app yet; if the payer reports it on the order's ticket, an operator would have to refund from the treasury by hand.
+
+## QIE's price inside the 60 seconds
+
+The price is held for 60 seconds and the swap asks for an exact amount of QUSDC, so you pay at most the "at most" QIE shown and get the rest back. If QIEDEX says the amount moves the price too much, Todoku refuses the price.
+
+## Prices from outside
+
+The naira rate comes from Paycrest; if it can't be fetched, Todoku uses a rate up to 10 minutes old and then stops pricing. QIE Oracle's QIE/USDT feed has a single owner and can be hours old, so Todoku only shows its age; it never prices bills with it.

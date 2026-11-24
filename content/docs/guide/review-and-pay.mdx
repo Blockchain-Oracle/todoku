@@ -1,0 +1,40 @@
+---
+title: Review and pay
+description: One sheet for every bill. The naira amount first, the QIE price held for 60 seconds, and one signature.
+icon: ReceiptText
+---
+
+<Shot src="pay-review" url="todokupay.xyz/app/pay/airtime" alt="Review payment for ₦500 MTN airtime: Our fee ₦0, Swap QIEDEX 0.31%, QIE back after delivery, You pay ₦500, Pay with test QIE or tQUSDC, Pay ₦500" />
+
+## What the sheet shows
+
+| Line | Meaning |
+| --- | --- |
+| The bill | Who and what: the logo, the number (or the name the provider confirmed), the plan or meter |
+| **Held 0:58** | The price is held for 60 seconds. Todoku re-prices 5 seconds before it runs out; if it does run out, **Get a new price** |
+| Our fee | ₦0. Agents see "Agent price −₦…" instead |
+| Swap | Paying in QIE: "QIEDEX · 0.31%", the swap's cost |
+| QIE back after delivery | The cashback this bill earns, paid only once it arrives (see [Rewards](/docs/guide/rewards)) |
+| You pay | The naira amount, then "≈ 2.152 QIE · at most 2.173": the most your wallet can be charged |
+| Pay with | **QIE** or **QUSDC**, each with your balance |
+
+## Paying
+
+- **In QIE**: one signature. The escrow swaps exactly what the bill needs on QIEDEX and sends any unused QIE straight back.
+- **In QUSDC**: two signatures: **Allow … QUSDC** (this order plus 3%), then **Pay ₦…**. The approval is skipped only when an earlier one still covers the bill.
+- The button walks you through it: "Checking…", "Confirm in wallet…", "Confirming on QIE…". You land on the order page.
+
+## What stops a payment
+
+| You see | Why |
+| --- | --- |
+| **You just bought this** | The same amount went to this number in the last 24 hours. **Pay again anyway** if you meant it |
+| **An order for this number is on its way** | Another order to the same number is still being paid or delivered, whoever paid it |
+| **Over the limit** | 100 QUSDC per order; 300 QUSDC a day per wallet, 1,000 with a verified QIE ID |
+| **Not enough QIE** | Your balance is short; **Get QIE** helps. Paying in QUSDC still needs a little QIE for the network fee |
+| **Paused for a moment** | An operator or an automatic check paused this bill, network or provider. Nothing was taken |
+| **Payments aren't open yet** | This deployment has no escrow contract yet |
+
+<Callout title="No QUSDC? Borrow it">
+  On mainnet, when your QUSDC is short the sheet can offer **Pay with a QIE-backed loan** on QIELend. See [Borrow, don't sell](/docs/guide/borrow).
+</Callout>

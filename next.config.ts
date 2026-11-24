@@ -1,3 +1,4 @@
+import { createMDX } from "fumadocs-mdx/next";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -22,6 +23,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The docs' four sections are tabs, so /docs itself opens the Guide.
+  async redirects() {
+    return [{ source: "/docs", destination: "/docs/guide", permanent: false }];
+  },
+  // Every docs page as Markdown for AI readers: /docs/<page>.md, and each section's full text as .txt.
+  async rewrites() {
+    return [
+      { source: "/docs/:path*.md", destination: "/llms.mdx/docs/:path*.md" },
+      { source: "/docs/:path*.txt", destination: "/llms.mdx/docs/:path*.txt" },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -32,4 +44,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// MDX for the docs (content/docs), compiled by fumadocs-mdx.
+export default createMDX()(nextConfig);

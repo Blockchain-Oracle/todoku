@@ -1,0 +1,31 @@
+{
+  "title": "Guide",
+  "description": "Pay a bill, end to end",
+  "icon": "BookOpen",
+  "root": true,
+  "pages": [
+    "index",
+    "quickstart",
+    "try-it",
+    "how-it-works",
+    "---Pay a bill---",
+    "airtime-and-data",
+    "electricity",
+    "tv",
+    "exam-pins",
+    "review-and-pay",
+    "your-order",
+    "---More ways in---",
+    "pay-links",
+    "shops",
+    "drops",
+    "borrow",
+    "telegram",
+    "ai-apps",
+    "---Your account---",
+    "history",
+    "rewards",
+    "get-qie",
+    "account"
+  ]
+}

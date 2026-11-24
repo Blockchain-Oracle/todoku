@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  actor P as Person
+  participant A as AI app
+  participant M as Todoku MCP
+  participant W as Payer's wallet
+  P->>A: "Top up my mum, ₦500 MTN"
+  A->>M: quote (serviceId, recipient, amountNaira)
+  M-->>A: Pay link + the Todoku card (QR, Open to pay)
+  P->>W: Opens the link, pays with QIE (one signature)
+  A->>M: order_status, every few seconds
+  M-->>A: Card turns Delivered · View receipt
+  P->>A: "Show my orders"
+  A->>M: my_orders
+  M-->>A: 401: connect your wallet
+  A->>P: Opens todokupay.xyz/oauth/authorize
+  P->>W: Signs one message (no fee, moves nothing)
+  W-->>M: The signature
+  M-->>A: A one-time code, swapped at /api/oauth/token for a token (1 h, refreshed for 30 days)
+  A->>M: my_orders with the token
+  M-->>A: Your latest orders

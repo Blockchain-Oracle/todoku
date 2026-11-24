@@ -1,0 +1,47 @@
+---
+title: AI apps
+description: Ask Claude, ChatGPT or Codex for a bill. A Todoku card shows it with a QR and Open to pay, then turns Delivered. The AI can never move your money.
+icon: Bot
+---
+
+<Crop src="card/mcp-card-waiting" width={1000} height={770} alt="The Todoku card in an AI chat: MTN airtime to •••• 1111, ₦500, note Airtime for Mum, Waiting for payment, Open for 72 h, Edit and Cancel, a QR with Open to pay and Copy link" caption="The card an AI app shows: the bill, a QR to scan with your phone, Edit and Cancel." />
+
+## Add Todoku to your AI app
+
+Todoku is an MCP server at:
+
+```text
+https://todokupay.xyz/api/mcp
+```
+
+Add it as a custom connector (or MCP server) in Claude, ChatGPT or Codex, pointing at that address. In Claude Code:
+
+```bash
+claude mcp add --transport http todoku https://todokupay.xyz/api/mcp
+```
+
+The same address, with a copy button, is on your **Account** page under **AI apps**.
+
+## What it can do
+
+Ask in plain words: "Top up my mum's MTN with ₦500", "Is this meter right?", "What did I pay last week?".
+
+- **Price any bill** and make a **pay link**. Apps that draw cards (Claude, ChatGPT and others that support MCP Apps) show the Todoku card; others get the same facts as text.
+- **Check a number** with the provider: the name on a meter or smartcard, the minimum, what is owed, the bouquet.
+- **Follow an order** until it is delivered or refunded. The card updates itself.
+- **Edit or cancel** a link it made, straight from the card, before anyone pays.
+- After you connect your wallet: **your orders** and **your saved numbers**, and links made in your name.
+
+<Crop src="card/mcp-card-delivered" width={1000} height={563} alt="The same card after payment: MTN airtime to •••• 1111, ₦500, Delivered, Paid by jun.qie, View receipt" caption="Paid on the website, the card turns Delivered." />
+
+## Connecting your wallet
+
+Personal questions ("my orders") ask you to connect. The AI app opens Todoku's own page, where your wallet signs one message that names the app. It costs nothing and moves nothing.
+
+<Phones>
+  <Phone src="consent" alt="Connect Claude Code to Todoku: what it can do, It can't move money, and Allow with wallet" caption="Todoku's own sign-in page" />
+</Phones>
+
+What the app gets: your orders and where each stands, your saved numbers (the full number stays with Todoku), and pay links in your name. What it never gets: **it can't move money**. Every payment still needs your signature in your wallet. Disconnect any app in **Account → AI apps**.
+
+Developers: [MCP endpoint](/docs/developers/mcp) and [AI app sign-in](/docs/developers/oauth).

@@ -1,0 +1,28 @@
+---
+title: Telegram
+description: Delivery and refund notices with a one-tap link to your token, reminders before TV or data runs out, and pay links you can share inline.
+icon: Send
+---
+
+Link your wallet once in **Account → Telegram** (sign-in needed). On a computer you scan a QR; on a phone you tap a link. Telegram opens the bot, you tap **Start**, and notices arrive there. The code inside the link works once and lasts 10 minutes.
+
+## What the bot sends
+
+| When | Message |
+| --- | --- |
+| A bill is delivered | ⚡ Token ready, 🎓 PINs ready, 📺 Subscription paid, or Delivered, as the receipt image, with **See token** (it opens your order page), **Buy again** and **⏰ Remind me** (when no automatic reminder was set) |
+| A bill is refunded | ↩️ Refunded: the QUSDC is back in your wallet, with **Try again** |
+| Someone pays your pay link | 🙌 … paid your bill, with the token or PINs in the chat when the bill has them |
+| TV is due | 3 days before the provider's due date, with **Renew** |
+| A data plan ends | 24 hours before a plan of 2 days or more runs out |
+| You asked to be reminded | In 3 days, a week or a month |
+
+## Commands
+
+`/start` · `/orders` (your last 5) · `/pay` · `/ask` (make a pay link) · `/settings` (linked wallets, disconnect) · `/help`. Type `@` and the bot's name in any chat to share one of your open pay links as a card that turns ✅ Paid when it is paid.
+
+<Callout>
+  Nothing is paid inside Telegram. **Renew** and **Buy again** open Todoku with the bill filled in, and you still review it and sign in your own wallet. Reminders are set up only when the wallet is linked at the time the bill is delivered.
+</Callout>
+
+The production bot is [@Todoku1_bot](https://t.me/Todoku1_bot). A wallet sends to one chat; one chat can follow several wallets. Unlink from the website, from `/settings`, or by blocking the bot.

@@ -15,6 +15,7 @@ const LINKS = [
   { label: "Scorecard", href: "/scorecard" },
   { label: "For shops", href: "/#shops" },
   { label: "Built on QIE", href: "/#qie" },
+  { label: "Docs", href: "/docs" },
 ];
 
 /** The phone keeps the headline to three lines; the promise opens the line under it instead. */

@@ -1,0 +1,7 @@
+{
+  "title": "QIE",
+  "description": "Every QIE piece Todoku uses",
+  "icon": "Hexagon",
+  "root": true,
+  "pages": ["index", "escrow", "qie-wallet", "qiedex-and-qusdc", "qie-id", "qielend", "rate-feed", "addresses"]
+}

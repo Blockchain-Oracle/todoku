@@ -1,0 +1,34 @@
+---
+title: Addresses
+description: Every QIE contract and service Todoku talks to, from its own config, with explorer links.
+icon: MapPin
+---
+
+QIE mainnet, chain id 1990 (`0x7c6`). RPC nodes `rpc1mainnet` to `rpc5mainnet.qie.digital`, used with fallback. Explorer [mainnet.qie.digital](https://mainnet.qie.digital).
+
+## Todoku's contracts
+
+<Contracts />
+
+## QIE contracts Todoku uses
+
+| Contract | Address | Used for |
+| --- | --- | --- |
+| QIEDEX router | [`0x08cd2e72e156D8563B4351eb4065C262A9f553Ef`](https://mainnet.qie.digital/address/0x08cd2e72e156D8563B4351eb4065C262A9f553Ef) | The swap inside every QIE payment; QUSDC → QIE on Get QIE |
+| WQIE | [`0x0087904D95BEe9E5F24dc8852804b547981A9139`](https://mainnet.qie.digital/address/0x0087904D95BEe9E5F24dc8852804b547981A9139) | The swap path; QIELend collateral |
+| QUSDC (6 decimals) | [`0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`](https://mainnet.qie.digital/address/0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5) | What the escrow holds and refunds |
+| QIELend comptroller | [`0x69a31E3D361C69B37463aa67Ef93067dC760fBD4`](https://mainnet.qie.digital/address/0x69a31E3D361C69B37463aa67Ef93067dC760fBD4) | Collateral, loan health |
+| QIELend qWQIE | [`0x25A9bD97C90161A622a75A4Fd87ea0e7507324CA`](https://mainnet.qie.digital/address/0x25A9bD97C90161A622a75A4Fd87ea0e7507324CA) | Supplying QIE |
+| QIELend qQUSDC | [`0x3EcD3b3fa22Cc251301BA78F4Ba014f78B6FE542`](https://mainnet.qie.digital/address/0x3EcD3b3fa22Cc251301BA78F4Ba014f78B6FE542) | Borrowing QUSDC |
+| QIELend oracle | [`0x02D1D90247C030Cb69c6Db90e0d891d710c215E0`](https://mainnet.qie.digital/address/0x02D1D90247C030Cb69c6Db90e0d891d710c215E0) | QIE's price for loan health |
+| QIE Oracle QIE/USDT | [`0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17`](https://mainnet.qie.digital/address/0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17) | The feed's age on the loan sheet |
+| QIE ID Metadata | [`0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED`](https://mainnet.qie.digital/address/0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED) | Is this `.qie` name paid (shops) |
+
+## QIE services
+
+| Service | Address | Used for |
+| --- | --- | --- |
+| QIEDEX Swap API | `api.dex.qie.digital` | Exact-out quotes for payments; swap transactions for Get QIE |
+| QIE ID API | `sdk-live.qie.digital` | Names, premium names, verified status (keyless, 30 requests a minute per IP) |
+| QIE ID app | [id.qie.digital](https://id.qie.digital) | Get a name, verify |
+| Explorer API | `mainnet.qie.digital/api` | Contract verification; the "funded each other" check on invites |

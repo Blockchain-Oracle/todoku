@@ -1,0 +1,37 @@
+import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+
+import { Wordmark } from "@/components/site/wordmark";
+
+/** The docs' top bar: the Todoku wordmark, a link back to the site, and one filled action into the app. */
+export function docsOptions(): BaseLayoutProps {
+  return {
+    nav: {
+      title: (
+        <span className="inline-flex items-baseline gap-2">
+          <Wordmark className="text-[1.3rem]" />
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Docs</span>
+        </span>
+      ),
+      url: "/docs/guide",
+    },
+    links: [
+      { text: "Scorecard", url: "/scorecard", on: "menu" },
+      { text: "Todoku home", url: "/", on: "menu" },
+      {
+        type: "custom",
+        on: "nav",
+        children: (
+          <Link
+            href="/app"
+            className="inline-flex h-9 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Open Todoku <ArrowUpRight className="size-4" />
+          </Link>
+        ),
+      },
+      { text: "Open Todoku", url: "/app", on: "menu" },
+    ],
+  };
+}

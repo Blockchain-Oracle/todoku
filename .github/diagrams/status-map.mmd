@@ -1,0 +1,27 @@
+stateDiagram-v2
+  direction TB
+  [*] --> quoted: price signed
+  quoted --> awaiting_payment: tx sent
+  quoted --> expired: unpaid after 60 s + 2 min
+  awaiting_payment --> held: OrderPaid
+  quoted --> held: OrderPaid
+  expired --> held: late OrderPaid
+  awaiting_payment --> expired
+  held --> delivering: sent to provider
+  held --> failed: provider closed
+  delivering --> delivered: provider confirms
+  delivering --> failed: provider refuses
+  delivering --> needs_review: pending over 24 h
+  needs_review --> delivered: late answer or operator
+  needs_review --> failed: failure or operator refund
+  delivered --> released: OrderReleased
+  delivered --> failed: reversal before release
+  failed --> refunded: OrderRefunded
+  failed --> delivered: late delivery
+  held --> reclaimed: OrderReclaimed
+  delivering --> reclaimed
+  needs_review --> reclaimed
+  failed --> reclaimed
+  released --> reversed: release raced a failure
+  refunded --> delivered_after_refund: late delivery
+  reclaimed --> delivered_after_refund

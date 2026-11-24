@@ -1,0 +1,49 @@
+---
+title: Order status map
+description: Thirteen states, the allowed moves between them, and what triggers each move. Code and database enforce the same table.
+icon: GitBranch
+---
+
+<Diagram name="status-map" alt="State diagram of an order from quoted through held, delivering, delivered, released, failed, refunded, reclaimed, expired, needs_review, reversed and delivered_after_refund" />
+
+| Status | The app says | Money in the escrow | Final |
+| --- | --- | --- | --- |
+| `quoted` | Confirming payment | No | |
+| `awaiting_payment` | Confirming payment | No | |
+| `held` | Delivering | Yes | |
+| `delivering` | Delivering | Yes | |
+| `needs_review` | Taking longer | Yes | |
+| `delivered` | Delivered | Yes, until release | |
+| `released` | Delivered | No, with Todoku | ✓ |
+| `failed` | Refunding | Yes, until refund | |
+| `refunded` | Refunded | No, back with the payer | ✓ |
+| `reclaimed` | Money taken back | No, back with the payer | ✓ |
+| `expired` | Not paid | Never paid | ✓ |
+| `reversed` | Refunding | No | |
+| `delivered_after_refund` | Delivered | No | ✓ |
+
+## What moves an order
+
+| Move | Trigger |
+| --- | --- |
+| → `awaiting_payment` | The app posts the payment's hash |
+| → `held` | `OrderPaid` on the escrow (or `PotOrderCreated` for a drop claim) |
+| → `expired` | Unpaid 2 minutes after the price expired |
+| `held` → `delivering` | The worker stamps the dispatch and calls the provider, in one step |
+| → `delivered` / `failed` | The provider's answer (or an operator, from `needs_review`, with evidence) |
+| `delivering` → `needs_review` | Still pending 24 hours after dispatch, or delivered for a different amount |
+| → `released` / `refunded` / `reclaimed` | `OrderReleased` / `OrderRefunded` / `OrderReclaimed` on the escrow |
+| `released` → `reversed` | A release landed on an order the provider had just failed |
+| → `delivered_after_refund` | A late "delivered" after the money went back |
+
+Every move is `UPDATE … WHERE status IN (allowed from)` plus an `order_events` row in one transaction, and a Postgres trigger refuses any move outside the table. The trigger also freezes an order's chain id, escrow, payer and amount, and a delivery's request id once it is sent. A test keeps the SQL table and the TypeScript table identical.
+
+## Refund reasons on chain
+
+| Code | Meaning |
+| --- | --- |
+| 1 | The provider failed or didn't process it |
+| 2 | The provider reversed it |
+| 3 | No record after the provider's day ended |
+| 4 | Couldn't send: provider closed, paused, out of float, biller down, account problem |
+| 5 | An operator refunded it from review |

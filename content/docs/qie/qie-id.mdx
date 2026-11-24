@@ -1,0 +1,22 @@
+---
+title: QIE ID
+description: QIE ID names every wallet on Todoku, sets the cashback tier and the daily limit, decides who may open a shop, and keeps drops to one claim per person.
+icon: IdCard
+---
+
+| Where | What QIE ID does |
+| --- | --- |
+| Every address | Shows the `.qie` name and its badges instead of `0x…` |
+| Cashback | 1× for every wallet, 1.5× with a premium `.qie` name, 2× with a verified QIE ID |
+| Daily limit | 300 QUSDC a day, 1,000 with a verified QIE ID |
+| Shops | Opening a shop needs a verified QIE ID or a paid `.qie` name, checked again on every sale |
+| Drops | "Verified QIE IDs only" drops allow one claim per ID |
+| Invites | Your `.qie` name is your invite code |
+| Shop page | `/a/<your .qie name>` |
+
+## How Todoku reads it
+
+- **Names, premium names and verification** come from QIE ID's public API (`sdk-live.qie.digital`), keyless, cached for 10 minutes.
+- **Paid names** for shops are also read on chain: QIE ID's Metadata contract, `isPaid(keccak256("qie" + label))`.
+
+Get a name or verify at [id.qie.digital](https://id.qie.digital); **Account** links there. A newly verified ID can take up to 10 minutes to show.

@@ -1,0 +1,23 @@
+flowchart LR
+  t(["Todoku"])
+  wallet["QIE Wallet<br/>found first, connects on its own"]
+  dex["QIEDEX<br/>exact-out swap inside the payment"]
+  escrow["TodokuEscrow<br/>held · released · refunded · reclaimed"]
+  qusdc["QUSDC<br/>what the escrow holds and refunds"]
+  id["QIE ID<br/>names · cashback tier · shop gate"]
+  lend["QIELend<br/>borrow the bill against QIE"]
+  oracle["QIE Oracle<br/>QIE / USDT feed age"]
+  feed["FiatRateFeed<br/>Todoku's NGN / USD rate"]
+  explorer["QIE explorer<br/>every receipt links its transactions"]
+  wallet --- t
+  dex --- t
+  qusdc --- escrow
+  escrow --- t
+  t --- id
+  t --- lend
+  lend --- oracle
+  t --- feed
+  t --- explorer
+  class t app
+  class wallet,id,dex,qusdc,lend,feed,oracle,explorer chain
+  class escrow escrow

@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  actor P as Payer (jun.qie)
+  participant T as Todoku
+  participant E as TodokuEscrow
+  participant D as QIEDEX
+  participant V as VTpass
+  P->>T: ₦500 MTN airtime to •••• 1111
+  T-->>P: Price signed by Todoku, held 60 s
+  P->>E: payWithQIE (one signature, at most 2.173 QIE)
+  E->>D: swapETHForExactTokens: exact QUSDC
+  D-->>E: QUSDC in, leftover QIE back to the payer
+  Note over E: OrderPaid · Held · 7:55:45
+  E-->>T: Worker reads the event
+  T->>V: Buy ₦500 airtime (request id stored first)
+  V-->>T: Delivered · 7:55:53
+  T->>E: release(orderId)
+  Note over E: OrderReleased to Todoku · 7:55:55
+  T-->>P: Delivered, receipt, QIE back
+  Note over P,E: If the provider fails: refund(orderId) sends the QUSDC back to the payer.<br/>If nobody acts: after RECLAIM_DELAY the payer can reclaim(orderId) alone.

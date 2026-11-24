@@ -21,6 +21,7 @@ const LINKS = [
   { href: "/scorecard", label: "Scorecard" },
   { href: "/#shops", label: "For shops" },
   { href: "/#qie", label: "Built on QIE" },
+  { href: "/docs", label: "Docs" },
 ] as const;
 
 export function SiteNav() {

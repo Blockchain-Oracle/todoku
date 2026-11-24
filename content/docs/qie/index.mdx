@@ -1,0 +1,26 @@
+---
+title: Built on QIE
+description: QIE Wallet to pay, QIEDEX to swap, QUSDC to hold, QIE ID for names and tiers, QIELend to borrow, and a contract on QIE that keeps the promise.
+icon: Hexagon
+---
+
+<Diagram name="qie" alt="Todoku connected to QIE Wallet, QIE ID, QIEDEX, TodokuEscrow with QUSDC, QIELend with the QIE Oracle, FiatRateFeed and the QIE explorer" />
+
+| QIE piece | What Todoku does with it | Where you see it |
+| --- | --- | --- |
+| **QIE chain** (mainnet, chain 1990) | Where the escrow will run (not deployed yet); you pay and get refunds on it | Payment, release, refund and reclaim links on every receipt |
+| **QIE coin** | What you pay with, and what cashback is paid in | The QIE price under every amount; **QIE back** |
+| **[QIE Wallet](/docs/qie/qie-wallet)** | Found first and connected on its own inside its browser | "Recommended" in the connect sheet |
+| **[QIEDEX](/docs/qie/qiedex-and-qusdc)** | The escrow swaps your QIE for the exact QUSDC inside the payment; Get QIE swaps QUSDC back | "Swap: QIEDEX · 0.31%" on the review sheet |
+| **[QUSDC](/docs/qie/qiedex-and-qusdc)** | What the escrow holds and refunds | "Paid with" and refunds in QUSDC |
+| **[QIE ID](/docs/qie/qie-id)** | Names on receipts, the cashback tier, who may open a shop, one drop claim per ID, invite codes | `jun.qie` and its badges everywhere |
+| **[QIELend](/docs/qie/qielend)** | Borrow the bill against QIE instead of selling it | "Pay with a QIE-backed loan" |
+| **QIE Oracle** | The age of QIE's QIE/USDT feed, shown on the loan sheet | "QIE price feed is … old" |
+| **[FiatRateFeed](/docs/qie/rate-feed)** | Todoku's naira rate on QIE for anyone to read, once the feed is deployed | The scorecard's "Naira rate on QIE" |
+| **QIE explorer** | Every transaction a receipt mentions links to mainnet.qie.digital | **Payment ↗**, **Release ↗** |
+
+## Our contracts
+
+<Contracts />
+
+The escrow and the feed are ready to deploy to QIE mainnet; until they are, the table above says so, and the app answers "Payments aren't open yet". Every QIE address Todoku calls is in [Addresses](/docs/qie/addresses).

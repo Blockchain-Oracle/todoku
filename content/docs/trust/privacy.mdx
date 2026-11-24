@@ -1,0 +1,27 @@
+---
+title: Privacy
+description: Who sees what. Nothing personal goes on chain, numbers are encrypted, and tokens and PINs show only to the wallet that paid (and, for a pay link, to the person who asked).
+icon: Lock
+---
+
+| Who | Sees | Never sees |
+| --- | --- | --- |
+| **Anyone on QIE** | Random order ids, the paying wallet, QUSDC amounts, the coin used, refund reason codes | Phone numbers, meters, names, tokens |
+| **Anyone with a receipt link** | The bill, amount, status, the number's last 4 digits, the payer's `.qie` name or short address, the transactions | The full number, the holder's name, the token or PINs |
+| **Anyone with an order's id** | Its status page: the same as the receipt plus the masked holder name and delivery details | The full number, the token |
+| **The landing page** | The last finished orders: the bill, amount and time, and the release link | Who, which number, refunds' wallets |
+| **The payer, signed in** | Everything about their own order, including the token or PINs | Other people's orders |
+| **Whoever asked for a pay-link bill** (Telegram linked) | Who paid (their `.qie` name or short address), and the token or PINs of that bill in the chat | The payer's other orders |
+| **A shop's customer** | The printed receipt, with the token or PINs once delivered | |
+| **An AI app you connected** | Your orders and saved numbers by their last digits | Tokens, PINs, full numbers, and any way to pay |
+| **Todoku's operators** | What they need to fix an order | Your keys; Todoku never holds them |
+
+## How it is stored
+
+- Phone, meter and smartcard numbers, SMS phones, shop customer notes, shop phones, tokens, key-change codes and PINs are encrypted with AES-256-GCM.
+- Duplicate checks use a keyed HMAC of the number instead of the number.
+- AI app tokens and codes are stored only as SHA-256 hashes.
+- A pay link's note is stored as written; don't put a secret in it.
+- Receipts aren't indexed by search engines, and their link is separate from the order's id.
+
+Signing in is a single message your wallet signs; the session cookie is HTTP-only and lasts 7 days.

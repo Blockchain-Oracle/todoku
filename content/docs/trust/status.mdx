@@ -1,0 +1,36 @@
+---
+title: Status today
+description: What runs today, what waits for the mainnet escrow, and what is built but switched off or not finished. Updated with every release.
+icon: Activity
+---
+
+Last updated 24 November 2026.
+
+## Running
+
+| Part | Where |
+| --- | --- |
+| The site, the app, the scorecard and these docs | [todokupay.xyz](https://todokupay.xyz) |
+| Every pay screen, verify-before-pay, receipts, history, shops, drops, pay links, rewards | The app; paying waits for the escrow (below) |
+| VTpass on its live system | Production |
+| The Telegram bot | [@Todoku1_bot](https://t.me/Todoku1_bot) |
+| The MCP endpoint and AI app sign-in | `todokupay.xyz/api/mcp` |
+| A full test build (a local QIE test chain with VTpass's sandbox) where the flows in these docs were walked, except the QIELend loan (a mainnet fork only), the mainnet Get QIE swap, Telegram and Fonbnk | The test build behind every screenshot here |
+
+## Waiting for the mainnet escrow
+
+`TodokuEscrow` and the NGN/USD feed are written, tested (39 Foundry tests, including a QIE mainnet fork) and ready to deploy to QIE mainnet. Until they are, the app answers "Payments aren't open yet", and [Addresses](/docs/qie/addresses) shows "Not deployed on QIE Mainnet yet". The first real-mainnet walks follow the deploy: a ₦100 MTN airtime on production, and a loan on QIELend.
+
+## Built, switched off
+
+| Part | Why |
+| --- | --- |
+| Kenya and Ghana airtime (Fonbnk) | Off until Fonbnk enables order creation for Todoku |
+
+## Not built yet
+
+- A watcher that pauses intake when QUSDC's `VAULT_ROLE` is granted ([Risks](/docs/trust/risks)).
+- A refund path for a provider reversal after release.
+- Cancelling a pay link from the website (AI-made links can be cancelled from their card).
+- Receipt printing outside shop mode.
+- WalletConnect; QIE Wallet and browser wallets work today.
