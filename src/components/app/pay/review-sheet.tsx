@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { erc20Abi } from "viem";
+import { type Hex, erc20Abi } from "viem";
 import { useReadContract } from "wagmi";
 
 import { storedRef, storedShop } from "@/components/ref-capture";
@@ -33,13 +33,16 @@ import { useBalances } from "../balances";
 import { ResponsiveSheet } from "../responsive-sheet";
 import { SignInCard } from "../sign-in-card";
 import { OperatorLogo } from "./operator-logo";
+import { LoanEntry, LoanPanel } from "./loan-panel";
 import { useSaleMode } from "./sale-mode";
 import { StepStatus } from "../step-status";
 
 /**
  * The review sheet (Revolut "Review transfer", Refero 30b2414d: stacked cards, the fee in the totals, one button).
  * Opening it asks the server for a signed price; the price is held for a minute with a visible countdown. Pay in
- * QIE (the escrow swaps on QIEDEX) or QUSDC, with balances shown; a repeat of a recent order warns first.
+ * QIE (the escrow swaps on QIEDEX) or QUSDC, with balances shown; a repeat of a recent order warns first. Holders who
+ * won't sell their QIE can borrow the QUSDC on QIELend first (C11): the loan steps replace the pay controls, then
+ * the sheet comes back with QUSDC chosen and a fresh price.
  */
 
 export interface ReviewRequest {
@@ -130,6 +133,16 @@ async function requestQuote(body: Record<string, unknown>, url = "/api/quotes"):
   return { quote: json.quote, skewMs: json.serverNow ? json.serverNow * 1000 - Date.now() : 0 };
 }
 
+/** The QIELend borrow that funded this payment, recorded on the order for its receipt (C11). */
+function attachLoan(orderId: string, txHash: Hex): void {
+  void fetch(`/api/orders/${orderId}/loan`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ txHash }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 /** The agent's note of who a sale is for, saved as the payment goes out (C10). */
 function saveCustomerLabel(orderId: string, label: string): void {
   void fetch(`/api/orders/${orderId}/label`, {
@@ -148,14 +161,16 @@ export function ReviewSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const payment = usePay();
+  // A loan step on its way to QIE (the loan panel has its own wallet flow): closing then would lose track of it.
+  const [loanBusy, setLoanBusy] = useState(false);
   return (
     <ResponsiveSheet
       open={request !== null}
       // While the wallet is asking, closing the sheet would not cancel the request; keep it open.
-      onOpenChange={(open) => (open || !payment.busy ? onOpenChange(open) : undefined)}
+      onOpenChange={(open) => (open || !(payment.busy || loanBusy) ? onOpenChange(open) : undefined)}
       title="Review payment"
     >
-      {request ? <ReviewBody request={request} payment={payment} /> : null}
+      {request ? <ReviewBody request={request} payment={payment} onLoanBusy={setLoanBusy} /> : null}
     </ResponsiveSheet>
   );
 }
@@ -165,11 +180,16 @@ const everySecond = (onChange: () => void) => {
   return () => clearInterval(id);
 };
 
-/** True once the quote is within the requote margin of its expiry; changes once, so the sheet re-renders once. */
+/** True once a quote is within the requote margin of its expiry (by the server's clock). */
+function priceRunOut(expiry: number, skewMs: number): boolean {
+  return expiry - Math.floor((Date.now() + skewMs) / 1000) <= PAY.requoteBeforeExpirySeconds;
+}
+
+/** `priceRunOut`, as state: changes once, so the sheet re-renders once. */
 function usePriceExpired(expiry: number | undefined, skewMs: number): boolean {
   return useSyncExternalStore(
     everySecond,
-    () => expiry !== undefined && expiry - Math.floor((Date.now() + skewMs) / 1000) <= PAY.requoteBeforeExpirySeconds,
+    () => expiry !== undefined && priceRunOut(expiry, skewMs),
     () => false,
   );
 }
@@ -192,12 +212,23 @@ function HoldCountdown({ expiry, skew, expired }: { expiry: number; skew: number
   );
 }
 
-function ReviewBody({ request, payment }: { request: ReviewRequest; payment: ReturnType<typeof usePay> }) {
+function ReviewBody({
+  request,
+  payment,
+  onLoanBusy,
+}: {
+  request: ReviewRequest;
+  payment: ReturnType<typeof usePay>;
+  onLoanBusy: (busy: boolean) => void;
+}) {
   const { address } = useConnection();
   const balances = useBalances();
   const [asset, setAsset] = useState<"QIE" | "QUSDC">("QIE");
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Borrow to pay (C11): the amount the loan is planned for (fixed when it opens) and, once it lands, its hash.
+  const [loan, setLoan] = useState<{ needQusdc: bigint; open: boolean; borrowTx: Hex | null } | null>(null);
+  const loanOpen = Boolean(loan?.open);
   // An agent selling to a walk-in customer (C10): the agent price, and a note of who it was for.
   const sale = useSaleMode();
   const [customer, setCustomer] = useState("");
@@ -248,7 +279,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
               shop: sale ? undefined : storedShop()?.handle,
             },
       ),
-    enabled: Boolean(address) && (!(sale || request.bulk) || session.signedIn),
+    enabled: Boolean(address) && (!(sale || request.bulk) || session.signedIn) && !payment.spent,
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
     // Kept as long as the price lives, so switching QIE ↔ QUSDC and back reuses it instead of re-pricing.
@@ -310,7 +341,7 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
                     : `${service.name} airtime`)}
             </p>
           </div>
-          {q ? <HoldCountdown expiry={q.expiry} skew={skew} expired={expired} /> : null}
+          {q && !loanOpen ? <HoldCountdown expiry={q.expiry} skew={skew} expired={expired} /> : null}
         </div>
 
         <dl className="space-y-2 border-t border-dashed border-border px-4 py-3.5 text-sm">
@@ -376,186 +407,230 @@ function ReviewBody({ request, payment }: { request: ReviewRequest; payment: Ret
 
       {bulk && q && "lineDetails" in q ? <BulkLines lines={(q as BulkQuote).lineDetails} /> : null}
 
-      {/* Pay with */}
-      <p className="px-1 pt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Pay with</p>
-      <div role="radiogroup" onKeyDown={radioKeys} aria-label="Pay with" className="grid grid-cols-2 gap-2">
-        {(["QIE", "QUSDC"] as const).map((option) => {
-          const active = asset === option;
-          const balance =
-            option === "QIE" ? `${formatToken(balances.qieWei, 18)} ${qieSymbol}` : `${formatToken(balances.qusdcMicro, 6)} ${qusdcSymbol}`;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
+      {loan?.open ? (
+        <LoanPanel
+          needQusdc={loan.needQusdc}
+          onBack={() => setLoan(loan.borrowTx ? { ...loan, open: false } : null)}
+          onBusyChange={onLoanBusy}
+          onBorrowed={(borrowTx) => {
+            // A top-up borrow replaces the first one on the receipt; "already enough" keeps the one we have.
+            setLoan({ ...loan, open: false, borrowTx: borrowTx ?? loan.borrowTx });
+            setAsset("QUSDC");
+            payment.reset();
+            // A loan takes a few signatures: if the QUSDC price ran out meanwhile, ask for a fresh one straight away.
+            // A price still held (or one still loading) is kept: the server allows only two live prices per bill.
+            if (q && (q.asset !== "QUSDC" || priceRunOut(q.expiry, skew))) setAttempt((n) => n + 1);
+          }}
+        />
+      ) : (
+        <>
+          {/* Pay with */}
+          <p className="px-1 pt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Pay with</p>
+          <div role="radiogroup" onKeyDown={radioKeys} aria-label="Pay with" className="grid grid-cols-2 gap-2">
+            {(["QIE", "QUSDC"] as const).map((option) => {
+              const active = asset === option;
+              const balance =
+                option === "QIE" ? `${formatToken(balances.qieWei, 18)} ${qieSymbol}` : `${formatToken(balances.qusdcMicro, 6)} ${qusdcSymbol}`;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  tabIndex={active ? 0 : -1}
+                  disabled={payment.busy}
+                  onClick={() => {
+                    setAsset(option);
+                    payment.reset();
+                  }}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-[20px] border p-3 text-left transition-colors",
+                    active ? "border-foreground bg-card ring-1 ring-foreground" : "border-border hover:bg-muted",
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
+                  <img
+                    src={option === "QIE" ? "/logos/qie-mark.png" : "/logos/qusdc.png"}
+                    alt=""
+                    className="size-8 rounded-full bg-white object-contain"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{option === "QIE" ? qieSymbol : qusdcSymbol}</span>
+                    <span className="amount block truncate text-xs text-muted-foreground">
+                      {balances.isLoading ? "…" : balance}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {loan?.borrowTx ? (
+            <p className="flex items-center gap-2 px-1 text-sm text-success-ink">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
+              <img src="/logos/qielend.png" width={16} height={16} decoding="async" alt="" className="size-4 rounded-full bg-white" />
+              Borrowed on QIELend. Now pay with {qusdcSymbol}.
+            </p>
+          ) : null}
+          {/* After a borrow, offered again only if the fresh price still leaves the wallet short. */}
+          {q && !needsSignIn && (!loan?.borrowTx || (asset === "QUSDC" && short)) ? (
+            <LoanEntry
+              needQusdc={BigInt(q.amountQusdc)}
               disabled={payment.busy}
-              onClick={() => {
-                setAsset(option);
+              onOpen={() => {
+                setLoan({ needQusdc: BigInt(q.amountQusdc), open: true, borrowTx: loan?.borrowTx ?? null });
+                // The bill will be paid in the borrowed QUSDC: price it that way while the loan is set up.
+                setAsset("QUSDC");
                 payment.reset();
               }}
-              className={cn(
-                "flex items-center gap-2.5 rounded-[20px] border p-3 text-left transition-colors",
-                active ? "border-foreground bg-card ring-1 ring-foreground" : "border-border hover:bg-muted",
-              )}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
-              <img
-                src={option === "QIE" ? "/logos/qie-mark.png" : "/logos/qusdc.png"}
-                alt=""
-                className="size-8 rounded-full bg-white object-contain"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">{option === "QIE" ? qieSymbol : qusdcSymbol}</span>
-                <span className="amount block truncate text-xs text-muted-foreground">
-                  {balances.isLoading ? "…" : balance}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+            />
+          ) : null}
 
-      {/* What could stop it */}
-      {needsSignIn ? (
-        <SignInCard compact title="Sign in to sell" body="The agent price is for your shop’s wallet. One signature, no fee." />
-      ) : failure?.code === "possible_duplicate" ? (
-        <Notice
-          tone="warning"
-          icon={AlertTriangle}
-          title={failure.line !== null ? `Line ${failure.line + 1}: bought already?` : "You just bought this"}
-        >
-          <p>
-            {failure.line !== null
-              ? `${failure.message}.`
-              : service.recipient === "none"
-                ? "You bought the same PINs in the last 24 hours."
-                : `The same amount went to this ${word} in the last 24 hours.`}{" "}
-            Pay again only if you meant to.
+          {/* What could stop it */}
+          {needsSignIn ? (
+            <SignInCard compact title="Sign in to sell" body="The agent price is for your shop’s wallet. One signature, no fee." />
+          ) : failure?.code === "possible_duplicate" ? (
+            <Notice
+              tone="warning"
+              icon={AlertTriangle}
+              title={failure.line !== null ? `Line ${failure.line + 1}: bought already?` : "You just bought this"}
+            >
+              <p>
+                {failure.line !== null
+                  ? `${failure.message}.`
+                  : service.recipient === "none"
+                    ? "You bought the same PINs in the last 24 hours."
+                    : `The same amount went to this ${word} in the last 24 hours.`}{" "}
+                Pay again only if you meant to.
+              </p>
+              <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setConfirmRepeat(true)}>
+                Pay again anyway
+              </Button>
+            </Notice>
+          ) : failure ? (
+            <Notice
+              tone="danger"
+              icon={AlertTriangle}
+              title={
+                demoLine && failure.code === "in_flight"
+                  ? "Your last gift is on its way"
+                  : `${failure.line !== null ? `Line ${failure.line + 1}: ` : ""}${failureTitle(failure.code, word)}`
+              }
+            >
+              <p>{demoLine && failure.code === "in_flight" ? "Send another once it has arrived." : `${failure.message}.`}</p>
+              {failure.line !== null && bulk?.onFixLine ? (
+                <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => bulk.onFixLine?.(failure.line!)}>
+                  Fix line {failure.line + 1}
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setAttempt((n) => n + 1)}>
+                  <RotateCw className="size-3.5" /> Try again
+                </Button>
+              )}
+            </Notice>
+          ) : short ? (
+            <Notice tone="warning" icon={Fuel} title={`Not enough ${asset === "QIE" ? qieSymbol : qusdcSymbol}`}>
+              <p>
+                You have {asset === "QIE" ? formatToken(have, 18) : formatToken(have, 6)}; this needs{" "}
+                {asset === "QIE" ? formatToken(need, 18, 3) : formatToken(need, 6, 4)}.{" "}
+                <Link href="/app/get-qie" className="font-semibold underline underline-offset-4">
+                  Get {qieSymbol}
+                </Link>
+              </p>
+            </Notice>
+          ) : noGas ? (
+            <Notice tone="warning" icon={Fuel} title={`You need a little ${qieSymbol} for the network fee`}>
+              <p>
+                Paying in {qusdcSymbol} still costs a tiny network fee in {qieSymbol}.{" "}
+                <Link href="/app/get-qie" className="font-semibold underline underline-offset-4">
+                  Get {qieSymbol}
+                </Link>
+              </p>
+            </Notice>
+          ) : null}
+
+          {sale ? (
+            <label className="block space-y-1.5 px-1">
+              <span className="text-sm font-semibold">
+                Customer <span className="font-normal text-muted-foreground">(only you see this)</span>
+              </span>
+              <Input
+                value={customer}
+                onChange={(event) => setCustomer(event.target.value.slice(0, AGENT.customerLabelMax))}
+                placeholder="A name or a note"
+                autoComplete="off"
+                disabled={payment.busy}
+              />
+            </label>
+          ) : null}
+
+          <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-ink" />
+            <span>
+              Held in the escrow on QIE until it arrives.{" "}
+              {sale
+                ? "If it doesn’t, your money comes back on its own, so you can refund your customer."
+                : "If it doesn’t, it comes back to you on its own."}
+            </span>
           </p>
-          <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setConfirmRepeat(true)}>
-            Pay again anyway
-          </Button>
-        </Notice>
-      ) : failure ? (
-        <Notice
-          tone="danger"
-          icon={AlertTriangle}
-          title={
-            demoLine && failure.code === "in_flight"
-              ? "Your last gift is on its way"
-              : `${failure.line !== null ? `Line ${failure.line + 1}: ` : ""}${failureTitle(failure.code, word)}`
-          }
-        >
-          <p>{demoLine && failure.code === "in_flight" ? "Send another once it has arrived." : `${failure.message}.`}</p>
-          {failure.line !== null && bulk?.onFixLine ? (
-            <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => bulk.onFixLine?.(failure.line!)}>
-              Fix line {failure.line + 1}
+
+          {payment.error ? <FormError className="px-1">{payment.error}</FormError> : null}
+
+          {expired ? (
+            <Button
+              size="lg"
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                payment.reset();
+                setAttempt((n) => n + 1);
+              }}
+            >
+              <RotateCw className="size-4" /> Get a new price
             </Button>
+          ) : needsApproval && q ? (
+            <div className="space-y-2">
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={payment.busy || short || noGas}
+                onClick={async () => {
+                  if (await payment.approve(q.escrow, BigInt(q.amountQusdc))) {
+                    await allowance.refetch();
+                    // Re-price only if the approval outlasted the price: a third live price for the bill is refused.
+                    if (priceRunOut(q.expiry, skew)) setAttempt((n) => n + 1);
+                  }
+                }}
+              >
+                {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
+                {`Allow ${formatToken(approvalAmount(BigInt(q.amountQusdc)), 6, 4)} ${qusdcSymbol}`}
+              </Button>
+              <StepStatus step={payment.step} />
+              <p className="text-center text-xs text-muted-foreground">
+                Step 1 of 2: let the escrow take this order’s {qusdcSymbol}. Then you pay.
+              </p>
+            </div>
           ) : (
-            <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setAttempt((n) => n + 1)}>
-              <RotateCw className="size-3.5" /> Try again
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={!q || payment.busy || short || noGas || Boolean(failure)}
+              onClick={() => {
+                if (!q) return;
+                const note = customer.trim();
+                const borrowTx = asset === "QUSDC" ? loan?.borrowTx : null;
+                void payment.pay(q, () => {
+                  if (note && q.agent) saveCustomerLabel(q.orderId, note);
+                  if (borrowTx) attachLoan(q.orderId, borrowTx);
+                });
+              }}
+            >
+              {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
+              {`Pay ${nairaText}`}
             </Button>
           )}
-        </Notice>
-      ) : short ? (
-        <Notice tone="warning" icon={Fuel} title={`Not enough ${asset === "QIE" ? qieSymbol : qusdcSymbol}`}>
-          <p>
-            You have {asset === "QIE" ? formatToken(have, 18) : formatToken(have, 6)}; this needs{" "}
-            {asset === "QIE" ? formatToken(need, 18, 3) : formatToken(need, 6, 4)}.{" "}
-            <Link href="/app/get-qie" className="font-semibold underline underline-offset-4">
-              Get {qieSymbol}
-            </Link>
-          </p>
-        </Notice>
-      ) : noGas ? (
-        <Notice tone="warning" icon={Fuel} title={`You need a little ${qieSymbol} for the network fee`}>
-          <p>
-            Paying in {qusdcSymbol} still costs a tiny network fee in {qieSymbol}.{" "}
-            <Link href="/app/get-qie" className="font-semibold underline underline-offset-4">
-              Get {qieSymbol}
-            </Link>
-          </p>
-        </Notice>
-      ) : null}
-
-      {sale ? (
-        <label className="block space-y-1.5 px-1">
-          <span className="text-sm font-semibold">
-            Customer <span className="font-normal text-muted-foreground">(only you see this)</span>
-          </span>
-          <Input
-            value={customer}
-            onChange={(event) => setCustomer(event.target.value.slice(0, AGENT.customerLabelMax))}
-            placeholder="A name or a note"
-            autoComplete="off"
-            disabled={payment.busy}
-          />
-        </label>
-      ) : null}
-
-      <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-ink" />
-        <span>
-          Held in the escrow on QIE until it arrives.{" "}
-          {sale
-            ? "If it doesn’t, your money comes back on its own, so you can refund your customer."
-            : "If it doesn’t, it comes back to you on its own."}
-        </span>
-      </p>
-
-      {payment.error ? <FormError className="px-1">{payment.error}</FormError> : null}
-
-      {expired ? (
-        <Button
-          size="lg"
-          variant="outline"
-          className="w-full"
-          onClick={() => {
-            payment.reset();
-            setAttempt((n) => n + 1);
-          }}
-        >
-          <RotateCw className="size-4" /> Get a new price
-        </Button>
-      ) : needsApproval && q ? (
-        <div className="space-y-2">
-          <Button
-            size="lg"
-            className="w-full"
-            disabled={payment.busy || short || noGas}
-            onClick={async () => {
-              if (await payment.approve(q.escrow, BigInt(q.amountQusdc))) {
-                await allowance.refetch();
-                setAttempt((n) => n + 1);
-              }
-            }}
-          >
-            {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            {`Allow ${formatToken(approvalAmount(BigInt(q.amountQusdc)), 6, 4)} ${qusdcSymbol}`}
-          </Button>
-          <StepStatus step={payment.step} />
-          <p className="text-center text-xs text-muted-foreground">
-            Step 1 of 2: let the escrow take this order’s {qusdcSymbol}. Then you pay.
-          </p>
-        </div>
-      ) : (
-        <Button
-          size="lg"
-          className="w-full"
-          disabled={!q || payment.busy || short || noGas || Boolean(failure)}
-          onClick={() => {
-            if (!q) return;
-            const note = customer.trim();
-            void payment.pay(q, note && q.agent ? () => saveCustomerLabel(q.orderId, note) : undefined);
-          }}
-        >
-          {payment.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-          {`Pay ${nairaText}`}
-        </Button>
+          {!needsApproval || !q ? <StepStatus step={payment.step} /> : null}
+        </>
       )}
-      {!needsApproval || !q ? <StepStatus step={payment.step} /> : null}
     </div>
   );
 }

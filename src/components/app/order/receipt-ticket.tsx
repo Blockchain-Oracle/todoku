@@ -105,6 +105,9 @@ export function ReceiptTicket({
           </Field>
           <Field label="Paid with" align="right">
             {paidWith}
+            {view.loan ? (
+              <span className="block text-xs font-normal text-muted-foreground">Borrowed on QIELend</span>
+            ) : null}
           </Field>
           {view.sale ? (
             <Field label="Sold by">
@@ -146,6 +149,7 @@ export function ReceiptTicket({
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             {view.tx.pay ? <TxLink href={view.tx.pay} label="Payment" /> : null}
+            {view.loan ? <TxLink href={view.loan.txUrl} label="Loan" /> : null}
             {view.tx.settle && settlement(view) ? (
               <TxLink href={view.tx.settle} label={SETTLEMENT_LABEL[settlement(view)!]} />
             ) : null}

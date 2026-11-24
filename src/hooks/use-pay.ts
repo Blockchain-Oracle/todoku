@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { type Address, type Hex, encodeFunctionData, erc20Abi } from "viem";
 
 import { PAY } from "@/config/constants";
@@ -56,6 +56,9 @@ export function usePay() {
   const queryClient = useQueryClient();
   // One payment at a time, even if Pay is tapped twice before the button disables.
   const inFlight = useRef(false);
+  // Set once a payment has gone out: the sheet stops asking for prices (the spent one is removed from the cache, and
+  // an open sheet would otherwise ask again at once, leaving a stray price behind).
+  const [spent, setSpent] = useState(false);
 
   const pay = useCallback(
     async (quote: Quote, afterHash?: (hash: Hex) => void): Promise<boolean> => {
@@ -65,6 +68,7 @@ export function usePay() {
         const onHash = (hash: Hex) => {
           postTxHash(quote.orderId, hash);
           afterHash?.(hash);
+          setSpent(true);
           // This price is spent; never show it again.
           queryClient.removeQueries({ queryKey: ["quote"] });
           // A bulk sale opens its batch page: a status per line.
@@ -107,5 +111,5 @@ export function usePay() {
     [queryClient, send],
   );
 
-  return { pay, approve, step, error, busy, reset };
+  return { pay, approve, step, error, busy, reset, spent };
 }

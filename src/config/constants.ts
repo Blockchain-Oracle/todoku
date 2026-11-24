@@ -346,6 +346,37 @@ export const DEMO_LINE = {
   ] as const,
 } as const;
 
+// ── Borrow to pay on QIELend (C11, S11) ─────────────────────────────────────────────────────────
+export const LOAN = {
+  /**
+   * Health the plan aims for when it works out how much QIE to supply: (collateral × collateral factor) over what is
+   * owed. QIELend can liquidate under 1; at 2 the QIE price can halve before that happens.
+   */
+  targetHealth: 2,
+  /** A plan that would leave the loan under this health is refused. */
+  minHealth: 1.5,
+  /** Health shown when the wallet's other collateral would cover the loan even if QIE went to zero. */
+  healthCap: 99,
+  /** Borrow this much more than the bill needs (basis points), so a re-priced quote still fits. */
+  borrowBufferBps: 100,
+  /** Borrowed QUSDC is rounded up to this many micro-QUSDC (0.01 QUSDC). */
+  borrowStepMicro: 10_000n,
+  /** Supplied QIE is rounded up to this many wei (0.01 QIE). */
+  supplyStepWei: 10_000_000_000_000_000n,
+  /** The QIE price QIELend uses counts as stale after this many seconds (its feed has been seen 10 h old). */
+  staleFeedSeconds: 3_600,
+  /** QIE left in the wallet for the network fees of the loan steps and the payment, in wei (0.05 QIE). */
+  gasReserveWei: 50_000_000_000_000_000n,
+  /** QIELend's rate model (WhitePaperInterestRateModel.blocksPerYear, read 2026-11-24): APR = rate per block × this. */
+  blocksPerYear: 8_520_000,
+  /** Market reads (price, pool, rate, pauses) are cached this long on the server. */
+  marketCacheSeconds: 30,
+  /** QIELend's own app: the loan's health lives at /portfolio, repaying at /repay. */
+  appUrl: "https://www.qielend.qie.digital",
+  /** A borrow can be attached to an order when it landed at most this long before the order was quoted. */
+  attachWindowSeconds: 7_200,
+} as const;
+
 // ── Links ────────────────────────────────────────────────────────────────────────────────────────
 export const LINKS = {
   /** Pay-for-me links expire after this many hours (C16). */

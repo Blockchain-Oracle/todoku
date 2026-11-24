@@ -12,6 +12,7 @@ import type { RewardsSummary } from "@/server/rewards";
 import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
 import type { AgentDashboard, AgentProfile, Qualification, SaleItem, ShopReceipts } from "@/server/agents";
 import type { DropDetail, DropListItem, DropPublic } from "@/server/drops";
+import type { LoanPlan } from "@/server/lend";
 
 /**
  * Query keys and fetchers in one place (plan: lib/query-keys.ts via queryOptions). Stale times follow the plan:
@@ -295,3 +296,21 @@ export const dropClaimQuery = (id: string, wallet: string | undefined) =>
     enabled: Boolean(wallet),
   });
 
+
+// ── Borrow to pay (C11) ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * What borrowing `needQusdc` on QIELend takes for this wallet. Asked when the loan sheet opens and again after every
+ * step the wallet signs (the chain moves, not the server). Kept fresh while open: the price and pool change.
+ */
+export const loanQuery = (address: string | undefined, needQusdc: bigint | undefined, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["loan", address?.toLowerCase(), needQusdc?.toString()],
+    queryFn: () => getJson<LoanPlan>(`/api/loan?address=${address}&need=${needQusdc}`),
+    enabled: enabled && Boolean(address) && needQusdc !== undefined,
+    // A re-priced bill moves the amount a little: keep showing the last answer while the new one loads.
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });

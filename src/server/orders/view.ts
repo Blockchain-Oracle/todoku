@@ -82,6 +82,8 @@ export interface OrderView {
   viaShop: { shopName: string; handle: string } | null;
   /** A drop claim (C13): the payer is the drop's funder; the receipt reads as a gift from that drop. */
   drop: { id: string; title: string } | null;
+  /** Paid with QUSDC borrowed on QIELend against the payer's QIE (C11): what was borrowed and its transaction. */
+  loan: { amountQusdc: string; txUrl: string } | null;
   tx: { pay: string | null; settle: string | null };
   events: { status: string; at: string }[];
 }
@@ -154,6 +156,10 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     sale: order.agentId && shop ? shop : null,
     viaShop: !order.agentId && order.viaShop && shop ? { shopName: shop.shopName, handle: shop.handle } : null,
     drop: order.dropId ? { id: order.dropId, title: (order.terms as { drop?: { title?: string } }).drop?.title ?? "A drop" } : null,
+    loan:
+      order.loanTxHash && order.loanAmountQusdc !== null
+        ? { amountQusdc: order.loanAmountQusdc.toString(), txUrl: explorerTxUrl(network, order.loanTxHash) }
+        : null,
     tx: {
       pay: order.payTxHash ? explorerTxUrl(network, order.payTxHash) : null,
       settle: order.settledTxHash ? explorerTxUrl(network, order.settledTxHash) : null,

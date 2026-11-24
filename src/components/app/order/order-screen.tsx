@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Check, Copy, Gift, Hourglass, RotateCw, Share2, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Gift, HeartPulse, Hourglass, RotateCw, Share2, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { encodeFunctionData, type Hex } from "viem";
@@ -9,6 +9,7 @@ import { encodeFunctionData, type Hex } from "viem";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormError } from "@/components/ui/form-error";
+import { LOAN } from "@/config/constants";
 import { useConnection } from "@/hooks/use-connection";
 import { useCopy } from "@/hooks/use-copy";
 import { useNow } from "@/hooks/use-now";
@@ -92,6 +93,8 @@ export function OrderScreen({ id }: { id: string }) {
       <TokenCard view={view} />
 
       {finished ? <FinishedTop view={view} /> : <ProgressTop view={view} />}
+
+      {view.loan ? <LoanCard view={view} loan={view.loan} /> : null}
 
       <SaleCard view={view} />
 
@@ -194,6 +197,46 @@ function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"
         </a>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Paid with a QIE-backed loan (C11): what was borrowed, and for the wallet that owes it, where to watch the loan's
+ * health and repay it on QIELend (QIELend's own app; Todoku never holds the loan).
+ */
+function LoanCard({ view, loan }: { view: OrderView; loan: NonNullable<OrderView["loan"]> }) {
+  const { address } = useConnection();
+  const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
+  return (
+    <section aria-label="Loan" className="rounded-[24px] border border-border bg-card p-4">
+      <div className="flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element -- local logo */}
+        <img width={40} height={40} decoding="async" src="/logos/qielend.png" alt="" className="size-10 shrink-0 rounded-full bg-white object-contain" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Paid with a QIE-backed loan</p>
+          <p className="amount text-sm text-muted-foreground">
+            {formatToken(BigInt(loan.amountQusdc), 6, 2)} {qusdcSymbol} borrowed on QIELend
+          </p>
+        </div>
+        <a href={loan.txUrl} target="_blank" rel="noreferrer" aria-label="See the loan on the explorer" className="hit-44 shrink-0">
+          <ArrowUpRight className="size-4" />
+        </a>
+      </div>
+      {isPayer ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button asChild variant="outline" size="sm">
+            <a href={`${LOAN.appUrl}/portfolio`} target="_blank" rel="noreferrer">
+              <HeartPulse className="size-3.5" /> Loan health <ArrowUpRight className="size-3.5" />
+            </a>
+          </Button>
+          <Button asChild variant="secondary" size="sm">
+            <a href={`${LOAN.appUrl}/repay`} target="_blank" rel="noreferrer">
+              Repay on QIELend <ArrowUpRight className="size-3.5" />
+            </a>
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

@@ -78,6 +78,13 @@
       "when": 1795472563678,
       "tag": "0010_tearful_pete_wisdom",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795498781239,
+      "tag": "0011_numerous_anthem",
+      "breakpoints": true
     }
   ]
 }

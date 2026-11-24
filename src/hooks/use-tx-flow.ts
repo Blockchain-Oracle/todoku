@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { BaseError, type Hex, decodeErrorResult } from "viem";
+import { BaseError, type Hex, type TransactionReceipt, decodeErrorResult } from "viem";
 import { usePublicClient, useSendTransaction } from "wagmi";
 
 import { useConnection } from "@/hooks/use-connection";
@@ -14,6 +14,10 @@ import { appChain } from "@/lib/network";
  * Plan's write flow: simulate with the real payer address first (a call that would fail never reaches the wallet),
  * gas limit at 1.2× the estimate, write, hand the hash over at once, then wait for the receipt.
  * Errors are turned into plain words; raw RPC messages never reach the screen.
+ *
+ * Contracts that report failure through return codes instead of reverting (QIELend, a Compound fork) pass
+ * `precheck` (a simulation whose answer must be "ok", run before the wallet opens) and `check` (reads the receipt's
+ * events: a mined transaction can still have done nothing). Each returns null when fine, or the words to show.
  */
 
 export type TxStep = "idle" | "checking" | "wallet" | "confirming" | "done" | "error";
@@ -67,17 +71,31 @@ export function useTxFlow() {
   const { sendTransactionAsync } = useSendTransaction();
   const [step, setStep] = useState<TxStep>("idle");
   const [error, setError] = useState<string | null>(null);
+  // Sent by the wallet, but its receipt couldn't be read (a slow node, a timeout): it may still land, so callers that
+  // would otherwise offer the same action again wait for this hash instead.
+  const [unconfirmed, setUnconfirmed] = useState<Hex | null>(null);
 
   const send = useCallback(
     async (
       tx: { to: Hex; data?: Hex; value?: bigint },
-      options: { onHash?: (hash: Hex) => void | Promise<void> } = {},
+      options: {
+        onHash?: (hash: Hex) => void | Promise<void>;
+        precheck?: () => Promise<string | null>;
+        check?: (receipt: TransactionReceipt) => string | null;
+      } = {},
     ): Promise<Hex | null> => {
       setError(null);
+      setUnconfirmed(null);
       let sent: Hex | null = null;
       try {
         if (!client || !address) throw new Error("Wallet not connected");
         setStep("checking");
+        const refused = await options.precheck?.();
+        if (refused) {
+          setError(refused);
+          setStep("error");
+          return null;
+        }
         const estimate = await client.estimateGas({ account: address, ...tx });
         setStep("wallet");
         const hash = await sendTransactionAsync({
@@ -90,15 +108,19 @@ export function useTxFlow() {
         await options.onHash?.(hash);
         const receipt = await client.waitForTransactionReceipt({ hash, pollingInterval: CHAIN.receiptPollMs });
         if (receipt.status !== "success") throw new Error("reverted");
+        const problem = options.check?.(receipt);
+        if (problem) {
+          setError(problem);
+          setStep("error");
+          return null;
+        }
         setStep("done");
         return hash;
       } catch (e) {
         // Once the wallet has sent it, it may still land: never tell people nothing was taken.
-        setError(
-          sent && !String((e as Error)?.message).includes("reverted")
-            ? "Sent to QIE but not confirmed yet. Check your wallet’s activity before trying again."
-            : txErrorCopy(e),
-        );
+        const pending = sent !== null && !String((e as Error)?.message).includes("reverted");
+        if (pending) setUnconfirmed(sent);
+        setError(pending ? "Sent to QIE but not confirmed yet. Check your wallet’s activity before trying again." : txErrorCopy(e));
         setStep("error");
         return null;
       }
@@ -109,9 +131,10 @@ export function useTxFlow() {
   const reset = useCallback(() => {
     setStep("idle");
     setError(null);
+    setUnconfirmed(null);
   }, []);
 
-  return { send, step, error, busy: step === "checking" || step === "wallet" || step === "confirming", reset };
+  return { send, step, error, unconfirmed, busy: step === "checking" || step === "wallet" || step === "confirming", reset };
 }
 
 export function stepLabel(step: TxStep, idle: string): string {

@@ -137,6 +137,9 @@ export const orders = pgTable(
 
     asset: text("asset"),
     payTxHash: text("pay_tx_hash"),
+    /** Borrow to pay (C11): the QIELend borrow that funded this payment, and what it borrowed (micro-QUSDC). */
+    loanTxHash: text("loan_tx_hash"),
+    loanAmountQusdc: bigint("loan_amount_qusdc", { mode: "bigint" }),
     qieSpentWei: numeric("qie_spent_wei", { precision: 38, scale: 0 }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),

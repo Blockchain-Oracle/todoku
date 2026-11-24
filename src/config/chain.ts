@@ -95,6 +95,8 @@ export const QIE_CONTRACTS = {
   qieLendComptroller: "0x69a31E3D361C69B37463aa67Ef93067dC760fBD4",
   qieLendQWqie: "0x25A9bD97C90161A622a75A4Fd87ea0e7507324CA",
   qieLendQQusdc: "0x3EcD3b3fa22Cc251301BA78F4Ba014f78B6FE542",
+  /** QIELend's price oracle (comptroller.oracle()); reads the QIE/USDT feed below. */
+  qieLendOracle: "0x02D1D90247C030Cb69c6Db90e0d891d710c215E0",
   /** QIE Oracle QIE/USDT AggregatorV3 feed (single owner; can be hours stale). */
   qieUsdtFeed: "0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17",
   /** QIE ID contracts. */
