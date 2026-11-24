@@ -120,6 +120,13 @@
       "when": 1795523628938,
       "tag": "0016_wandering_reaper",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795529613870,
+      "tag": "0017_thin_phalanx",
+      "breakpoints": true
     }
   ]
 }

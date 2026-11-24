@@ -14,7 +14,9 @@ export type BillCardStage =
   | "delivered"
   | "refunding"
   | "refunded"
-  | "expired";
+  | "expired"
+  /** The asker cancelled the pay link before anyone paid. */
+  | "cancelled";
 
 export interface BillCard {
   kind: "bill_card";
@@ -53,7 +55,7 @@ export interface BillCard {
  */
 export const EDIT_KEY_META = "todoku/editKey";
 
-export const FINISHED_STAGES: ReadonlySet<BillCardStage> = new Set(["delivered", "refunded", "expired"]);
+export const FINISHED_STAGES: ReadonlySet<BillCardStage> = new Set(["delivered", "refunded", "expired", "cancelled"]);
 
 /** An order's status as a card stage (`wallet` is for a quote not paid yet). */
 export function stageForOrder(status: string): BillCardStage {

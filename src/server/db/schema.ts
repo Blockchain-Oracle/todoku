@@ -580,6 +580,8 @@ export const payLinks = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     /** Set when the asker edited the bill (the agent card's Edit): the link that took this one's place. */
     replacedBy: text("replaced_by"),
+    /** Set when the asker cancelled the link before anyone paid (the agent card's Cancel). */
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   },
   (t) => [index("pay_links_requester_idx").on(t.requester, t.createdAt)],
 );

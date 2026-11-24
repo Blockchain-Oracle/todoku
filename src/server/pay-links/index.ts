@@ -33,6 +33,8 @@ export interface PayLinkView {
   status: "open" | "paid" | "expired";
   /** The link that replaced this one when the asker edited the bill. */
   replacedBy: string | null;
+  /** The asker cancelled it before anyone paid (its status is then "expired"). */
+  cancelled: boolean;
   /** An earlier payment was refunded, so the link is open again. */
   refundedBefore: boolean;
   /** The payment that settled it (its receipt is public). */
@@ -114,6 +116,7 @@ export async function payLinkView(id: string): Promise<PayLinkView | null> {
     expiresAt: link.expiresAt.toISOString(),
     status: paid ? "paid" : expired ? "expired" : "open",
     replacedBy: link.replacedBy ?? null,
+    cancelled: Boolean(link.cancelledAt) && !paid,
     refundedBefore: Boolean(refunded),
     payment: paid
       ? {
@@ -170,29 +173,43 @@ export async function replacePayLink(
   const fresh = await createPayLink(line, link.requester ? getAddress(link.requester) : null);
 
   try {
-    await db().transaction(async (tx) => {
-      const [locked] = await tx.select({ expiresAt: payLinks.expiresAt }).from(payLinks).where(eq(payLinks.id, id)).for("update");
-      if (!locked || locked.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has closed");
-      const graceCutoff = new Date(Date.now() - QUOTE.expiryGraceSeconds * 1000);
-      const [busy] = await tx
-        .select({ id: orders.id })
-        .from(orders)
-        .where(
-          and(
-            eq(orders.payLinkId, id),
-            or(
-              and(eq(orders.status, "quoted"), gt(orders.quoteExpiresAt, graceCutoff)),
-              notInArray(orders.status, ["quoted", "expired", "refunded", "reclaimed", "failed"]),
-            ),
-          ),
-        )
-        .limit(1);
-      if (busy) throw new QuoteError("link_closed", "Someone is paying this right now. Wait for them to finish.");
-      await tx.update(payLinks).set({ expiresAt: new Date(), replacedBy: fresh.id }).where(eq(payLinks.id, id));
-    });
+    await closeIfNobodyPaying(id, { replacedBy: fresh.id });
   } catch (error) {
     await db().update(payLinks).set({ expiresAt: new Date() }).where(eq(payLinks.id, fresh.id));
     throw error;
   }
   return fresh;
+}
+
+/**
+ * Closes an open pay link under its row lock, only if nobody holds a price for it or has a payment on the way
+ * (counting the grace a late payment still gets). Used by Edit (with the replacement) and Cancel.
+ */
+async function closeIfNobodyPaying(id: string, mark: { replacedBy: string } | { cancelledAt: Date }): Promise<void> {
+  await db().transaction(async (tx) => {
+    const [locked] = await tx.select({ expiresAt: payLinks.expiresAt }).from(payLinks).where(eq(payLinks.id, id)).for("update");
+    if (!locked || locked.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has closed");
+    const graceCutoff = new Date(Date.now() - QUOTE.expiryGraceSeconds * 1000);
+    const [busy] = await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.payLinkId, id),
+          or(
+            and(eq(orders.status, "quoted"), gt(orders.quoteExpiresAt, graceCutoff)),
+            notInArray(orders.status, ["quoted", "expired", "refunded", "reclaimed", "failed"]),
+          ),
+        ),
+      )
+      .limit(1);
+    if (busy) throw new QuoteError("link_closed", "Someone is paying this right now. Wait for them to finish.");
+    await tx.update(payLinks).set({ expiresAt: new Date(), ...mark }).where(eq(payLinks.id, id));
+  });
+}
+
+/** The asker cancels a link nobody has paid (the in-chat card's Cancel, or asking the assistant): it can't be paid after. */
+export async function cancelPayLink(id: string): Promise<void> {
+  await payLinkLine(id); // still open and unpaid, with a clear reason if not
+  await closeIfNobodyPaying(id, { cancelledAt: new Date() });
 }

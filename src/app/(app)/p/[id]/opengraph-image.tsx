@@ -34,7 +34,7 @@ export default async function PayLinkImage({ params }: { params: Promise<{ id: s
     ? view.status === "paid"
       ? { label: "Paid", tone: "success" }
       : view.status === "expired"
-        ? { label: "Expired", tone: "muted" }
+        ? { label: view.cancelled ? "Cancelled" : "Expired", tone: "muted" }
         : { label: "Pay with QIE", tone: "open" }
     : null;
   const chip =

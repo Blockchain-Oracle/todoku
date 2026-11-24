@@ -655,6 +655,7 @@ const PAID_LINK_STATUSES_EXCLUDED = ["quoted", "awaiting_payment", "expired", "r
 export async function payLinkLine(id: string): Promise<QuoteLine> {
   const [link] = await db().select().from(payLinks).where(eq(payLinks.id, id)).limit(1);
   if (!link) throw new QuoteError("link_closed", "This pay link doesn’t exist");
+  if (link.cancelledAt) throw new QuoteError("link_closed", "The person who asked cancelled this pay link");
   if (link.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has expired");
   const [paid] = await db()
     .select({ id: orders.id })

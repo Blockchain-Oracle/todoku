@@ -20,7 +20,7 @@ import { orderHistory } from "@/server/orders/history";
 import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
 import { orderById, transitionOrder } from "@/server/orders/transition";
 import { orderView } from "@/server/orders/view";
-import { createPayLink, payLinkView, replacePayLink } from "@/server/pay-links";
+import { cancelPayLink, createPayLink, payLinkView, replacePayLink } from "@/server/pay-links";
 import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { rateLimit } from "@/server/rate-limit";
@@ -40,6 +40,7 @@ const INSTRUCTIONS = [
   "Flow: list_services (pick a service; pass serviceId to see its plans) → verify_recipient (meters, smartcards and JAMB profiles: the holder's name, the minimum, what's due) → quote → order_status.",
   "quote returns a pay link for a person to open and pay. To pay from a wallet you control, pass `payer`: you get the unsigned transaction(s) to sign within the quote's lifetime instead.",
   "Hosts that draw MCP Apps show quote and order_status as a Todoku card (QR code, Open to pay, live progress to Delivered, and Edit to change the amount, number or plan before anyone pays); when it shows, point the person to it instead of repeating the link.",
+  "To call off a pay link nobody has paid, use cancel_bill (or the card's Cancel).",
   "Signing in is optional. my_orders and my_recipients (and quote with savedRecipientId) ask the person to connect Todoku with their wallet first; after that, pay links are made in their name. A sign-in never moves money.",
   "Never ask anyone for a private key. Amounts are in naira.",
 ].join("\n\n");
@@ -90,7 +91,10 @@ export const PERSONAL_TOOLS: ReadonlySet<string> = new Set(["my_orders", "my_rec
 
 export function needsSignIn(tool: string, args: unknown): boolean {
   if (PERSONAL_TOOLS.has(tool)) return true;
-  return tool === "quote" && typeof (args as { savedRecipientId?: unknown } | null)?.savedRecipientId === "string";
+  const a = args as { savedRecipientId?: unknown; editKey?: unknown } | null;
+  if (tool === "quote") return typeof a?.savedRecipientId === "string";
+  // Without the card's key, cancelling needs the wallet that asked for the link.
+  return tool === "cancel_bill" && typeof a?.editKey !== "string";
 }
 
 /**
@@ -446,6 +450,40 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
         const view = await payLinkView(fresh.id);
         if (!view) return failure("Something went wrong on Todoku's side. Try again in a moment.");
         return cardResult(cardFromPayLink(view), { replaced: input.payLinkId }, editKeyFor(fresh.id));
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "cancel_bill",
+    {
+      title: "Cancel a pay link",
+      description:
+        "Call off a pay link nobody has paid, so it can't be paid. Allowed for whoever made it: the Todoku card (its Cancel button) or the signed-in wallet that asked for it. Refused once it's paid or while someone is paying.",
+      inputSchema: z.object({
+        payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/),
+        editKey: z.string().max(64).optional().describe("Sent by the card; agents leave it out and sign in instead"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      _meta: CARD_META,
+    },
+    async ({ payLinkId, editKey }) => {
+      const caller = signedIn ? `wallet:${signedIn.toLowerCase()}` : ip;
+      if (!rateLimit(`mcp-quote:${caller}`, MCP.quotesPerMinute, 60_000).ok) return failure("rate_limited: wait a minute");
+      try {
+        const view = await payLinkView(payLinkId);
+        if (!view) return failure("not_found: no such pay link");
+        const byKey = Boolean(editKey && editKeyMatches(payLinkId, editKey));
+        const byWallet = Boolean(signedIn && view.requester && view.requester.toLowerCase() === signedIn.toLowerCase());
+        if (!byKey && !byWallet) {
+          return failure("forbidden: only whoever made this pay link can cancel it (the card's Cancel, or the wallet that asked for it)");
+        }
+        if (view.cancelled) return cardResult(cardFromPayLink(view));
+        await cancelPayLink(payLinkId);
+        const after = await payLinkView(payLinkId);
+        return after ? cardResult(cardFromPayLink(after)) : failure("not_found: no such pay link");
       } catch (error) {
         return failureFor(error);
       }

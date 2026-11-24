@@ -67,6 +67,9 @@ export function cardFromPayLink(view: PayLinkView): BillCard {
       finished: FINISHED_STAGES.has(stage),
     };
   }
+  if (view.cancelled) {
+    return { ...base, stage: "cancelled", status: "Cancelled", detail: "Nobody can pay it now", orderId: null, receiptUrl: null, finished: true };
+  }
   if (view.status === "expired") {
     const detail = view.replacedBy ? "Replaced by an edited link" : "Ask for a new one";
     return { ...base, stage: "expired", status: view.replacedBy ? "Link replaced" : "Link expired", detail, orderId: null, receiptUrl: null, finished: true };

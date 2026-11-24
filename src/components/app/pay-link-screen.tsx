@@ -81,7 +81,9 @@ export function PayLinkScreen({ initial }: { initial: PayLinkView }) {
           </Button>
         </section>
       ) : view.status === "expired" ? (
-        <p className="rounded-[22px] bg-muted px-4 py-3 text-center text-sm text-muted-foreground">This link has expired. Ask for a new one.</p>
+        <p className="rounded-[22px] bg-muted px-4 py-3 text-center text-sm text-muted-foreground">
+          {view.cancelled ? "The person who asked cancelled this link. Nothing to pay." : "This link has expired. Ask for a new one."}
+        </p>
       ) : service ? (
         <Button
           size="lg"
@@ -112,7 +114,7 @@ function StatusChip({ view, now }: { view: PayLinkView; now: number }) {
       )}
     >
       <Clock3 className="size-3" aria-hidden />
-      {view.status === "open" ? (now === 0 ? "Open" : hoursLeft(view.expiresAt, now)) : "Expired"}
+      {view.status === "open" ? (now === 0 ? "Open" : hoursLeft(view.expiresAt, now)) : view.cancelled ? "Cancelled" : "Expired"}
     </span>
   );
 }
