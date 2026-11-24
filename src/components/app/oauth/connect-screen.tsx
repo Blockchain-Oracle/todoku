@@ -14,7 +14,7 @@ import { txErrorCopy } from "@/hooks/use-tx-flow";
 import { cn } from "@/lib/utils";
 
 /**
- * Connect an AI app (S13b). Laid out after Supabase's OAuth Consent Card (21st.dev): the two marks joined by a line,
+ * Connect an AI app: the two marks joined by a line,
  * who is asking, where you go back to, which wallet, then Allow or Deny. Allowing is one wallet signature on a
  * message Todoku wrote for this request alone; it moves nothing.
  */

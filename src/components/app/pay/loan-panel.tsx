@@ -375,7 +375,7 @@ export function LoanPanel({
 const GAUGE = { from: 1, to: 2.5 };
 const gaugePct = (health: number) => Math.min(100, Math.max(0, ((health - GAUGE.from) / (GAUGE.to - GAUGE.from)) * 100));
 
-/** Health after borrowing on designali's ring gauge (21st.dev): red under the safety line, amber under 1.8, green above. */
+/** Health after borrowing on a ring gauge: red under the safety line, amber under 1.8, green above. */
 function HealthGauge({ value }: { value: number }) {
   return (
     <div className="relative size-16" role="img" aria-label={`Health after borrowing ${value.toFixed(2)}`}>

@@ -81,7 +81,7 @@ const lineKey = (k: { recipientHash: string; serviceId: string; amountLocal: num
   `${k.recipientHash}|${k.serviceId}|${Number(k.amountLocal).toFixed(2)}`;
 
 /**
- * Refuse to take money the provider float cannot cover (AbaPay's empty float caused 201 refunds). The payer's own
+ * Refuse to take money the provider float cannot cover. The payer's own
  * live quotes for the very lines being asked again (QIE ↔ QUSDC switched on the review sheet) are the same purchase,
  * so they aren't reserved twice.
  */

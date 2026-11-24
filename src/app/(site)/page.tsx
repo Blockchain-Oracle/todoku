@@ -9,7 +9,7 @@ import { HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components
 import { Moments } from "@/components/landing/moments";
 import { PayWindow } from "@/components/landing/pay-window";
 import { BuiltOnQie, Drops, Faq, How, RecordSection, Rewards, Shops, Statement } from "@/components/landing/sections";
-import { FluxPayStats } from "@/components/ui/fluxpay";
+import { PayHeroStats } from "@/components/ui/pay-hero";
 import { SCORECARD } from "@/config/constants";
 import { SERVICES, serviceById } from "@/config/services";
 import { formatDuration, formatNaira } from "@/lib/format";
@@ -20,7 +20,7 @@ import { scorecard } from "@/server/scorecard";
 
 
 /**
- * The landing page (S15; tasteskill 2.5 software plan, ui-revamp.md): the hero says what Todoku is and shows a bill
+ * The landing page: the hero says what Todoku is and shows a bill
  * going through; then the product itself in a window, how the money moves, the promise, the ways in for shops and
  * groups, the public record, QIE back, the QIE parts, and the questions. Every section is one screen at 1440x900.
  * The words render at once; today's price, the scorecard and the bills that just finished stream in, and if the
@@ -59,7 +59,7 @@ async function LiveStats() {
   await connection();
   const s = await scorecard().catch(() => null);
   return (
-    <FluxPayStats
+    <PayHeroStats
       stats={heroStats({
         billers: BILLERS,
         deliveredRate: s?.totals.deliveredRate ?? null,
@@ -142,7 +142,7 @@ async function LiveRecord() {
 export default function Landing() {
   return (
     <>
-      {/* The hero enters once on load (tasteskill motion: html.m-enter marks a page whose hero plays its entrance). */}
+      {/* The hero enters once on load (html.m-enter marks a page whose hero plays its entrance). */}
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('m-enter')" }} />
       <Hero
         badge={

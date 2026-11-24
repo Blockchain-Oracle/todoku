@@ -2,7 +2,7 @@ import { type Chain, defineChain } from "viem";
 
 /**
  * QIE networks and the QIE contracts and APIs Todoku integrates with.
- * Mainnet values: context/build/qie-integration.md (read live 2026-11-20). Testnet values: context/01-qie-chain/
+ * Mainnet values read live from the chain on 2026-11-20. Testnet values:
  * network-config.md and live probes on 2026-11-20 (rpc4 and rpc5 answered; rpc1, rpc2 and rpc6 timed out).
  *
  * Development and staging run on testnet (chain 1983); production and the submission run on mainnet (chain 1990).

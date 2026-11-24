@@ -46,8 +46,7 @@ import { Field, SalesChart, SaleRow, ShopSettingsSheet } from "./agent-parts";
 /**
  * Sell for others (C10). Not an agent yet: what it takes (a verified QIE ID or a paid .qie name) and a short
  * application. An agent: the shop, New sale and Bulk sale, what the wallet can still sell, today by Lagos day, the
- * last two weeks, recent sales, CSV, and the storefront link. After RevenueCat's overview (Refero 2a3d861b: KPI
- * tiles, then recent transactions) and Gumroad's (23cbaf08: the chart, then the tables).
+ * last two weeks, recent sales, CSV, and the storefront link: figures first, then the chart and the tables.
  */
 
 export function AgentScreen() {

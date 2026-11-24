@@ -1,11 +1,13 @@
 "use client";
 
-import { BadgeCheck, ExternalLink, Gem, Laptop, LogOut, Moon, Sun } from "lucide-react";
+import { BadgeCheck, BookOpen, ChevronRight, ExternalLink, Gauge, Gem, Laptop, LogOut, Moon, ShieldCheck, Sun, Wrench } from "lucide-react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 import { useDisconnect } from "wagmi";
 
 import { useConnection } from "@/hooks/use-connection";
+import { useWalletSession } from "@/hooks/use-wallet-session";
 import { LIMITS } from "@/config/constants";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,8 +47,35 @@ export function AccountScreen() {
           </Button>
         </section>
       )}
+      <HelpCard />
       <ThemeCard />
     </div>
+  );
+}
+
+/** Where to read more, from inside the app: the docs, how the money moves, the public record; ops for operators. */
+function HelpCard() {
+  const session = useWalletSession();
+  const links = [
+    { href: "/docs/guide/how-it-works", label: "How your money is kept safe", icon: ShieldCheck },
+    { href: "/docs", label: "Docs and help", icon: BookOpen },
+    { href: "/scorecard", label: "Scorecard: every bill, counted in public", icon: Gauge },
+    ...(session.isOperator ? [{ href: "/ops", label: "Operations", icon: Wrench }] : []),
+  ];
+  return (
+    <nav aria-label="Help" className="overflow-hidden rounded-[28px] border border-border bg-card">
+      {links.map(({ href, label, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          className="flex min-h-14 items-center gap-3 border-b border-border px-4 text-[15px] font-semibold last:border-b-0 hover:bg-muted focus-visible:bg-muted"
+        >
+          <Icon className="size-[18px] shrink-0 text-muted-foreground" />
+          <span className="flex-1">{label}</span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </Link>
+      ))}
+    </nav>
   );
 }
 

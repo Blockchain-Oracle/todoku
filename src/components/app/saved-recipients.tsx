@@ -20,7 +20,7 @@ import { OperatorLogo } from "./pay/operator-logo";
 import { SignInCard } from "./sign-in-card";
 
 /**
- * Saved recipients (C7; Revolut's recipient list, Refero d92a5c6c): numbers, meters and smartcards saved from a
+ * Saved recipients (C7): numbers, meters and smartcards saved from a
  * finished order, shown with the network or biller logo instead of a photo. A tap starts a new payment with it.
  */
 

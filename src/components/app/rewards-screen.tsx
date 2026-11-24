@@ -26,8 +26,8 @@ import { LoadError } from "./load-error";
 
 /**
  * Rewards (C12, C21): QIE back on every delivered bill, the rate your QIE ID earns and how to raise it, and an
- * invite link. After Revolut's cashback summary (Refero 5057cf11: the total, then where it comes from, then the
- * upgrade card) and Wise's invite screen (52eb0d79: the link with Copy and Share, then what each side gets).
+ * invite link: the total, then where it comes from, then the upgrade card; the link with Copy and Share, then what
+ * each side gets.
  */
 
 const wei = (value: string, digits = 4) => formatToken(BigInt(value), 18, digits);

@@ -38,7 +38,7 @@ import { useSaleMode } from "./sale-mode";
 import { StepStatus } from "../step-status";
 
 /**
- * The review sheet (Revolut "Review transfer", Refero 30b2414d: stacked cards, the fee in the totals, one button).
+ * The review sheet: stacked cards, the fee in the totals, one button.
  * Opening it asks the server for a signed price; the price is held for a minute with a visible countdown. Pay in
  * QIE (the escrow swaps on QIEDEX) or QUSDC, with balances shown; a repeat of a recent order warns first. Holders who
  * won't sell their QIE can borrow the QUSDC on QIELend first (C11): the loan steps replace the pay controls, then
@@ -330,7 +330,7 @@ function ReviewBody({
 
   return (
     <div className="space-y-3 pb-2">
-      {/* The pay statement (Airbnb's itemised total, Refero 84ff1a9a; Wise's review, 2ffb15d4): who and what, each
+      {/* The pay statement: who and what, each
           line of the price, then what leaves the wallet, large. */}
       <section className="overflow-hidden rounded-[26px] border border-border bg-card">
         <div className="flex items-center gap-3 p-4">

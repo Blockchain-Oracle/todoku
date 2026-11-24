@@ -84,14 +84,14 @@
 }
 
 /*
- * Todoku tokens: Payday Paper (context/build/ui-revamp.md, picked 2026-11-23).
+ * Todoku tokens: Payday Paper.
  * Warm paper and ink with a grey second line; ink is the action colour; one orange "live" dot; soft tints for
  * service categories and section panels. Delivered is green and refunded is blue (checked with the dataviz palette
  * validator on both surfaces). Dark mode is designed, not inverted: warm charcoal, paper-coloured type.
  * The older names (forest, lime, wash, ink) are kept and mapped onto these roles.
  */
 :root {
-  /* The landing hero's panel (FluxPay): ink on paper; a touch lighter than the page in dark mode so it still reads. */
+  /* The landing hero's panel: ink on paper; a touch lighter than the page in dark mode so it still reads. */
   --hero-night: #161617;
   --background: #f2efe9;
   --foreground: #161617;
@@ -315,7 +315,7 @@
       font-size: max(16px, 1rem);
     }
   }
-  /* One content edge for the public pages (tasteskill: equal edges): 1280 wide at x 80–1360 at 1440, 24px in from
+  /* One content edge for the public pages (equal edges): 1280 wide at x 80–1360 at 1440, 24px in from
      each side on a phone, 48 on a tablet. The nav, every landing section, the scorecard and the footer use it. */
   :root {
     --gut: 24px;

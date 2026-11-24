@@ -4,7 +4,7 @@ import { FONBNK } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 
 /**
- * Fonbnk Merchant API client (S14; rails-integration.md §2, docs.fonbnk.com/server-to-server, read 2026-11-24).
+ * Fonbnk Merchant API client (docs.fonbnk.com/server-to-server, read 2026-11-24).
  * Every request is signed: x-signature = base64(HMAC-SHA256(base64-decoded secret, "{ms timestamp}:{path?query}")),
  * over the exact path and query sent. Webhooks are signed differently (see verifyFonbnkWebhook).
  */

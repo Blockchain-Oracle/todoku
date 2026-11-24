@@ -18,7 +18,7 @@ import { SavedPhoneChips } from "../saved-recipients";
 import { OperatorLogo } from "./operator-logo";
 
 /**
- * Who it's for (PayPal's focused number field, Refero 8ba40476): the number, the network read from its prefix,
+ * Who it's for: the number, the network read from its prefix,
  * and the four networks to pick from when the number was ported (ported numbers keep their old prefix).
  */
 

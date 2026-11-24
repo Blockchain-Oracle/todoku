@@ -145,7 +145,7 @@ export function SalesChart({ days }: { days: DayTotals[] }) {
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onBlur={() => setActive(null)}
-                  className="flex h-full w-full max-w-6 items-end justify-center outline-none"
+                  className="flex h-full w-full max-w-6 items-end justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
                     className={cn(

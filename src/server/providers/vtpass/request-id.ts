@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 /**
- * VTpass request ids (rails-integration.md §1.3): 12+ characters, the first 12 numeric `YYYYMMDDHHmm` in
+ * VTpass request ids: 12+ characters, the first 12 numeric `YYYYMMDDHHmm` in
  * Africa/Lagos time and dated today, then any alphanumeric suffix. A reused id returns `014`; an id with a past
  * date returns `085`. The id is the only idempotency key VTpass has, so it is generated once per order and stored
  * before the first `pay` call.

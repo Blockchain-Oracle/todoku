@@ -6,7 +6,7 @@ import { SERVICES, type ServiceKind } from "@/config/services";
 import { cn } from "@/lib/utils";
 
 /**
- * The five things Todoku sells, as tinted tiles (Fuse wallet's grid, Refero 49265036, in Payday Paper's tints):
+ * The five things Todoku sells, as tinted tiles in Payday Paper's tints:
  * each shows the real logos of who it pays, its name, and what's covered, so the grid itself says "MTN, IKEDC,
  * DStv" before anyone taps.
  */

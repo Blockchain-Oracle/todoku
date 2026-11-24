@@ -14,8 +14,7 @@ import { type Scorecard, scorecard } from "@/server/scorecard";
 
 /**
  * The public scorecard (C9): delivered or refunded, how fast, per service, checked against the escrow's own events
- * on QIE. Layout from status pages (OpenSea fb3699de: one verdict banner first) and Monarch's per-provider success
- * table (8dc5ed24). Numbers are recomputed at most once a minute.
+ * on QIE: one verdict first, then the figures and a per-service table. Numbers are recomputed at most once a minute.
  */
 
 export const metadata: Metadata = {
@@ -166,7 +165,7 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
   );
 }
 
-/** Four segments, filled by share (Monarch's connection meter). */
+/** Four segments, filled by share. */
 function Meter({ share }: { share: number | null }) {
   const filled = share === null ? 0 : Math.round(share * 4);
   return (
@@ -287,6 +286,13 @@ function HowToRead() {
           1.4 hours, which we measured from its contract’s events. It is there to show what &ldquo;fast&rdquo; means.
         </li>
         <li>No phone, meter or card number is shown here, only counts, times and amounts.</li>
+        <li>
+          Every rule behind these numbers is in the docs:{" "}
+          <Link href="/docs/trust/scorecard" className="font-semibold text-foreground underline underline-offset-4">
+            how the scorecard is counted
+          </Link>
+          .
+        </li>
       </ul>
     </section>
   );

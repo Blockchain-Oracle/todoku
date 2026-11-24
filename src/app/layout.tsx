@@ -10,7 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 /**
- * Payday Paper type (context/build/ui-revamp.md): Funnel Sans for everything you read and tap, Funnel Display for
+ * Payday Paper type: Funnel Sans for everything you read and tap, Funnel Display for
  * headings and money, Geist Mono for ids, times, hashes and labels.
  */
 const funnelSans = Funnel_Sans({ variable: "--font-funnel-sans", subsets: ["latin"] });

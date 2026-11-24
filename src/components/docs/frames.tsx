@@ -14,8 +14,8 @@ export function Phone({ src, alt, caption, eager = false }: { src: string; alt: 
           <img
             src={`/docs/shots/phone/${src}.webp`}
             alt={alt}
-            width={780}
-            height={1688}
+            width={560}
+            height={1212}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             className="block aspect-[390/844] w-full object-cover object-top"

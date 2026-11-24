@@ -73,7 +73,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
                 className={cn(
-                  "group flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-sm outline-none transition-colors",
+                  "group flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   active === i ? "bg-muted" : "",
                   "focus-visible:ring-2 focus-visible:ring-ring/50",
                 )}

@@ -1,7 +1,7 @@
 import { serverEnv } from "@/config/env";
 
 /**
- * VTpass HTTP client (rails-integration.md §1.1–1.4).
+ * VTpass HTTP client.
  * GET requests send `api-key` + `public-key`; POST requests send `api-key` + `secret-key`.
  * Network errors and timeouts return `{ ok: false }` with no body: the caller treats them as pending.
  */

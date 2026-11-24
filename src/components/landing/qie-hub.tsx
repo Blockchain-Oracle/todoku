@@ -7,7 +7,7 @@ import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { AnimatedBeam } from "@/components/ui/animated-beam";
 
 /**
- * Built on QIE as a hub diagram (tasteskill diagram card: a hub with branches, pulses running along the lines): the
+ * Built on QIE as a hub diagram (a hub with branches, pulses running along the lines): the
  * escrow on QIE mainnet in the middle, and each QIE part Todoku uses around it, with its real mark where it has one.
  * The pulses run twice when it is drawn and again when you point at it. Phones get the same parts as a list.
  */

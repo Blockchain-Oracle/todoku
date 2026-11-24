@@ -9,7 +9,7 @@ import { deliveryByRequestId, requery } from "@/server/delivery";
 import { redactSecrets } from "@/server/providers/vtpass/outcome";
 
 /**
- * POST /api/webhooks/vtpass: VTpass "transaction-update" callbacks (rails-integration.md §1.8).
+ * POST /api/webhooks/vtpass: VTpass "transaction-update" callbacks.
  *
  * VTpass does not sign its webhooks, so the body is only a hint: it is stored, acknowledged at once with the reply
  * VTpass expects, and then answered by asking VTpass ourselves (requery). Only that answer can release or refund.

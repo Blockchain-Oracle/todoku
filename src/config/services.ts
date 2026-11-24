@@ -1,11 +1,11 @@
 /**
  * The bill catalogue: what Todoku sells, through which provider, and the provider's commission (our margin).
- * VTpass serviceIDs and commission rates: context/build/rails-integration.md §1.5 and §1.9 (read 2026-11-20).
+ * VTpass serviceIDs and commission rates: VTpass's documentation (read 2026-11-20).
  * Live plan lists (data bundles, TV bouquets, exam PIN types) come from the provider at runtime.
  * Logos and airtime minimums: VTpass's public catalogue (`services?identifier=airtime|data|tv-subscription|
  * electricity-bill`, read 2026-11-21), the same product images VTpass shows its resellers. Electricity minimums:
  * the live catalogue's `minimium_amount`, read 2026-11-23 (a meter's own `Min_Purchase_Amount` can be higher).
- * DisCo coverage: each DisCo's VTpass documentation page (rails-integration.md §1.5).
+ * DisCo coverage: each DisCo's VTpass documentation page.
  */
 
 export type ServiceKind = "airtime" | "data" | "electricity" | "tv" | "exam";
@@ -227,8 +227,7 @@ export function serviceById(id: string): ServiceEntry | undefined {
 
 /**
  * Nigerian mobile prefixes → network. A default the user can override, because ported numbers keep their old
- * prefix. Source: AbaPay `src/lib/phoneNetwork.ts` (MIT, github.com/investorphem/AbaPay @ d6632ce), the table it
- * runs in production; see THIRD_PARTY_NOTICES.md.
+ * prefix. The table's source and licence are in THIRD_PARTY_NOTICES.md.
  */
 export type NgNetwork = "mtn" | "airtel" | "glo" | "9mobile";
 

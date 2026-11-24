@@ -11,7 +11,7 @@ import { formatNaira } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
- * The product, big (tasteskill app-frame): one Todoku window across the page with the five kinds of bill, every
+ * The product, big: one Todoku window across the page with the five kinds of bill, every
  * biller Todoku pays (the real catalogue, logos and all), and the open one priced in QIE at today's rate. It works:
  * pick a kind, a biller and an amount, and the window shows what you would pay and what happens to the money.
  */

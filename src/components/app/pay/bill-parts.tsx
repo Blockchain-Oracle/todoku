@@ -200,7 +200,7 @@ export function Segmented<T extends string>({
 export type VerifyState = { state: "idle" } | { state: "checking" } | { state: "done"; result: VerifyResult };
 
 /**
- * The verify card (Revolut's recipient card, Refero 30b2414d): who the account belongs to, checked with the
+ * The verify card: who the account belongs to, checked with the
  * biller before any money moves. Problems are explained and never let the payer continue unverified.
  */
 /**

@@ -1,7 +1,7 @@
 import { isRequestIdFromPastDay } from "./request-id";
 
 /**
- * Turns a VTpass `pay` / `requery` / webhook body into one of four outcomes (rails-integration.md §1.6–1.7).
+ * Turns a VTpass `pay` / `requery` / webhook body into one of four outcomes.
  *
  * - delivered: only `content.transactions.status === "delivered"` (plus a token for prepaid electricity and PINs).
  * - failed:    016, 091, inner "failed", and request-validation codes on `pay`. Safe to refund.

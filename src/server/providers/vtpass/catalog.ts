@@ -4,7 +4,7 @@ import { vtpass } from "./client";
 
 /**
  * Plans (data bundles, TV bouquets, exam PIN types) and verify-before-pay (add-on 1), from VTpass.
- * rails-integration.md §1.4–1.5: variations carry `variation_code`, `name`, `variation_amount`, `fixedPrice`;
+ * VTpass's catalogue: variations carry `variation_code`, `name`, `variation_amount`, `fixedPrice`;
  * merchant-verify returns `Customer_Name` (sometimes `Customer_name`), `Address`, `Min_Purchase_Amount`,
  * `Customer_Arrears`, `Can_Vend`, and for TV `Status`, `Due_Date`, `Current_Bouquet`, `Renewal_Amount`.
  */

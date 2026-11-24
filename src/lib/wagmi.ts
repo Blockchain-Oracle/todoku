@@ -5,7 +5,7 @@ import { QIE_WALLET_RDNS } from "@/config/chain";
 import { appChain, appRpcUrls } from "./network";
 
 /**
- * wagmi for QIE (context/02-wallet-and-identity/qie-wallet.md):
+ * wagmi for QIE:
  * - Wallets are found through EIP-6963 (wagmi's multi-injected discovery). QIE Wallet announces `me.qiewallet`.
  * - A fallback injected connector reads `window.qie`, QIE Wallet's own provider, for browsers where it does not
  *   announce itself. QIE Wallet also reports `isMetaMask`, so it is never identified through `window.ethereum`.

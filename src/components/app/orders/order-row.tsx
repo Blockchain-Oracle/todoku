@@ -9,7 +9,7 @@ import type { HistoryItem } from "@/server/orders/history";
 import { OperatorLogo } from "../pay/operator-logo";
 
 /**
- * One order in a list (Dime's date-grouped history, Refero 351a6af5): logo, what and to whom, the time, and the
+ * One order in a list: logo, what and to whom, the time, and the
  * amount on the right with its status. Refunded money reads as returned, not spent.
  */
 

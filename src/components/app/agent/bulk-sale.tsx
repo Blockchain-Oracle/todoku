@@ -475,7 +475,7 @@ function PasteSheet({
         />
         <label className="flex items-center gap-2 text-sm">
           <span className="shrink-0 font-semibold">Amount when a line has none</span>
-          <span className="flex flex-1 items-center rounded-xl border border-input pl-3">
+          <span className="flex flex-1 items-center rounded-xl border border-input pl-3 focus-within:ring-2 focus-within:ring-ring">
             <span className="text-muted-foreground">₦</span>
             <input
               inputMode="numeric"

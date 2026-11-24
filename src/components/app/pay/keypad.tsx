@@ -3,7 +3,7 @@
 import { Delete } from "lucide-react";
 
 /**
- * A 4×3 number pad for amounts on phones (Fuse's amount screen, Refero 858e208b): no system keyboard covering the
+ * A 4×3 number pad for amounts on phones: no system keyboard covering the
  * amount, big thumb targets. "00" instead of a decimal point, because naira amounts are whole.
  */
 

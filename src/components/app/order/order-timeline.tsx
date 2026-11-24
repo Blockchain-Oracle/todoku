@@ -15,7 +15,7 @@ import type { TimelineStep } from "@/lib/order-copy";
 import { cn } from "@/lib/utils";
 
 /**
- * The order's timeline on Origin UI's vertical stepper (originui/stepper): finished steps show a tick, the live
+ * The order's timeline as a vertical stepper: finished steps show a tick, the live
  * step spins, a failed step shows a cross. Each step carries its time and the transaction behind it.
  */
 

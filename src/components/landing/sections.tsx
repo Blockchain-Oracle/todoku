@@ -35,7 +35,7 @@ import { Head, Section } from "./frame";
 import { QieHub } from "./qie-hub";
 
 /**
- * The landing page's sections after the hero and the pay window (tasteskill software plan: what it does, show it,
+ * The landing page's sections after the hero and the pay window (what it does, show it,
  * prove it, then the other ways in). Every figure is computed from the constants the app charges with or read from the
  * database; there are no invented orders, shops or people. Each section is one screen at 1440x900, its two columns on
  * the page's one split line (column 7), and every product picture is marked as a drawn mock (data-ui).
@@ -709,7 +709,11 @@ export function BuiltOnQie() {
             className="lp-link font-semibold text-foreground"
           >
             Open the QIE explorer
-          </a>
+          </a>{" "}
+          or{" "}
+          <Link href="/docs/qie" className="lp-link font-semibold text-foreground">
+            read how each piece is used
+          </Link>
         </p>
       </Head>
       <QieHub />
@@ -746,7 +750,16 @@ export function Faq() {
     <Section id="faq" phoneScreens={2}>
       <div className="grid flex-1 grid-rows-[auto_1fr] items-start gap-8 lg:grid-cols-12 lg:grid-rows-1 lg:gap-6">
         <div className="space-y-8 lg:col-[1/7]">
-          <h2 className="lp-h2">Questions about paying with QIE</h2>
+          <div className="space-y-3">
+            <h2 className="lp-h2">Questions about paying with QIE</h2>
+            <p className="text-base text-body">
+              More answers, with every screen, in{" "}
+              <Link href="/docs" className="lp-link font-semibold text-foreground">
+                the docs
+              </Link>
+              .
+            </p>
+          </div>
           {/* Help lives on every order: the same card the order page shows */}
           <div data-ui className={cn(MOCK, "max-w-md")}>
             <div className="flex items-center gap-3">

@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- small local logos */
 import { ArrowUpRight, Check, Clock, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import { formatUnits } from "viem";
 
 import { formatLocal } from "@/lib/format";
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/view";
 
 /**
- * The receipt as a ticket: adapted from ravikatiyar162/ticket-confirmation-card (21st.dev): the cut-out notches,
+ * The receipt as a ticket: the cut-out notches,
  * dashed tear lines and the pop-in status mark. The barcode is replaced by what proves the receipt: the
  * payment and settlement transactions on QIE. No hooks, so the public receipt renders it on the server.
  */
@@ -71,7 +72,7 @@ export function ReceiptTicket({
       )}
     >
       <div className="px-6 pb-2 pt-6">
-        {/* The outcome as a coloured chip and the amount as the headline (Fuse's receipt, Refero 1e54dcd3). */}
+        {/* The outcome as a coloured chip and the amount as the headline. */}
         <div className="flex items-center justify-between gap-3">
           <span
             className={cn(
@@ -111,13 +112,20 @@ export function ReceiptTicket({
           </Field>
           {view.sale ? (
             <Field label="Sold by">
-              <span className="block truncate">{view.sale.shopName}</span>
+              <Link href={`/a/${view.sale.handle}`} className="block truncate underline decoration-border underline-offset-4 hover:decoration-foreground focus-visible:decoration-foreground">
+                {view.sale.shopName}
+              </Link>
               <span className="block truncate text-xs font-normal text-muted-foreground">{view.sale.area}</span>
             </Field>
           ) : view.drop ? (
             <Field label="Gift from">
               <span className="block truncate">{payerName}</span>
-              <span className="block truncate text-xs font-normal text-muted-foreground">{view.drop.title}</span>
+              <Link
+                href={`/d/${view.drop.id}`}
+                className="block truncate text-xs font-normal text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:text-foreground"
+              >
+                {view.drop.title}
+              </Link>
             </Field>
           ) : (
             <Field label="Paid by">

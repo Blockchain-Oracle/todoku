@@ -8,10 +8,10 @@ import { AnimatedBeam } from "@/components/ui/animated-beam";
 import { cn } from "@/lib/utils";
 
 /**
- * The money's path, drawn (Magic UI's Animated Beam, 21st.dev dillionverma/animated-beam): QIE leaves the wallet,
+ * The money's path, drawn as animated beams: QIE leaves the wallet,
  * QIEDEX swaps it into exact QUSDC inside the escrow on QIE, Todoku delivers the bill, the escrow releases on delivery, and the delivery beam
  * reaches the phone or meter. A blue beam runs back to the wallet: the refund path. The pulses run twice when the
- * diagram is drawn and again when you point at it (tasteskill: a loop runs its rounds, then rests; restarts on hover).
+ * diagram is drawn and again when you point at it (a loop runs its rounds, then rests; restarts on hover).
  */
 
 function Node({

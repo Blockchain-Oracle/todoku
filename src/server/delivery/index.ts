@@ -34,7 +34,7 @@ import { sealVault } from "./vault";
  * Delivery: buy the item for an order the escrow holds, then turn the provider's answer into a release, a refund,
  * or another requery.
  *
- * The rules that keep money safe (rails-integration.md §1.6–1.8, D23):
+ * The rules that keep money safe (D23):
  * - The request id is stored and the dispatch stamped *before* `pay` is called. A dispatched delivery is never paid
  *   again; it is only requeried. A crash between the stamp and the call is resolved by requery (`015` after the day ends).
  * - Only "delivered" releases. Only a definite failure refunds. Everything else waits for a requery.

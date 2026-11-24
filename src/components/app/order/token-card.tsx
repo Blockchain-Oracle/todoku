@@ -17,8 +17,7 @@ import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
 import { SignInCard } from "../sign-in-card";
 
 /**
- * The token, key-change codes or exam PINs (C6), on a dark card like a wallet's recovery phrase (Phantom, Refero
- * 37ae35f7; Glow's "For your eyes only", 26930434). Bearer secrets: only the wallet that paid sees them, after it
+ * The token, key-change codes or exam PINs (C6), on a dark card like a wallet's recovery phrase. Bearer secrets: only the wallet that paid sees them, after it
  * signs in. They never go on the public receipt or the share image.
  */
 export function TokenCard({ view }: { view: OrderView }) {

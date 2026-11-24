@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Wordmark } from "./wordmark";
 
 /**
- * The close and the footer in one screen (tasteskill footer.closing: the dealt close-type above, footer-columns below):
+ * The close and the footer in one screen (the closing line above, the link columns below):
  * the main action set large across the page, then the links and the legal row. Every public page ends here.
  */
 

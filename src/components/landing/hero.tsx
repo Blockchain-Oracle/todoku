@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
 import { Wordmark } from "@/components/site/wordmark";
-import { FluxPay, FluxPayStats, type FluxPayStat } from "@/components/ui/fluxpay";
+import { PayHero, PayHeroStats, type PayHeroStat } from "@/components/ui/pay-hero";
 
 /**
- * The landing hero, built on 21st.dev's clevision/fluxpay ("Payments Hero Section"): an ink panel with a pixel field
+ * The landing hero: an ink panel with a pixel field
  * that ripples on load and answers the pointer, its notched nav, and a stats shelf, retuned to Payday Paper. The words
  * and buttons are in the HTML at once; the live parts (today's price, the bills that just finished, the scorecard's
  * figures) stream into their slots as the database answers.
@@ -27,8 +27,8 @@ const DESCRIPTION = (
   </>
 );
 
-export function heroStats(f: { billers: number; deliveredRate: number | null; refundSeconds: number | null; windowDays: number | null }): FluxPayStat[] {
-  const out: FluxPayStat[] = [{ value: f.billers, label: "billers in Nigeria" }];
+export function heroStats(f: { billers: number; deliveredRate: number | null; refundSeconds: number | null; windowDays: number | null }): PayHeroStat[] {
+  const out: PayHeroStat[] = [{ value: f.billers, label: "billers in Nigeria" }];
   out.push(
     f.deliveredRate !== null
       ? { value: Math.round(f.deliveredRate * 1000) / 10, decimals: 1, suffix: "%", label: `arrived, ${f.windowDays ?? 30} days` }
@@ -48,7 +48,7 @@ export function heroStats(f: { billers: number; deliveredRate: number | null; re
 /** While the figures load: the same three slots, the count of billers already known. */
 export function HeroStatsFallback({ billers }: { billers: number }) {
   return (
-    <FluxPayStats
+    <PayHeroStats
       busy
       stats={[
         { value: billers, label: "billers in Nigeria" },
@@ -61,7 +61,7 @@ export function HeroStatsFallback({ billers }: { billers: number }) {
 
 export function Hero({ badge, showcase, shelf }: { badge: ReactNode; showcase: ReactNode; shelf: ReactNode }) {
   return (
-    <FluxPay
+    <PayHero
       className="hero"
       data-enter=""
       logo={<Wordmark className="text-[1.3em]" />}

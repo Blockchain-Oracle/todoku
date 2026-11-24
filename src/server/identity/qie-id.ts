@@ -17,7 +17,7 @@ import { db } from "@/server/db/client";
 import { wallets } from "@/server/db/schema";
 
 /**
- * QIE ID through the keyless public API (qie-integration.md §4.1): reverse name lookup, paid tier and the
+ * QIE ID through the keyless public API: reverse name lookup, paid tier and the
  * KYC-verified flag. The API allows 30 requests per minute per IP, so results are cached on the wallet row.
  */
 
@@ -114,7 +114,7 @@ const PAID_CACHE_MS = 60 * 60 * 1000;
 
 /**
  * Whether a `.qie` name is a paid QIE ID, read on chain: `Metadata.isPaid(keccak256("qie" + label))`
- * (qie-integration.md §4; `123123.qie` → true, `crypto.qie` → false on 2026-11-23). QIE ID lives on mainnet
+ * (`123123.qie` → true, `crypto.qie` → false on 2026-11-23). QIE ID lives on mainnet
  * whatever network the app runs on. Null when the chain couldn't be read.
  */
 export async function isPaidOnChain(qieName: string): Promise<boolean | null> {

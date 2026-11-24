@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Keypad, applyKey } from "./keypad";
 
 /**
- * A free naira amount (Fuse's amount screen, Refero 858e208b): airtime and electricity. The amount large, what it
+ * A free naira amount: airtime and electricity. The amount large, what it
  * is in QIE under it, quick amounts, then the number pad on phones or a plain field on desktop.
  */
 

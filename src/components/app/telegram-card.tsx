@@ -16,8 +16,7 @@ import { telegramQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
 /**
- * Telegram notices (C15). The row is olewandowski1's integration card (21st.dev); connecting follows dhxwhy's
- * QR scan login (21st.dev): on a computer, scan the code and tap Start; on a phone, Telegram opens straight away.
+ * Telegram notices (C15). On a computer, scan the code and tap Start; on a phone, Telegram opens straight away.
  * Either way the card watches until the bot confirms, then shows who it's connected to.
  */
 

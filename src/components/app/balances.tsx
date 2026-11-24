@@ -50,7 +50,7 @@ export function useBalances() {
 }
 
 /**
- * The balance as a card you'd keep in a wallet (Wise's balance hero, Refero 045ad40a, in ink): everything the
+ * The balance as a card you'd keep in a wallet, in ink: everything the
  * wallet holds in naira at today's rate, then each coin with its own naira value. Get QIE lives on the card, and
  * turns orange when there isn't enough QIE left to pay.
  */

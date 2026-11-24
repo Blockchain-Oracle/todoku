@@ -1,7 +1,7 @@
 /**
  * Every number Todoku runs on lives here (binding rule 10). Values an operator may tune at runtime are
  * seeded from these into the `config` table; the values in force are snapshotted onto each order.
- * Sources: context/build/product-map/README.md (decisions D1–D27) and the research sheets.
+ * Each value notes where it comes from.
  */
 
 export const APP_NAME = "Todoku" as const;
@@ -45,7 +45,7 @@ export const ESCROW = {
   stagingReclaimSeconds: 10 * 60,
 } as const;
 
-// ── Delivery: VTpass requery ladder (rails-integration.md §1.7) ──────────────────────────────────
+// ── Delivery: VTpass requery ladder ──────────────────────────────────
 export const DELIVERY = {
   /** Delays between requeries, in seconds, after the first `pay` call. */
   requeryLadderSeconds: [5, 15, 60, 300] as const,
@@ -131,7 +131,7 @@ export const WORKER = {
 
 // ── Pay screens (S04) ────────────────────────────────────────────────────────────────────────────
 export const PAY = {
-  /** Quick amounts on the airtime keypad, in naira (preset chips, Refero flow 11104). */
+  /** Quick amounts on the airtime keypad, in naira (preset chips). */
   airtimePresetsNgn: [100, 200, 500, 1_000, 2_000] as const,
   /** A Nigerian mobile number has 11 digits in local form (0803 123 4567). */
   ngPhoneDigits: 11,
@@ -140,7 +140,7 @@ export const PAY = {
   /** QUSDC approvals cover this much more than the order, so a re-priced quote still fits (basis points). */
   approveBufferBps: 300,
   /**
-   * VTpass sandbox simulation numbers (rails-integration.md §1.8): pending, unexpected response, no response,
+   * VTpass sandbox simulation numbers: pending, unexpected response, no response,
    * timeout. Accepted only on test deployments.
    */
   vtpassSandboxNumbers: ["201000000000", "500000000000", "400000000000", "300000000000"] as const,
@@ -170,7 +170,7 @@ export const BILLS = {
   /** Most WAEC result checker PINs in one order. */
   examMaxQuantity: 10,
   /**
-   * VTpass sandbox accounts that verify and deliver (rails-integration.md §1.5; checked 2026-11-23). Offered as
+   * VTpass sandbox accounts that verify and deliver (checked 2026-11-23). Offered as
    * one-tap "test" chips only where this deployment runs on the sandbox.
    */
   sandboxIds: {
@@ -324,7 +324,7 @@ export const SCORECARD = {
   revalidateSeconds: 60,
   /** Days in the trend chart. */
   trendDays: 30,
-  /** The published reference bar: AbaPay's median refund on Celo, measured from its chain logs (reference §5 #5). */
+  /** The published reference bar: AbaPay's median refund on Celo, measured from its contract's events. */
   referenceMedianRefundHours: 1.4,
 } as const;
 
@@ -342,7 +342,7 @@ export const FEED = {
 export const DEMO_LINE = {
   /** A gift to the Todoku demo line is always this much airtime. */
   amountLocal: 100,
-  /** VTpass sandbox numbers offered on test deployments, by outcome (rails-integration.md §1.8). */
+  /** VTpass sandbox numbers offered on test deployments, by outcome. */
   sandboxOutcomes: [
     { number: "08011111111", label: "Always delivers" },
     { number: "201000000000", label: "Stays pending" },

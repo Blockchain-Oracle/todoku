@@ -29,8 +29,8 @@ import { SignInCard } from "../sign-in-card";
 import { OrderRow, groupByDay } from "./order-row";
 
 /**
- * Order history (C7): every order the wallet paid for, grouped by day (Dime, Refero 351a6af5), with status chips
- * (PayPal, 89c99c57), a service filter and a CSV download. Private to the signed-in wallet (D27).
+ * Order history (C7): every order the wallet paid for, grouped by day, with status chips, a service filter and a
+ * CSV download. Private to the signed-in wallet (D27).
  */
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [

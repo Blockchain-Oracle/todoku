@@ -11,7 +11,7 @@ import { ResponsiveSheet } from "../responsive-sheet";
 import { OperatorLogo } from "./operator-logo";
 
 /**
- * Which DisCo (Wise's "Choose a payment method" list, Refero 595a5a65: one row per choice with a line of detail).
+ * Which DisCo: one row per choice with a line of detail.
  * Twelve companies with look-alike names, so each row says where it serves and search matches places too
  * ("Lekki" finds Eko Electric).
  */

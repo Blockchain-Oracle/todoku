@@ -1,14 +1,14 @@
 'use client'
 
 /**
- * FluxPay: a full-screen payments hero. A rounded navy panel holds an interactive pixel-grid canvas (a load reveal,
+ * PayHero: a full-screen payments hero. A rounded navy panel holds an interactive pixel-grid canvas (a load reveal,
  * looping ripples and a cursor light), a headline, a looping "live transfer" card and two buttons. A nav tab is cut
  * into the panel's top edge and a stats shelf rises from its bottom edge.
  *
  * Requires: `react` (18+) and `motion` (`npm i motion`). No other packages, no Tailwind classes, no fonts shipped.
  *
  * Usage:
- *   <FluxPay
+ *   <PayHero
  *     brandName='Acme'
  *     titleLines={['Payments That *Move*', 'With Your *Business*']}
  *     navItems={[{ label: 'Product', href: '#', active: true }]}
@@ -33,10 +33,10 @@ import { AnimatePresence, LazyMotion, MotionConfig, animate, domMax, m, useInVie
  * ---------------------------------------------------------------------------------------------------------------- */
 
 /** How the component treats `prefers-reduced-motion`: follow the visitor's setting, or force it on or off. */
-export type FluxPayReducedMotion = 'user' | 'always' | 'never'
+export type PayHeroReducedMotion = 'user' | 'always' | 'never'
 
 /** A text link. */
-export interface FluxPayLink {
+export interface PayHeroLink {
   /** Visible label. */
   label: string
   /** Link target. */
@@ -44,13 +44,13 @@ export interface FluxPayLink {
 }
 
 /** One link in the nav tab (desktop) and the dropdown menu (phones and tablets). */
-export interface FluxPayNavItem extends FluxPayLink {
+export interface PayHeroNavItem extends PayHeroLink {
   /** Marks the current page: drawn in full ink, with the pill resting behind it, and given `aria-current="page"`. */
   active?: boolean
 }
 
 /** One figure on the stats shelf, shown at its final value. */
-export interface FluxPayStat {
+export interface PayHeroStat {
   /** The number. */
   value: number
   /** Shown instead of the number (a dash while it loads). */
@@ -66,7 +66,7 @@ export interface FluxPayStat {
 }
 
 /** One example transfer the live-transfer card cycles through. The received amount is `from.amount × rate`. */
-export interface FluxPayTransfer {
+export interface PayHeroTransfer {
   /** Route text in the card header, for example `New York → Berlin`. */
   route: string
   /** The sending side. */
@@ -99,7 +99,7 @@ export interface FluxPayTransfer {
  * The navy panel and its artwork. Every value is a CSS colour (hex, rgb, oklch, `var(--…)`, `color-mix()`);
  * the canvas resolves them at runtime.
  */
-export interface FluxPayPalette {
+export interface PayHeroPalette {
   /** Panel background behind the grid. Default `#040c27`. */
   night?: string
   /** Headline, secondary button text and amounts on the panel. Default `#f5f8ff`. */
@@ -123,7 +123,7 @@ export interface FluxPayPalette {
 }
 
 /** The grid of small squares behind everything. */
-export interface FluxPayFieldOptions {
+export interface PayHeroFieldOptions {
   /** Roughly how many squares fit across the panel. Higher means smaller, denser squares. Default 74. */
   columns?: number
   /** px: squares are never packed tighter than this. Default 14. */
@@ -147,7 +147,7 @@ export interface FluxPayFieldOptions {
 }
 
 /** The rings that loop out from the middle of the panel. Off with reduced motion. */
-export interface FluxPayRippleOptions {
+export interface PayHeroRippleOptions {
   /** 0–1: how far toward `rippleColor` the crest goes. 0.5 stops at `litColor`. Default 0.85. */
   strength?: number
   /** 0–1: share of squares in each ring that go near-white at the crest. Default 0.24. */
@@ -166,7 +166,7 @@ export interface FluxPayRippleOptions {
 }
 
 /** How the grid answers the mouse. Mouse and trackpad only; off with reduced motion. */
-export interface FluxPayCursorOptions {
+export interface PayHeroCursorOptions {
   /** px around the cursor in which squares light up. Default 170. */
   radius?: number
   /** 0–1: how far toward `litColor` the squares right under the cursor turn. Default 1. */
@@ -180,7 +180,7 @@ export interface FluxPayCursorOptions {
 }
 
 /** The area where the grid fades out behind the copy so the headline reads cleanly. */
-export interface FluxPayClearOptions {
+export interface PayHeroClearOptions {
   /** Width of the clear area, % of the panel. Default 40. */
   width?: number
   /** Height of the clear area, % of the panel. Default 36. */
@@ -192,7 +192,7 @@ export interface FluxPayClearOptions {
 }
 
 /** Light rising from the bottom edge, behind the grid. Colours live in `palette`. */
-export interface FluxPayGlowOptions {
+export interface PayHeroGlowOptions {
   /** 0–1: how strong the whole glow is. Default 0.8. */
   strength?: number
   /** % of the panel's width the glow spreads across. Default 105. */
@@ -202,7 +202,7 @@ export interface FluxPayGlowOptions {
 }
 
 /** Count-up timing for the stats shelf. */
-export interface FluxPayCountOptions {
+export interface PayHeroCountOptions {
   /** Seconds each figure takes to count up. Default 1.6. */
   duration?: number
   /** Seconds after load before the first figure starts. Default 0.95. */
@@ -212,7 +212,7 @@ export interface FluxPayCountOptions {
 }
 
 /** Timing of the live-transfer card's loop. */
-export interface FluxPayTransferTiming {
+export interface PayHeroTransferTiming {
   /** Seconds the light takes to run from sender to receiver. The rate lights up halfway. Default 1.8. */
   travel?: number
   /** Seconds a settled transfer stays on screen before the next one starts. Default 2.4. */
@@ -224,7 +224,7 @@ export interface FluxPayTransferTiming {
 }
 
 /** Font stacks. Each falls back to the theme's `--font-sans`, `--font-serif` or `--font-mono`, then a system stack. */
-export interface FluxPayFonts {
+export interface PayHeroFonts {
   /** Headline sans and UI text. */
   sans?: string
   /** Italic serif used for the words between `*asterisks*` in the headline. */
@@ -233,7 +233,7 @@ export interface FluxPayFonts {
   mono?: string
 }
 
-export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'children' > {
+export interface PayHeroProps extends Omit< HTMLAttributes< HTMLElement >, 'children' > {
   /** Wordmark shown to the right of the logo. Also used for the logo link's accessible name. Omit for no wordmark. */
   brandName?: string
   /** Logo mark shown at the top left, as an element sized in `em` (it is 1.25em square). Decorative: pass `aria-hidden`. */
@@ -255,18 +255,18 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   description?: ReactNode
   /** Todoku: your own centrepiece in place of the transfer card (the bills you can pay, playing a purchase). */
   showcase?: ReactNode
-  /** Replaces the figures inside the stats shelf, so a page can stream them (FluxPayStats) behind a Suspense. */
+  /** Replaces the figures inside the stats shelf, so a page can stream them (PayHeroStats) behind a Suspense. */
   shelf?: ReactNode
   /** Heading element for the headline: `1` renders an `h1`, `2` an `h2`. Default `1`. */
   headingLevel?: 1 | 2
   /** Light primary button under the card, with a gleam on hover. Omit to hide it. */
-  primaryAction?: FluxPayLink
+  primaryAction?: PayHeroLink
   /** Dark secondary button next to the primary one. Omit to hide it. */
-  secondaryAction?: FluxPayLink
+  secondaryAction?: PayHeroLink
   /** Compact button at the top right. Omit to hide it. */
-  signUp?: FluxPayLink
+  signUp?: PayHeroLink
   /** Links in the nav tab (desktop) and the dropdown menu (below 1024px). Omit or pass `[]` for no navigation. */
-  navItems?: FluxPayNavItem[]
+  navItems?: PayHeroNavItem[]
   /** Accessible name of both navigation landmarks. Default `Primary`. */
   navLabel?: string
   /** Accessible name of the menu button while the menu is closed. Default `Open menu`. */
@@ -274,9 +274,9 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   /** Accessible name of the menu button while the menu is open. Default `Close menu`. */
   closeMenuLabel?: string
   /** Figures on the shelf along the bottom. Omit or pass `[]` to hide the shelf. */
-  stats?: FluxPayStat[]
+  stats?: PayHeroStat[]
   /** Example transfers the card cycles through, in order. Omit or pass `[]` to hide the card. */
-  transfers?: FluxPayTransfer[]
+  transfers?: PayHeroTransfer[]
   /** Label in the transfer card's header, after a pulsing dot. */
   transferTitle?: string
   /** What screen readers hear in place of the moving transfer card. */
@@ -290,26 +290,26 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   /** BCP 47 locale used to format amounts. Default `en-US`. */
   locale?: string
   /** Colours of the panel and its artwork. */
-  palette?: FluxPayPalette
+  palette?: PayHeroPalette
   /** Font stacks. */
-  fonts?: FluxPayFonts
+  fonts?: PayHeroFonts
   /** The pixel grid. */
-  field?: FluxPayFieldOptions
+  field?: PayHeroFieldOptions
   /** The looping ripple rings. */
-  ripple?: FluxPayRippleOptions
+  ripple?: PayHeroRippleOptions
   /** How the grid answers the cursor. */
-  cursor?: FluxPayCursorOptions
+  cursor?: PayHeroCursorOptions
   /** The clear area behind the copy. */
-  clear?: FluxPayClearOptions
+  clear?: PayHeroClearOptions
   /** The glow rising from the bottom edge. */
-  glow?: FluxPayGlowOptions
+  glow?: PayHeroGlowOptions
   /** Count-up timing of the stats shelf. */
   /** Timing of the transfer card's loop. */
-  transferTiming?: FluxPayTransferTiming
+  transferTiming?: PayHeroTransferTiming
   /** Height of the whole hero as a CSS length. From 1024px up it is exact (minimum 620px); below, a minimum. Default `100dvh`. */
   height?: string
   /** `user` follows the visitor's `prefers-reduced-motion`; `always` and `never` force it. Default `user`. */
-  reducedMotion?: FluxPayReducedMotion
+  reducedMotion?: PayHeroReducedMotion
   /** Extra classes for the root element. */
   className?: string
 }
@@ -318,7 +318,7 @@ export interface FluxPayProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
  * Defaults and small helpers
  * ---------------------------------------------------------------------------------------------------------------- */
 
-const DEFAULT_PALETTE: Required< FluxPayPalette > = {
+const DEFAULT_PALETTE: Required< PayHeroPalette > = {
   night: '#040c27',
   ink: '#f5f8ff',
   restColor: '#1f4a8e',
@@ -331,7 +331,7 @@ const DEFAULT_PALETTE: Required< FluxPayPalette > = {
   glowWash: '#2a6cd6'
 }
 
-const DEFAULT_FIELD: Required< FluxPayFieldOptions > = {
+const DEFAULT_FIELD: Required< PayHeroFieldOptions > = {
   columns: 74,
   minCell: 14,
   maxCell: 24,
@@ -344,7 +344,7 @@ const DEFAULT_FIELD: Required< FluxPayFieldOptions > = {
   revealY: 48
 }
 
-const DEFAULT_RIPPLE: Required< FluxPayRippleOptions > = {
+const DEFAULT_RIPPLE: Required< PayHeroRippleOptions > = {
   strength: 0.85,
   whiteShare: 0.24,
   every: 3,
@@ -354,7 +354,7 @@ const DEFAULT_RIPPLE: Required< FluxPayRippleOptions > = {
   rounds: 0
 }
 
-const DEFAULT_CURSOR: Required< FluxPayCursorOptions > = {
+const DEFAULT_CURSOR: Required< PayHeroCursorOptions > = {
   radius: 170,
   glow: 1,
   pulse: 3.2,
@@ -362,21 +362,21 @@ const DEFAULT_CURSOR: Required< FluxPayCursorOptions > = {
   follow: 0.16
 }
 
-const DEFAULT_CLEAR: Required< FluxPayClearOptions > = {
+const DEFAULT_CLEAR: Required< PayHeroClearOptions > = {
   width: 40,
   height: 36,
   y: 46,
   strength: 0.9
 }
 
-const DEFAULT_GLOW: Required< FluxPayGlowOptions > = {
+const DEFAULT_GLOW: Required< PayHeroGlowOptions > = {
   strength: 0.8,
   width: 105,
   height: 60
 }
 
 
-const DEFAULT_TRANSFER_TIMING: Required< FluxPayTransferTiming > = {
+const DEFAULT_TRANSFER_TIMING: Required< PayHeroTransferTiming > = {
   travel: 1.8,
   hold: 2.4,
   count: 0.8,
@@ -453,11 +453,11 @@ const usePrefersReducedMotion = () =>
 type Rgba = [number, number, number, number]
 
 interface CanvasConfig {
-  palette: Required< FluxPayPalette >
-  field: Required< FluxPayFieldOptions >
-  ripple: Required< FluxPayRippleOptions >
-  cursor: Required< FluxPayCursorOptions >
-  glow: Required< FluxPayGlowOptions >
+  palette: Required< PayHeroPalette >
+  field: Required< PayHeroFieldOptions >
+  ripple: Required< PayHeroRippleOptions >
+  cursor: Required< PayHeroCursorOptions >
+  glow: Required< PayHeroGlowOptions >
 }
 
 interface FieldColors {
@@ -563,7 +563,7 @@ const whiteAt = (colors: FieldColors, level: number, glow: number) => {
  * How much of the bottom glow sits behind a point: the same ellipse the CSS
  * glow is drawn with (glow.width × glow.height, centred on the bottom edge)
  */
-const glowAt = (glow: Required< FluxPayGlowOptions >, x: number, y: number, width: number, height: number) => {
+const glowAt = (glow: Required< PayHeroGlowOptions >, x: number, y: number, width: number, height: number) => {
   const dx = (x - width / 2) / ((width * glow.width) / 100)
   const dy = (height - y) / ((height * glow.height) / 100)
 
@@ -930,7 +930,7 @@ const Shoulder = (props: SVGProps< SVGSVGElement >) => {
  * ---------------------------------------------------------------------------------------------------------------- */
 
 interface NavLinksProps {
-  items: FluxPayNavItem[]
+  items: PayHeroNavItem[]
   pillId: string
 }
 
@@ -963,7 +963,7 @@ const NavLinks = ({ items, pillId }: NavLinksProps) => {
           )}
           <a
             href={item.href}
-            data-slot='fluxpay-nav-link'
+            data-slot='pay-hero-nav-link'
             aria-current={item.active ? 'page' : undefined}
             data-lit={target === item.label ? '' : undefined}
             onPointerEnter={() => setTarget(item.label)}
@@ -984,11 +984,11 @@ interface NavbarProps {
   logo?: ReactNode
   logoHref: string
   logoLabel: string
-  navItems: FluxPayNavItem[]
+  navItems: PayHeroNavItem[]
   navLabel: string
   openMenuLabel: string
   closeMenuLabel: string
-  signUp?: FluxPayLink
+  signUp?: PayHeroLink
   menuId: string
   pillId: string
 }
@@ -1075,7 +1075,7 @@ const Navbar = ({
 
       <div className='fxp-header-end fxp-in' style={{ '--fxp-d': '0.2s' } as CSSProperties}>
         {signUp && (
-          <a href={signUp.href} data-slot='fluxpay-sign-up' className='fxp-btn fxp-btn-primary'>
+          <a href={signUp.href} data-slot='pay-hero-sign-up' className='fxp-btn fxp-btn-primary'>
             {signUp.label}
           </a>
         )}
@@ -1083,7 +1083,7 @@ const Navbar = ({
           <button
             ref={menuButtonRef}
             type='button'
-            data-slot='fluxpay-menu-button'
+            data-slot='pay-hero-menu-button'
             aria-label={open ? closeMenuLabel : openMenuLabel}
             aria-expanded={open}
             aria-controls={menuId}
@@ -1191,7 +1191,7 @@ const formatMoney = (locale: string, value: number, decimals: number) =>
 const rateText = (rate: number) => rate.toFixed(rate < 10 ? 4 : 2)
 
 interface ReceivedProps {
-  transfer: FluxPayTransfer
+  transfer: PayHeroTransfer
   landed: boolean
   locale: string
   duration: number
@@ -1241,7 +1241,7 @@ const Received = ({ transfer, landed, locale, duration, reduce }: ReceivedProps)
 }
 
 interface PartyProps {
-  transfer: FluxPayTransfer
+  transfer: PayHeroTransfer
   side: 'from' | 'to'
   landed: boolean
   caption: string
@@ -1273,14 +1273,14 @@ const Party = ({ transfer, side, landed, caption, locale, duration, reduce }: Pa
 }
 
 interface TransferCardProps {
-  transfers: FluxPayTransfer[]
+  transfers: PayHeroTransfer[]
   title?: string
   label?: string
   steps: readonly [string, string, string]
   sendLabel: string
   receiveLabel: string
   locale: string
-  timing: Required< FluxPayTransferTiming >
+  timing: Required< PayHeroTransferTiming >
   reduce: boolean
 }
 
@@ -1438,11 +1438,11 @@ const formatStat = (value: number, decimals: number, prefix: string, suffix: str
  * The pale shelf rising from the bottom edge. From 1024px up it's the nav tab
  * turned upside down, with the same width, height and curved shoulders
  */
-const StatsShelf = ({ stats, children }: { stats: FluxPayStat[]; children?: ReactNode }) => {
+const StatsShelf = ({ stats, children }: { stats: PayHeroStat[]; children?: ReactNode }) => {
   return (
     <div className='fxp-shelf fxp-in-shelf'>
       <Shoulder className='fxp-shelf-shoulder fxp-flip-y' />
-      {children ?? <FluxPayStats stats={stats} />}
+      {children ?? <PayHeroStats stats={stats} />}
       <Shoulder className='fxp-shelf-shoulder fxp-flip-xy' />
     </div>
   )
@@ -1452,7 +1452,7 @@ const StatsShelf = ({ stats, children }: { stats: FluxPayStat[]; children?: Reac
  * The figures themselves, final values in the HTML (a count from zero would show a false 0 until it ran). Exported so
  * a page can stream them into the shelf (`shelf`) while the rest of the hero is already on screen.
  */
-export const FluxPayStats = ({ stats, busy = false }: { stats: FluxPayStat[]; busy?: boolean }) => (
+export const PayHeroStats = ({ stats, busy = false }: { stats: PayHeroStat[]; busy?: boolean }) => (
   <dl data-ui className='fxp-shelf-body' aria-busy={busy || undefined}>
     {stats.map((stat, index) => (
       <div key={`${stat.label}-${index}`} className='fxp-stat'>
@@ -2205,7 +2205,9 @@ const BLOCK_CSS = `
   .fxp:not([data-motion='reduced']) .fxp-in-shelf { animation: fxp-lift 0.75s var(--fxp-ease) 0.35s both; }
 }
 
-@keyframes fxp-rise { from { opacity: 0; translate: 0 14px; } }
+/* Starts at a hair above 0: Chrome skips text first painted at opacity 0 for Largest Contentful Paint, so a 0 start
+   made a late small line the page's LCP instead of the headline. It looks the same. */
+@keyframes fxp-rise { from { opacity: 0.01; translate: 0 14px; } }
 @keyframes fxp-drop { from { translate: 0 -105%; } }
 @keyframes fxp-lift { from { translate: 0 102%; } }
 
@@ -2227,7 +2229,7 @@ const BLOCK_CSS = `
  * A full-screen payments hero with an interactive pixel-grid canvas, a looping live-transfer card, a nav tab cut into
  * the panel's top edge and a count-up stats shelf. All copy and data come in through props.
  */
-export function FluxPay({
+export function PayHero({
   brandName,
   logo,
   logoHref = '#',
@@ -2267,7 +2269,7 @@ export function FluxPay({
   className,
   style,
   ...rest
-}: FluxPayProps) {
+}: PayHeroProps) {
   // Refs
   const rootRef = useRef< HTMLElement >(null)
 
@@ -2313,7 +2315,7 @@ export function FluxPay({
   const canvasConfig = useMemo(() => JSON.parse(canvasKey) as CanvasConfig, [canvasKey])
 
   const timingKey = JSON.stringify(mergedTiming)
-  const timing = useMemo(() => JSON.parse(timingKey) as Required< FluxPayTransferTiming >, [timingKey])
+  const timing = useMemo(() => JSON.parse(timingKey) as Required< PayHeroTransferTiming >, [timingKey])
 
 
   const rootStyle = {
@@ -2341,7 +2343,7 @@ export function FluxPay({
       <MotionConfig reducedMotion={reducedMotion}>
         <section
           ref={rootRef}
-          data-slot='fluxpay'
+          data-slot='pay-hero'
           data-motion={reducedMotion === 'always' ? 'reduced' : reducedMotion === 'never' ? 'full' : undefined}
           aria-labelledby={lines.length > 0 ? titleId : undefined}
           className={cn('fxp', className)}
@@ -2415,12 +2417,12 @@ export function FluxPay({
                   <div {...rise(0.54)} className='fxp-actions-row fxp-in'>
                     <div className='fxp-actions'>
                       {primaryAction && (
-                        <a href={primaryAction.href} data-slot='fluxpay-primary' className='fxp-btn fxp-btn-primary'>
+                        <a href={primaryAction.href} data-slot='pay-hero-primary' className='fxp-btn fxp-btn-primary'>
                           {primaryAction.label}
                         </a>
                       )}
                       {secondaryAction && (
-                        <a href={secondaryAction.href} data-slot='fluxpay-secondary' className='fxp-btn fxp-btn-secondary'>
+                        <a href={secondaryAction.href} data-slot='pay-hero-secondary' className='fxp-btn fxp-btn-secondary'>
                           {secondaryAction.label}
                         </a>
                       )}
@@ -2460,4 +2462,4 @@ export function FluxPay({
   )
 }
 
-export default FluxPay
+export default PayHero

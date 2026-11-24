@@ -148,8 +148,7 @@ export const SETTLEMENT_LABEL = { release: "Release", refund: "Refund", reclaim:
 const FAILED = new Set(["failed", "refunded", "reversed"]);
 
 /**
- * Paid → delivering → delivered or refunded, each with its time and transaction (Wise's status timeline,
- * Refero d0366724). The money always ends somewhere visible: released to Todoku, or back with the payer.
+ * Paid → delivering → delivered or refunded, each with its time and transaction. The money always ends somewhere visible: released to Todoku, or back with the payer.
  */
 export function orderTimeline(view: OrderView): TimelineStep[] {
   const s = view.status;

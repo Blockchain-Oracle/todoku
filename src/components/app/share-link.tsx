@@ -8,8 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { useCopy } from "@/hooks/use-copy";
 
 /**
- * A link to hand on: the address with a copy button (sean0205's share-link input group, 21st.dev, on shadcn's
- * input group) and the places people actually send things in Nigeria: WhatsApp, Telegram, or the phone's own sheet.
+ * A link to hand on: the address with a copy button and the places people actually send things in Nigeria: WhatsApp, Telegram, or the phone's own sheet.
  */
 
 export function ShareLinkField({ url, label }: { url: string; label: string }) {

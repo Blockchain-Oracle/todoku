@@ -177,8 +177,7 @@ function BottomNav() {
 }
 
 /**
- * Phones: a floating ink pill under the thumb (21st.dev arunachalam/bottom-nav-bar, adapted to links and the
- * route): every tab is an icon, and the one you're on opens into a paper pill with its name.
+ * Phones: a floating ink pill under the thumb: every tab is an icon, and the one you're on opens into a paper pill with its name.
  */
 const MotionLink = motion.create(Link);
 const PILL_SPRING = { type: "spring", stiffness: 350, damping: 32 } as const;
