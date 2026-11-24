@@ -9,12 +9,13 @@ import { startIndexer } from "@/server/chain/indexer";
 import { createBoss } from "@/server/jobs/boss";
 import { setWorkerBoss } from "@/server/jobs/queues";
 import { WORKER_PROCESS, writeHeartbeat } from "@/server/system/heartbeat";
+import { startTelegramBot } from "@/server/telegram/bot";
 
 import { registerJobs } from "./jobs";
 
 /**
  * The worker process: migrate → start pg-boss → register queues and timed jobs → escrow indexer → heartbeat.
- * Later stages add the rewards lane and the Telegram runner here.
+ * The Telegram bot (C15) long-polls here too, when a token is set: one poller per token.
  */
 async function main(): Promise<void> {
   const env = serverEnv();
@@ -35,6 +36,9 @@ async function main(): Promise<void> {
   if (env.ESCROW_ADDRESS) console.log(`[worker] indexing escrow ${env.ESCROW_ADDRESS} on ${env.QIE_NETWORK}`);
   else console.warn("[worker] ESCROW_ADDRESS is not set: the indexer is off");
 
+  const telegram = startTelegramBot();
+  if (telegram) console.log("[worker] telegram bot polling");
+
   const beat = () =>
     writeHeartbeat(db(), WORKER_PROCESS, { env: env.APP_ENV, pid: process.pid }).catch((error) => {
       console.error("[worker] heartbeat failed", error);
@@ -49,6 +53,7 @@ async function main(): Promise<void> {
     console.log(`[worker] ${signal} received, stopping`);
     clearInterval(heartbeatTimer);
     indexerAbort.abort();
+    if (telegram?.isRunning()) await telegram.stop();
     await boss.stop({ graceful: true, timeout: 30_000 });
     await indexer;
     await pool().end();

@@ -71,6 +71,8 @@ export function failureCopy(reason: string | null, provider: string, kind = "air
       return `${provider} couldn’t serve this ${to} right now.`;
     case "duplicate":
       return `${provider} treated it as a repeat of an earlier order.`;
+    case "already_paid":
+      return "Someone else paid this link first, so nothing was bought.";
     default:
       return "It couldn’t be delivered.";
   }

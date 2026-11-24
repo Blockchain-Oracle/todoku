@@ -1,14 +1,14 @@
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import { type Hex, getAddress } from "viem";
 
-import { DELIVERY, QUOTE, SWEEP } from "@/config/constants";
+import { DELIVERY, FLOAT, QUOTE, SWEEP } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { todokuEscrowAbi as escrowAbi } from "@/lib/abi/escrow";
 import { publicClient } from "@/server/chain/client";
 import { db } from "@/server/db/client";
 import { deliveries, drops, killSwitches, orders, providerFloat } from "@/server/db/schema";
 import { overdueDeliveries, refundReasonForFailure, refusedAwaitingRetry } from "@/server/delivery";
-import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
+import { enqueueOperator, enqueueRequery, enqueueTelegramOps, enqueueVend } from "@/server/jobs/queues";
 import { ESCROWED_STATUSES } from "@/server/orders/machine";
 import { transitionOrder } from "@/server/orders/transition";
 import { isVtpassConfigured, parseBalance, vtpass } from "@/server/providers/vtpass/client";
@@ -107,6 +107,12 @@ export async function refreshFloat(): Promise<number | null> {
       target: providerFloat.provider,
       set: { balanceLocal: balance.toFixed(2), checkedAt: new Date() },
     });
+  if (balance < FLOAT.alertBelowNgn) {
+    await enqueueTelegramOps(
+      { kind: "float_low", detail: `VTpass balance ₦${Math.round(balance).toLocaleString("en-NG")}` },
+      { singletonKey: "float_low", singletonSeconds: 3_600 },
+    ).catch(() => undefined);
+  }
   if (balance > 0) {
     await db()
       .update(killSwitches)

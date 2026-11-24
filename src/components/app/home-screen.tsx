@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Gift, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Gift, HandCoins, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ export function HomeScreen() {
           <SellCard />
         </div>
         <DropCard />
+        <AskCard />
         <TryCard />
         <PromiseNote />
       </div>
@@ -190,6 +191,25 @@ function DropCard() {
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Gift airtime to a group</span>
         <span className="block truncate text-sm text-foreground/65">Fund it once; everyone claims with their own number</span>
+      </span>
+      <ArrowUpRight className="size-4 shrink-0 opacity-50 transition-opacity group-hover:opacity-100" />
+    </Link>
+  );
+}
+
+/** Home → Ask someone to pay (C16): a link for one bill, paid by anyone with QIE. */
+function AskCard() {
+  return (
+    <Link
+      href="/app/ask"
+      className="group flex items-center gap-3 rounded-[24px] bg-sky px-4 py-3.5 transition-transform hover:-translate-y-0.5"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
+        <HandCoins className="size-5 text-refund" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Ask someone to pay</span>
+        <span className="block truncate text-sm text-foreground/65">Send a link for a bill; they pay with QIE</span>
       </span>
       <ArrowUpRight className="size-4 shrink-0 opacity-50 transition-opacity group-hover:opacity-100" />
     </Link>

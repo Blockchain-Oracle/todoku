@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LIMITS, PAY, QUOTE } from "@/config/constants";
 import type { ServiceEntry } from "@/config/services";
+import { useAskMode } from "@/hooks/use-ask-mode";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { formatNaira } from "@/lib/format";
 import { qieSymbol } from "@/lib/network";
@@ -54,6 +55,8 @@ export function AmountStep({
   note?: ReactNode;
 }) {
   const desktop = useIsDesktop();
+  // Asking someone else to pay (C16): the next screen makes a link, not a payment.
+  const ask = useAskMode();
   const prices = useQuery(pricesQuery());
   const field = useRef<HTMLInputElement>(null);
   // Set when Review is pressed with no amount: the pill under the amount says what to do.
@@ -162,7 +165,7 @@ export function AmountStep({
 
       <div className="mt-auto md:mt-2">
         <Button type="submit" size="lg" className="w-full">
-          Review payment
+          {ask ? "Continue" : "Review payment"}
         </Button>
       </div>
     </form>

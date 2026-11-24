@@ -22,9 +22,7 @@ import { useWalletSession } from "@/hooks/use-wallet-session";
 import { QUOTE_EXPIRED_COPY } from "@/hooks/use-tx-flow";
 import { formatNaira, formatToken } from "@/lib/format";
 import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
-import { formatNgPhone } from "@/lib/phone";
 import type { PlanView } from "@/lib/plans";
-import { validityLabel } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { radioKeys } from "@/lib/radio-keys";
 import type { BulkQuoteResult } from "@/server/orders/service";
@@ -33,6 +31,8 @@ import { useBalances } from "../balances";
 import { ResponsiveSheet } from "../responsive-sheet";
 import { SignInCard } from "../sign-in-card";
 import { OperatorLogo } from "./operator-logo";
+import { AskBody } from "./ask-body";
+import { billLines } from "./bill-lines";
 import { LoanEntry, LoanPanel } from "./loan-panel";
 import { useSaleMode } from "./sale-mode";
 import { StepStatus } from "../step-status";
@@ -59,6 +59,10 @@ export interface ReviewRequest {
   who?: { title: string; subtitle: string };
   /** An agent's bulk sale (C10): every line priced and paid together; a problem points at its line. */
   bulk?: { lines: BulkLineRequest[]; onFixLine?: (index: number) => void };
+  /** Pay-for-me (C16): make a link for someone else to pay instead of paying. */
+  ask?: boolean;
+  /** Paying someone's pay-for-me link: the server knows the bill; the sheet shows what the link shows. */
+  payLink?: { id: string };
 }
 
 export interface BulkLineRequest {
@@ -168,9 +172,13 @@ export function ReviewSheet({
       open={request !== null}
       // While the wallet is asking, closing the sheet would not cancel the request; keep it open.
       onOpenChange={(open) => (open || !(payment.busy || loanBusy) ? onOpenChange(open) : undefined)}
-      title="Review payment"
+      title={request?.ask ? "Ask someone to pay" : "Review payment"}
     >
-      {request ? <ReviewBody request={request} payment={payment} onLoanBusy={setLoanBusy} /> : null}
+      {request?.ask ? (
+        <AskBody request={request} />
+      ) : request ? (
+        <ReviewBody request={request} payment={payment} onLoanBusy={setLoanBusy} />
+      ) : null}
     </ResponsiveSheet>
   );
 }
@@ -236,7 +244,7 @@ function ReviewBody({
   const session = useWalletSession();
   const needsSignIn = (sale || Boolean(request.bulk)) && !session.loading && !session.signedIn;
 
-  const { service, phone, plan, demoLine, bill, who, bulk } = request;
+  const { service, phone, plan, demoLine, bill, bulk, payLink } = request;
   const word = RECIPIENT_WORD[service.recipient];
   const quote = useQuery({
     queryKey: [
@@ -245,6 +253,7 @@ function ReviewBody({
       demoLine ? "demo-line" : (phone ?? null),
       bill ? JSON.stringify(bill) : null,
       bulk ? JSON.stringify(bulk.lines) : null,
+      payLink?.id ?? null,
       request.amountLocal,
       plan?.code,
       asset,
@@ -262,7 +271,9 @@ function ReviewBody({
         : requestQuote(
         demoLine
           ? { payer: address, demoLine: true, asset, ref: storedRef()?.code }
-          : {
+          : payLink
+            ? { payer: address, payLink: payLink.id, asset, ref: storedRef()?.code }
+            : {
               payer: address,
               serviceId: service.id,
               recipient: bill ? bill.recipient : phone,
@@ -329,17 +340,8 @@ function ReviewBody({
             <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
           )}
           <div className="min-w-0 flex-1">
-            <p className="amount truncate font-semibold tracking-[-0.01em]">
-              {who?.title ?? (demoLine ? "Todoku demo line" : formatNgPhone(phone ?? ""))}
-            </p>
-            <p className="truncate text-sm text-muted-foreground">
-              {who?.subtitle ??
-                (plan
-                  ? `${service.shortName} data · ${[plan.size, validityLabel(plan.validityDays)].filter(Boolean).join(", ") || plan.name}`
-                  : demoLine
-                    ? `${service.name} airtime gift · •••• ${demoLine.last4}`
-                    : `${service.name} airtime`)}
-            </p>
+            <p className="amount truncate font-semibold tracking-[-0.01em]">{billLines(request).title}</p>
+            <p className="truncate text-sm text-muted-foreground">{billLines(request).subtitle}</p>
           </div>
           {q && !loanOpen ? <HoldCountdown expiry={q.expiry} skew={skew} expired={expired} /> : null}
         </div>
@@ -658,6 +660,8 @@ function failureTitle(code: string, word: string): string {
       return "No agent price right now";
     case "signed_out":
       return "Sign in to sell";
+    case "link_closed":
+      return "This pay link is closed";
     default:
       return "Couldn’t get a price";
   }

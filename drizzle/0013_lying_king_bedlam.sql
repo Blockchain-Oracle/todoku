@@ -1,0 +1,1 @@
+ALTER TABLE "pay_links" ADD COLUMN "telegram_cards" jsonb DEFAULT '[]'::jsonb NOT NULL;

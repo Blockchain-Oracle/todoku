@@ -1,5 +1,7 @@
 import type { PgBoss, Queue, SendOptions } from "pg-boss";
 
+import { TELEGRAM } from "@/config/constants";
+
 import { webBoss } from "./boss";
 
 /**
@@ -26,6 +28,12 @@ export const QUEUES = {
   rewards: "rewards.payout",
   /** Drops (C13): void failed claims, send ended pots home, lapse unfunded drops. */
   drops: "drops.tend",
+  /** Telegram (C15): a notice about one order (delivered, refunded, a pay link paid) to whoever follows it. */
+  telegramNotify: "telegram.notify",
+  /** Telegram: due reminders (TV due dates, data plans running out, "remind me"). */
+  telegramReminders: "telegram.reminders",
+  /** Telegram: an alert for the operators (needs review, a ticket, low float). */
+  telegramOps: "telegram.ops",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -49,6 +57,20 @@ export interface OperatorJob {
   reason?: number;
 }
 
+export interface TelegramNotifyJob {
+  orderId: string;
+  /** The status the order just moved to; the job waits until it can see it. */
+  status: string;
+}
+
+export interface TelegramOpsJob {
+  kind: "needs_review" | "late_delivery" | "ticket" | "float_low";
+  /** The order or ticket it is about. */
+  ref?: string;
+  /** One short line of detail. */
+  detail?: string;
+}
+
 /** Queue settings. `stately` keeps at most one queued and one active job per singleton key. */
 export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, "name">> = {
   [QUEUES.vend]: { policy: "stately", retryLimit: 0, expireInSeconds: 120 },
@@ -62,6 +84,9 @@ export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, "name">> = {
   [QUEUES.feed]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 180 },
   [QUEUES.rewards]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 300 },
   [QUEUES.drops]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
+  [QUEUES.telegramNotify]: { policy: "stately", retryLimit: 4, retryDelay: 15, retryBackoff: true, expireInSeconds: 180 },
+  [QUEUES.telegramReminders]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 120 },
+  [QUEUES.telegramOps]: { policy: "standard", retryLimit: 3, retryDelay: 30, expireInSeconds: 60 },
 };
 
 let workerBoss: PgBoss | undefined;
@@ -102,3 +127,12 @@ export const enqueueOperator = (job: OperatorJob) =>
 /** Runs the rewards payout soon (after a release); the minute schedule catches anything else. */
 export const enqueueRewardsPayout = () => enqueue(QUEUES.rewards, {});
 
+/** Tells whoever follows an order on Telegram that it moved; a no-op job when the bot isn't set up. */
+export const enqueueTelegramNotify = (orderId: string, status: string) =>
+  enqueue(QUEUES.telegramNotify, { orderId, status } satisfies TelegramNotifyJob, {
+    singletonKey: `${orderId}:${status}`,
+    startAfter: TELEGRAM.notifyDelaySeconds,
+  });
+
+/** An operator alert; `options` can throttle repeats (a low float is said at most hourly). */
+export const enqueueTelegramOps = (job: TelegramOpsJob, options: SendOptions = {}) => enqueue(QUEUES.telegramOps, job, options);

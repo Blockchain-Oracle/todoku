@@ -25,6 +25,8 @@ const body = z.object({
   confirmRepeat: z.boolean().optional(),
   /** Try it from anywhere (C22): gift to the server's demo line; serviceId and recipient are ignored. */
   demoLine: z.boolean().optional(),
+  /** Paying someone's pay-for-me link (C16): the bill comes from the link; serviceId and recipient are ignored. */
+  payLink: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/).optional(),
   /** The invite link the payer arrived with (C21). */
   ref: z.string().max(64).optional(),
   /** The storefront the payer came through (C10). */
@@ -48,7 +50,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: { code: "bad_request", message: "Check the details and try again" } }, { status: 400 });
   }
   try {
-    const { demoLine, sale, ...rest } = parsed.data;
+    const { demoLine, payLink, sale, ...rest } = parsed.data;
     // The agent price is for the agent's own signed-in wallet: nobody else can book quotes in a shop's name.
     if (sale) {
       const wallet = await sessionAddress();
@@ -59,13 +61,14 @@ export async function POST(request: Request): Promise<Response> {
         );
       }
     }
-    if (!demoLine && !rest.serviceId) {
+    if (!demoLine && !payLink && !rest.serviceId) {
       return Response.json({ error: { code: "bad_request", message: "Choose a service" } }, { status: 400 });
     }
     const quote = await createQuote({
       ...rest,
       serviceId: rest.serviceId ?? "",
-      surface: demoLine ? "demo_line" : sale ? "agent" : "web",
+      surface: demoLine ? "demo_line" : payLink ? "pay_link" : sale ? "agent" : "web",
+      payLinkId: payLink,
     });
     // The server's clock rides along, so the countdown is right even when the phone's clock is off.
     return Response.json({ quote, serverNow: Math.floor(Date.now() / 1000) });

@@ -174,6 +174,7 @@ export const orders = pgTable(
     index("orders_via_shop_idx").on(t.viaShop, t.createdAt),
     index("orders_drop_idx").on(t.dropId, t.createdAt),
     index("orders_claimer_idx").on(t.claimer, t.createdAt),
+    index("orders_pay_link_idx").on(t.payLinkId),
   ],
 );
 
@@ -545,3 +546,97 @@ export const rewardPayouts = pgTable("reward_payouts", {
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
 
+// ── Pay-for-me (C16) ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Someone asks another person to pay one bill: `/p/<id>`. The bill was checked with the provider when the link was
+ * made (the verified name is kept); the number itself stays encrypted and the link shows only its last digits.
+ */
+export const payLinks = pgTable(
+  "pay_links",
+  {
+    /** Random and unguessable: the link is the only way in. */
+    id: text("id").primaryKey(),
+    serviceId: text("service_id").notNull(),
+    kind: text("kind").notNull(),
+    recipientEnc: text("recipient_enc").notNull(),
+    recipientLast4: text("recipient_last4").notNull(),
+    contactPhoneEnc: text("contact_phone_enc").notNull(),
+    holderMasked: text("holder_masked"),
+    planCode: text("plan_code"),
+    planName: text("plan_name"),
+    meterType: text("meter_type"),
+    subscriptionType: text("subscription_type"),
+    quantity: integer("quantity"),
+    amountLocal: numeric("amount_local", { precision: 14, scale: 2 }).notNull(),
+    currency: text("currency").notNull(),
+    /** The asker's short note to the payer. */
+    note: text("note"),
+    /** The asker's wallet, when they had one signed in (they hear about the payment on Telegram if linked). */
+    requester: text("requester"),
+    /** The link sent as a card into Telegram chats (inline message ids), so each card can turn to "Paid". */
+    telegramCards: jsonb("telegram_cards").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("pay_links_requester_idx").on(t.requester, t.createdAt)],
+);
+
+// ── Telegram (C15) ─────────────────────────────────────────────────────────────────────────────────
+
+/** Which chat hears about a wallet's orders. One chat per wallet; a chat may follow several wallets. */
+export const telegramLinks = pgTable(
+  "telegram_links",
+  {
+    wallet: text("wallet").primaryKey(),
+    chatId: text("chat_id").notNull(),
+    username: text("username"),
+    firstName: text("first_name"),
+    linkedAt: createdAt(),
+  },
+  (t) => [index("telegram_links_chat_idx").on(t.chatId)],
+);
+
+/** One-time codes behind "Connect Telegram" (`t.me/<bot>?start=<code>`), good for a few minutes. */
+export const telegramCodes = pgTable("telegram_codes", {
+  code: text("code").primaryKey(),
+  wallet: text("wallet").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** The notice an order's payer (or a pay link's asker) got in a chat, so a retried job never sends it twice. */
+export const telegramMessages = pgTable(
+  "telegram_messages",
+  {
+    orderId: uuid("order_id").notNull(),
+    chatId: text("chat_id").notNull(),
+    /** `payer` or `asker` (a pay link's requester): one chat may follow both wallets. */
+    audience: text("audience").notNull().default("payer"),
+    messageId: integer("message_id").notNull(),
+    /** The status last sent (`sending:<status>` while a send is in flight). */
+    shown: text("shown").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.chatId, t.audience] })],
+);
+
+/** Reminders: a TV bouquet's due date, a data plan running out, or "remind me in N days". One of each per order. */
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    wallet: text("wallet").notNull(),
+    orderId: uuid("order_id").notNull(),
+    /** `tv_due`, `plan_end` or `custom`. */
+    kind: text("kind").notNull(),
+    remindAt: timestamp("remind_at", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** Failed sends; a reminder that keeps failing is dropped. */
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("reminders_order_kind_uidx").on(t.orderId, t.kind), index("reminders_due_idx").on(t.remindAt)],
+);

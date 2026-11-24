@@ -5,7 +5,16 @@ import { publishFeedIfDue } from "@/server/rates/feed";
 import { accrueMissedRewards, payoutRewards } from "@/server/rewards";
 import { requery, vend } from "@/server/delivery";
 import { tendDrops } from "@/server/drops";
-import { type OperatorJob, QUEUES, type RequeryJob, type VendJob, ensureQueues } from "@/server/jobs/queues";
+import { notifyOps, notifyOrder, sendDueReminders } from "@/server/telegram/notices";
+import {
+  type OperatorJob,
+  QUEUES,
+  type RequeryJob,
+  type TelegramNotifyJob,
+  type TelegramOpsJob,
+  type VendJob,
+  ensureQueues,
+} from "@/server/jobs/queues";
 import { checkSolvency, expireQuotes, refreshFloat, refreshRates, sweep } from "@/server/system/timed";
 
 /**
@@ -76,7 +85,31 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     }),
   );
 
-  for (const name of [QUEUES.expireQuotes, QUEUES.sweep, QUEUES.rates, QUEUES.float, QUEUES.solvency, QUEUES.rewards, QUEUES.drops]) {
+  // Telegram (C15): no-ops without a bot token.
+  await boss.work<TelegramNotifyJob>(
+    QUEUES.telegramNotify,
+    { localConcurrency: 2, batchSize: 1, pollingIntervalSeconds: 1 },
+    logged(QUEUES.telegramNotify, (d: TelegramNotifyJob) => notifyOrder(d.orderId, d.status).then((r) => r?.sent && { order: d.orderId, ...r })),
+  );
+  await boss.work<TelegramOpsJob>(
+    QUEUES.telegramOps,
+    logged(QUEUES.telegramOps, (d: TelegramOpsJob) => notifyOps(d).then((r) => r?.sent && { kind: d.kind, ...r })),
+  );
+  await boss.work(
+    QUEUES.telegramReminders,
+    logged(QUEUES.telegramReminders, () => sendDueReminders().then((r) => (r && (r.sent || r.moved) ? r : null))),
+  );
+
+  for (const name of [
+    QUEUES.expireQuotes,
+    QUEUES.sweep,
+    QUEUES.rates,
+    QUEUES.float,
+    QUEUES.solvency,
+    QUEUES.rewards,
+    QUEUES.drops,
+    QUEUES.telegramReminders,
+  ]) {
     await boss.schedule(name, EVERY_MINUTE);
   }
   await boss.schedule(QUEUES.feed, EVERY_FIVE_MINUTES);

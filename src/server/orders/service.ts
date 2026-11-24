@@ -1,15 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { and, eq, gt, isNotNull, ne, notInArray, or } from "drizzle-orm";
 import { type Address, type Hex, getAddress, isAddress } from "viem";
 
 import { AGENT, BILLS, DEMO_LINE, LIMITS, QUOTE } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { type ServiceEntry, serviceById } from "@/config/services";
-import { encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
+import { decrypt, encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
 import { quoteQieForExactQusdc } from "@/server/chain/qiedex";
 import { signQuote } from "@/server/chain/quote-signer";
 import { db } from "@/server/db/client";
-import { orderEvents, orders } from "@/server/db/schema";
+import { orderEvents, orders, payLinks } from "@/server/db/schema";
 import { demoLine } from "@/server/demo-line";
 import { identityFor } from "@/server/identity/qie-id";
 import { isCompleteRecipient, recipientDigits } from "@/lib/bills";
@@ -69,6 +70,8 @@ export interface QuoteRequest extends QuoteLine {
   ref?: string;
   /** The storefront the payer came through (`/a/<handle>`, C10). */
   shop?: string;
+  /** `pay_link`: paying someone's pay-for-me link (C16); the server fills in the bill from the link. */
+  payLinkId?: string;
 }
 
 export interface BulkQuoteRequest {
@@ -88,7 +91,8 @@ export type QuoteErrorCode =
   | "rate_unavailable"
   | "price_unavailable"
   | "not_configured"
-  | "not_agent";
+  | "not_agent"
+  | "link_closed";
 
 export class QuoteError extends Error {
   /** Bulk sales: the line (0-based) the problem is on. */
@@ -120,6 +124,7 @@ export const QUOTE_ERROR_STATUS: Record<string, number> = {
   price_unavailable: 503,
   not_configured: 503,
   not_agent: 403,
+  link_closed: 410,
 };
 
 /** A bulk sale's failure names its line; single orders leave it out. */
@@ -183,7 +188,7 @@ export interface BulkQuoteResult extends QuoteResult {
   }[];
 }
 
-const CURRENCY_BY_COUNTRY: Record<ServiceEntry["country"], RateCurrency> = {
+export const CURRENCY_BY_COUNTRY: Record<ServiceEntry["country"], RateCurrency> = {
   NG: "NGN",
   KE: "KES",
   GH: "GHS",
@@ -229,7 +234,7 @@ function quantityFor(service: ServiceEntry, line: QuoteLine): number | null {
 }
 
 /** One line, checked and verified: everything about what is bought, nothing yet about price or payment. */
-interface PreparedLine {
+export interface PreparedLine {
   service: ServiceEntry;
   recipient: string;
   recipientHash: string;
@@ -245,7 +250,7 @@ interface PreparedLine {
   confirmRepeat: boolean;
 }
 
-async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asset: PayAsset; payer: Address }): Promise<PreparedLine> {
+export async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asset: PayAsset; payer: Address }): Promise<PreparedLine> {
   const env = serverEnv();
   const service = serviceById(line.serviceId);
   if (!service) throw new QuoteError("unknown_service", "Unknown service");
@@ -386,6 +391,7 @@ async function quoteLines(input: {
   bulk: boolean;
   ref?: string;
   shop?: string;
+  payLinkId?: string;
 }): Promise<{ result: QuoteResult; details: BulkQuoteResult["lineDetails"] }> {
   const env = serverEnv();
   if (!env.ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
@@ -511,6 +517,26 @@ async function quoteLines(input: {
   });
 
   const ids = await db().transaction(async (tx) => {
+    if (input.payLinkId) {
+      // A pay link is paid by one person (C16): while someone else holds a live price for it or their payment is on
+      // its way, nobody else gets one. The row lock makes two payers at the same instant take turns.
+      await tx.select({ id: payLinks.id }).from(payLinks).where(eq(payLinks.id, input.payLinkId)).for("update");
+      const [busy] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.payLinkId, input.payLinkId),
+            ne(orders.payer, payer.toLowerCase()),
+            or(
+              and(eq(orders.status, "quoted"), gt(orders.quoteExpiresAt, new Date())),
+              notInArray(orders.status, ["quoted", "expired", "refunded", "reclaimed", "failed"]),
+            ),
+          ),
+        )
+        .limit(1);
+      if (busy) throw new QuoteError("link_closed", "Someone else is paying this right now");
+    }
     const out: string[] = [];
     for (const s of stored) {
       const { line } = s;
@@ -562,6 +588,7 @@ async function quoteLines(input: {
           agentId: agent ? payer.toLowerCase() : null,
           customerLabelEnc: line.customerLabel ? encrypt(line.customerLabel) : null,
           viaShop: shop?.wallet ?? null,
+          payLinkId: input.payLinkId ?? null,
         })
         .returning({ id: orders.id });
       await tx
@@ -615,8 +642,40 @@ async function quoteLines(input: {
   };
 }
 
+/** Orders that count as a pay link being paid: paid and not given back. */
+const PAID_LINK_STATUSES_EXCLUDED = ["quoted", "awaiting_payment", "expired", "refunded", "reclaimed"];
+
+/** A pay-for-me link's bill as a quote line (C16), refused once the link has expired or someone has paid it. */
+async function payLinkLine(id: string): Promise<QuoteLine> {
+  const [link] = await db().select().from(payLinks).where(eq(payLinks.id, id)).limit(1);
+  if (!link) throw new QuoteError("link_closed", "This pay link doesn’t exist");
+  if (link.expiresAt.getTime() <= Date.now()) throw new QuoteError("link_closed", "This pay link has expired");
+  const [paid] = await db()
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.payLinkId, id), isNotNull(orders.paidAt), notInArray(orders.status, PAID_LINK_STATUSES_EXCLUDED)))
+    .limit(1);
+  if (paid) throw new QuoteError("link_closed", "Someone already paid this");
+  return {
+    serviceId: link.serviceId,
+    recipient: decrypt(link.recipientEnc),
+    contactPhone: decrypt(link.contactPhoneEnc),
+    amountLocal: Number(link.amountLocal),
+    planCode: link.planCode ?? undefined,
+    meterType: (link.meterType as QuoteLine["meterType"]) ?? undefined,
+    subscriptionType: (link.subscriptionType as QuoteLine["subscriptionType"]) ?? undefined,
+    quantity: link.quantity ?? undefined,
+    // The asker may have bought the same thing recently; the link itself is the confirmation.
+    confirmRepeat: true,
+  };
+}
+
 export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
   let req = request;
+  if (req.surface === "pay_link") {
+    if (!req.payLinkId) throw new QuoteError("bad_request", "Open the pay link again");
+    req = { ...req, ...(await payLinkLine(req.payLinkId)) };
+  }
   if (req.surface === "demo_line") {
     // The number never comes from the browser: the server's demo line, at the fixed gift amount. Many people gift
     // the same line, so the repeat question is skipped and "in flight" means this payer's own open gift.
@@ -643,6 +702,7 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     bulk: false,
     ref: req.ref,
     shop: req.shop,
+    payLinkId: req.surface === "pay_link" ? req.payLinkId : undefined,
   });
   return result;
 }

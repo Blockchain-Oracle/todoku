@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
 import { type NgNetwork, ngNetworkForPhone } from "@/config/services";
+import { isAskMode } from "@/hooks/use-ask-mode";
 import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { useStepFocus } from "@/hooks/use-step-focus";
@@ -61,6 +62,11 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
   };
 
   const openReview = (request: ReviewRequest) => {
+    // Asking someone else to pay (C16) needs no wallet.
+    if (isAskMode()) {
+      setReview({ ...request, ask: true });
+      return;
+    }
     if (status !== "connected") {
       setPending(request);
       openConnect();

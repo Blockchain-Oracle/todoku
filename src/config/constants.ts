@@ -101,6 +101,8 @@ export const FLOAT = {
   minBufferNgn: 20_000,
   /** …or this share of the order, whichever is larger. */
   bufferShare: 0.1,
+  /** Operators hear on Telegram (at most hourly) when the provider balance drops under this. */
+  alertBelowNgn: 50_000,
 } as const;
 
 // ── Chain and worker ─────────────────────────────────────────────────────────────────────────────
@@ -347,6 +349,36 @@ export const DEMO_LINE = {
 } as const;
 
 // ── Borrow to pay on QIELend (C11, S11) ─────────────────────────────────────────────────────────
+// ── Pay-for-me links (C16) ──
+export const PAY_LINK = {
+  /** How long a link can be paid. */
+  ttlHours: 72,
+  /** The asker's note to the payer. */
+  noteMax: 80,
+  /** Links made from one visitor in ten minutes. */
+  perIpPerTenMinutes: 10,
+} as const;
+
+// ── Telegram (C15) ──
+export const TELEGRAM = {
+  /** How long a "Connect Telegram" code works. */
+  codeTtlMinutes: 10,
+  /** Notices wait this long after an order moves, so the change has surely committed. */
+  notifyDelaySeconds: 3,
+  /** A TV bouquet is reminded this many days before its due date. */
+  tvRemindDaysBefore: 3,
+  /** A data plan is reminded this many hours before it runs out. */
+  planRemindHoursBefore: 24,
+  /** "Remind me" choices, in days. */
+  remindChoicesDays: [3, 7, 30],
+  /** Orders listed by /orders. */
+  recentOrders: 5,
+  /** Open pay links offered when someone types the bot's name in a chat. */
+  inlineLinks: 10,
+  /** A reminder that fails this many times is dropped. */
+  reminderAttempts: 5,
+} as const;
+
 export const LOAN = {
   /**
    * Health the plan aims for when it works out how much QIE to supply: (collateral × collateral factor) over what is

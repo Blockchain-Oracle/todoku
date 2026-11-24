@@ -109,6 +109,28 @@ async function failBeforeDispatch(order: OrderRow, reason: string): Promise<void
   if (moved) await enqueueOperator({ action: "refund", orderId: order.id, reason: REFUND_REASON.providerUnavailable });
 }
 
+/**
+ * A pay link is paid once (C16). If a second payment slipped through anyway, the earlier one buys the bill and this
+ * one goes back to its payer without buying anything.
+ */
+async function payLinkPaidBefore(order: OrderRow): Promise<boolean> {
+  if (!order.payLinkId || !order.paidAt) return false;
+  const [earlier] = await db()
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.payLinkId, order.payLinkId),
+        ne(orders.id, order.id),
+        sql`${orders.paidAt} is not null`,
+        sql`${orders.status} not in ('refunded', 'reclaimed', 'failed', 'expired', 'quoted', 'awaiting_payment')`,
+        or(lt(orders.paidAt, order.paidAt), and(eq(orders.paidAt, order.paidAt), lt(orders.id, order.id))),
+      ),
+    )
+    .limit(1);
+  return Boolean(earlier);
+}
+
 /** Another order for the same biller account dispatched in the last 31 s (VTpass answers `019` to those). */
 async function sameBillerBusyUntil(order: OrderRow): Promise<Date | null> {
   const since = new Date(Date.now() - DELIVERY.sameBillerGapSeconds * 1000);
@@ -178,6 +200,10 @@ export async function vend(orderId: string): Promise<VendResult> {
   // A retry after a 019 refusal: the order is delivering and its newest attempt was refused.
   const retrying = order.status === "delivering" && latest?.outcome === "refused";
   if (order.status !== "held" && !retrying) return "skipped";
+  if (!retrying && (await payLinkPaidBefore(order))) {
+    await failBeforeDispatch(order, "already_paid");
+    return "failed";
+  }
 
   const existing = retrying ? null : latest;
   if (existing?.dispatchedAt) {

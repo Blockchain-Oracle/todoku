@@ -13,6 +13,8 @@ import type { DeliveryVault } from "@/server/providers/vtpass/outcome";
 import type { AgentDashboard, AgentProfile, Qualification, SaleItem, ShopReceipts } from "@/server/agents";
 import type { DropDetail, DropListItem, DropPublic } from "@/server/drops";
 import type { LoanPlan } from "@/server/lend";
+import type { PayLinkView } from "@/server/pay-links";
+import type { TelegramStatus } from "@/server/telegram/api";
 
 /**
  * Query keys and fetchers in one place (plan: lib/query-keys.ts via queryOptions). Stale times follow the plan:
@@ -313,4 +315,28 @@ export const loanQuery = (address: string | undefined, needQusdc: bigint | undef
     staleTime: 15_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
+  });
+
+// ── Pay-for-me (C16) ────────────────────────────────────────────────────────────────────────────
+
+/** A pay link: watched while open, so the asker sees "Paid by …" without reloading. */
+export const payLinkQuery = (id: string, initial?: PayLinkView) =>
+  queryOptions({
+    queryKey: ["pay-link", id],
+    queryFn: () => getJson<PayLinkView>(`/api/pay-links/${id}`),
+    initialData: initial,
+    staleTime: 5_000,
+    refetchInterval: (query) => (query.state.data?.status === "open" ? 5_000 : false),
+    refetchIntervalInBackground: false,
+  });
+
+// ── Telegram (C15) ──────────────────────────────────────────────────────────────────────────────
+
+/** Whether the bot is set up and the signed-in wallet is connected; watched while a connect link is open. */
+export const telegramQuery = (wallet: string | undefined, waiting: boolean) =>
+  queryOptions({
+    queryKey: ["telegram", wallet?.toLowerCase()],
+    queryFn: () => getJson<TelegramStatus>("/api/telegram"),
+    staleTime: 60_000,
+    refetchInterval: waiting ? 2_000 : false,
   });

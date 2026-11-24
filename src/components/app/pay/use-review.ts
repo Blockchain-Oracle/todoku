@@ -4,11 +4,12 @@ import { useState } from "react";
 
 import { useConnectSheet } from "../connect-sheet";
 import type { ReviewRequest } from "./review-sheet";
+import { isAskMode } from "@/hooks/use-ask-mode";
 import { useConnection } from "@/hooks/use-connection";
 
 /**
  * Opening the review sheet: straight away when a wallet is connected, otherwise after the connect sheet, so a
- * choice made before connecting isn't lost.
+ * choice made before connecting isn't lost. Asking someone else to pay (`?ask=1`, C16) needs no wallet.
  */
 export function useReview() {
   const { status } = useConnection();
@@ -19,6 +20,10 @@ export function useReview() {
   return {
     request: review ?? (status === "connected" ? pending : null),
     open(request: ReviewRequest) {
+      if (isAskMode()) {
+        setReview({ ...request, ask: true });
+        return;
+      }
       if (status !== "connected") {
         setPending(request);
         openConnect();

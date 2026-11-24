@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/server/db/client";
 import { orders, ticketMessages, tickets } from "@/server/db/schema";
+import { enqueueTelegramOps } from "@/server/jobs/queues";
 
 /**
  * Support per order (C8): the payer reports a problem from the order page; operators answer from /ops; the
@@ -88,7 +89,7 @@ export async function openTicket(input: {
   if (!body || body.length > TICKET_LIMITS.messageMax) throw new TicketError("bad_request", "Write a short message");
   const order = await orderFor(input.orderId, input.wallet, false);
 
-  return db().transaction(async (tx) => {
+  const thread = await db().transaction(async (tx) => {
     const open = await tx
       .select({ id: tickets.id })
       .from(tickets)
@@ -114,6 +115,9 @@ export async function openTicket(input: {
       messages: [{ author: "user" as const, body, at: ticket.createdAt.toISOString() }],
     };
   });
+  // Operators hear about it on Telegram (C15, D15); the ticket is saved either way.
+  await enqueueTelegramOps({ kind: "ticket", ref: order.id, detail: input.reason }).catch(() => undefined);
+  return thread;
 }
 
 /** Adds a message; an operator's reply marks the ticket answered, the payer's marks it open again. */

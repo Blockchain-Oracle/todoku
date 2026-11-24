@@ -32,6 +32,7 @@ import { SaleCard } from "./sale-card";
 import { SupportCard } from "./support-card";
 import { TokenCard } from "./token-card";
 import { StepStatus } from "../step-status";
+import { TelegramNudge } from "../telegram-card";
 
 /**
  * The order page (C5): follows the order every 2 seconds until nothing more will happen. In progress it shows the
@@ -95,6 +96,8 @@ export function OrderScreen({ id }: { id: string }) {
       {finished ? <FinishedTop view={view} /> : <ProgressTop view={view} />}
 
       {view.loan ? <LoanCard view={view} loan={view.loan} /> : null}
+
+      {finished ? <TelegramNudge payer={view.payer} /> : null}
 
       <SaleCard view={view} />
 

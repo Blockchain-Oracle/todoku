@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { type Database, db } from "@/server/db/client";
 import { orderEvents, orders } from "@/server/db/schema";
 
+import { afterTransition } from "./after-transition";
 import { type OrderStatus, assertTransition } from "./machine";
 
 /**
@@ -53,7 +54,9 @@ export async function transitionOrder(input: TransitionInput, tx?: Tx): Promise<
     return updated;
   };
 
-  return tx ? run(tx) : db().transaction(run);
+  const updated = await (tx ? run(tx) : db().transaction(run));
+  if (updated) void afterTransition(updated);
+  return updated;
 }
 
 export async function orderById(orderId: string): Promise<OrderRow | null> {
