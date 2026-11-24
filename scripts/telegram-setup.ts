@@ -6,6 +6,7 @@
  *
  * BotFather only (the bot's owner): the picture above "What can this bot do?" → public/brand/telegram-intro.jpg.
  */
+import { autoRetry } from "@grammyjs/auto-retry";
 import { Api, InputFile } from "grammy";
 
 const SHORT = "Pay airtime, data, power and TV with QIE. If a bill doesn’t arrive, the money comes back on its own.";
@@ -36,6 +37,8 @@ async function main(): Promise<void> {
   if (DESCRIPTION.length > 512) throw new Error(`description is ${DESCRIPTION.length} characters (max 512)`);
 
   const api = new Api(token);
+  // A new bot is rate-limited for a little while: wait out Telegram's retry_after instead of failing.
+  api.config.use(autoRetry({ maxRetryAttempts: 5, maxDelaySeconds: 90 }));
   const me = await api.getMe();
   await api.setMyName("Todoku");
   await api.setMyShortDescription(SHORT);
