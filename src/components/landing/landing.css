@@ -64,6 +64,28 @@
   background-color: var(--sand);
 }
 
+/* The ink stage (AI apps): the hero's night, with a warm glow under the app window and a faint dot field. */
+.lp-ground-ink {
+  isolation: isolate;
+  overflow: clip;
+  background-color: #121110;
+  color: #f6efe6;
+}
+.lp-ground-ink::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 50% at 28% 72%, rgb(255 106 51 / 0.22), transparent 72%),
+    radial-gradient(circle, rgb(255 138 87 / 0.32) 1px, transparent 1.4px) 0 0 / 20px 20px;
+  mask-image: radial-gradient(ellipse 85% 75% at 35% 65%, #000 25%, transparent 85%);
+}
+.lp-ground-ink .lp-lead {
+  color: #b9aea4;
+}
+
 /* Section heads: the h2 on the left line, its grey lead on the split line (column 7 at 1440). */
 .lp-head {
   display: grid;

@@ -22,7 +22,7 @@ export function Section({
   label?: string;
   screens?: 1 | 2;
   phoneScreens?: 1 | 2 | 3;
-  ground?: "surface";
+  ground?: "surface" | "ink";
   moment?: "letters-assemble" | "line-carries-colour";
   momentOpts?: Record<string, unknown>;
   className?: string;
@@ -35,7 +35,7 @@ export function Section({
       aria-label={label}
       data-moment={moment}
       data-moment-opts={momentOpts ? JSON.stringify(momentOpts) : undefined}
-      className={cn("lp-section", ground === "surface" && "lp-ground-surface", className)}
+      className={cn("lp-section", ground === "surface" && "lp-ground-surface", ground === "ink" && "lp-ground-ink", className)}
       style={style}
     >
       <div className="wrap">{children}</div>

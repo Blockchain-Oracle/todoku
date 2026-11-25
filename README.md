@@ -24,7 +24,7 @@
   &nbsp;·&nbsp;
   <a href="https://t.me/Todoku1_bot"><b>Telegram @Todoku1_bot</b></a>
   &nbsp;·&nbsp;
-  <a href="https://todokupay.xyz/docs/guide/ai-apps"><b>Use it from Claude or ChatGPT</b></a>
+  <a href="#ask-an-ai-app"><b>Use it from Claude, ChatGPT or Codex</b></a>
 </p>
 
 Todoku lets anyone holding **QIE** pay real Nigerian bills from their own wallet: airtime and data on all four networks, electricity on 12 DisCos, DStv, GOtv, StarTimes and Showmax, and WAEC and JAMB PINs. One signature swaps QIE on **QIEDEX** into the exact **QUSDC** the bill costs, and a contract on the **QIE chain** holds it until the provider confirms the bill. Then it goes to Todoku; if the bill fails, it goes back to you. Around that one promise: shops sell to cash customers at an agent price, creators fund airtime drops that people claim without gas, family abroad pays a bill from a link, **QIE ID** sets your cashback, **QIELend** lets you borrow the bill instead of selling your QIE, and AI apps such as Claude and ChatGPT can price a bill and hand you a link to pay it.
@@ -82,6 +82,31 @@ Pausing the contract stops new payments and releases, never refunds or reclaims.
 No Nigerian number? Open [todokupay.xyz/app/try](https://todokupay.xyz/app/try), connect a QIE wallet and tap **Gift ₦100**. It tops up the Todoku demo line, a real Nigerian SIM shown only as MTN •••• 8218, through the same price, caps and escrow as any bill. You watch it get paid into the escrow, bought from the provider and released on QIE, and you get the receipt.
 
 To watch every ending on purpose, open [staging.todokupay.xyz/app/try](https://staging.todokupay.xyz/app/try). It runs the same app against its own [escrow on QIE mainnet](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783), with VTpass's test system as the provider, and adds three test numbers that always deliver, stay pending or fail. The payment, the release and the refund are real QIE mainnet transactions; the airtime is VTpass test airtime. [More on Try it](https://todokupay.xyz/docs/guide/try-it).
+
+## Ask an AI app
+
+Todoku is also an MCP server, so an AI app can do the asking. Add `https://todokupay.xyz/api/mcp` to Claude, ChatGPT, Claude Code, Codex, Cursor or VS Code, then ask: *"Top up my mum's MTN 0803 123 4567 with ₦500."* The AI prices the bill, checks the number with the provider and shows a **Todoku card**: the bill, a QR and **Open to pay**, with **Edit** and **Cancel** until someone pays. You pay in your own wallet, and the card turns **Delivered** in the chat. The AI never holds or moves money.
+
+<p align="center">
+  <img src="public/docs/shots/card/mcp-card-waiting.webp" width="420" alt="The Todoku card in an AI chat: ₦500 MTN airtime to •••• 1111, Waiting for payment, Edit and Cancel, a QR with Open to pay and Copy link" />
+  &nbsp;
+  <img src="public/docs/shots/card/mcp-card-delivered.webp" width="420" alt="The same Todoku card after payment: Delivered, Paid by jun.qie, View receipt" />
+</p>
+
+```sh
+claude mcp add --transport http todoku https://todokupay.xyz/api/mcp   # Claude Code
+codex mcp add todoku --url https://todokupay.xyz/api/mcp               # Codex
+```
+
+In Claude and ChatGPT, the same address goes in as a custom connector; chat apps draw the card (an MCP App), terminal apps get the same answers as text with the pay link.
+
+| Tool | What it does |
+| --- | --- |
+| `list_services`, `verify_recipient` | Every biller and plan; the name on a meter, smartcard or JAMB profile, checked with the provider |
+| `quote`, `order_status`, `cancel_bill` | Price the bill as a pay link (the card), follow it to Delivered or refunded, call it off before anyone pays |
+| `my_orders`, `my_recipients` | Your orders and saved numbers, after a one-time wallet sign-in: Todoku is its own OAuth server, and the wallet signs one message that moves nothing |
+
+An agent with its own wallet can pass `payer` to `quote` and get the unsigned transaction instead of a link; the escrow, caps and refunds are the same. [Set it up, app by app](https://todokupay.xyz/docs/guide/ai-apps) · [MCP endpoint](https://todokupay.xyz/docs/developers/mcp) · [AI app sign-in](https://todokupay.xyz/docs/developers/oauth) · [`src/server/mcp`](src/server/mcp) · [`src/widget`](src/widget)
 
 ## Demo video
 
@@ -211,7 +236,9 @@ Moments worth opening on the explorer:
 | **Borrow** | Borrow the bill in QUSDC against your QIE on QIELend, aiming for a loan health of 2 | [Borrow, don't sell](https://todokupay.xyz/docs/guide/borrow) |
 | **QIE back and invites** | Cashback in QIE on every delivered bill, up to 2× with a verified QIE ID; 25% of what Todoku earns on a friend's bills for 180 days | [QIE back](https://todokupay.xyz/docs/guide/rewards) |
 | **Telegram** | Delivery and refund notices, renewal reminders with a one-tap renew, support replies | [Telegram](https://todokupay.xyz/docs/guide/telegram) |
-| **AI apps** | An MCP server: Claude, ChatGPT or Codex price a bill, check a meter, make a pay link and show a card that turns Delivered | [AI apps](https://todokupay.xyz/docs/guide/ai-apps) |
+| **AI apps** | An MCP server for Claude, ChatGPT, Claude Code, Codex, Cursor and VS Code: price a bill, check a meter, make a pay link, edit or cancel it, and show a card that turns Delivered ([above](#ask-an-ai-app)) | [AI apps](https://todokupay.xyz/docs/guide/ai-apps) |
+| **History and saved numbers** | Every order with filters and a CSV with explorer links; numbers saved from delivered orders with a label, and Buy again | [History](https://todokupay.xyz/docs/guide/history) |
+| **Receipts** | A private receipt with the token or PIN, a public receipt page with its own share image, and 58 or 80 mm printing in shops | [Your order](https://todokupay.xyz/docs/guide/your-order) |
 | **Scorecard** | Every order of the last 30 days, delivered or refunded, with the times, checked against the escrow's events | [The scorecard](https://todokupay.xyz/docs/trust/scorecard) |
 | **Operator console** | The naira float, kill switches by service, provider and surface, the review queue and support tickets | [Operator console](https://todokupay.xyz/docs/trust/operator-console) |
 | **Get QIE** | QIE's own list of exchanges, the no-account route (WQIE from BNB Chain or Ethereum through QIE Bridge), and a one-tap QUSDC to QIE swap on QIEDEX | [Get QIE](https://todokupay.xyz/docs/guide/get-qie) |

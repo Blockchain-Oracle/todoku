@@ -18,11 +18,13 @@ AROUND THE ONE PROMISE
 - Borrow the bill on QIELend against your QIE instead of selling it.
 - QIE back on every delivered bill, up to 2x with a verified QIE ID, and invites that earn on a friend's bills.
 - Telegram notices and renewal reminders.
-- AI apps (Claude, ChatGPT, Codex) connect to Todoku's MCP server, price a bill and show a card you pay from. The AI never holds or moves money.
+- AI apps: Todoku is an MCP server for Claude, ChatGPT, Claude Code, Codex, Cursor and VS Code. Ask "Top up my mum's MTN with ₦500": the AI prices the bill, checks the number and shows a Todoku card in the chat (QR, Open to pay, Edit, Cancel) that turns Delivered once you pay in your wallet. A one-time wallet sign-in adds your orders and saved numbers; the AI never holds or moves money.
+- History with filters and a CSV of explorer links, saved numbers with Buy again, and receipts with the token, a public share page and print.
+- Get QIE: the exchanges QIE lists, or WQIE bridged in from BNB Chain or Ethereum with no account (how Todoku's own wallets were funded).
 - A public scorecard: every order of the last 30 days, delivered or refunded, with the times, checked against the escrow's own events.
 
 BUILT ON QIE
-QIE chain (the escrow), the QIE coin (what you pay and earn cashback in), QIE Wallet (found first and connected inside its browser), QIEDEX (the swap inside the payment), QUSDC (what the escrow holds and refunds), QIE ID (names, cashback tiers, shop access, one drop claim per ID), QIELend (borrow-to-pay), the QIE Oracle (its feed age before you borrow), and a naira rate feed Todoku publishes on QIE in the AggregatorV3 shape for other QIE apps.
+QIE chain (the escrow), the QIE coin (what you pay and earn cashback in), QIE Wallet (found first and connected inside its browser), QIEDEX (the swap inside the payment), QUSDC (what the escrow holds and refunds), QIE ID (names, cashback tiers, shop access, one drop claim per ID), QIELend (borrow-to-pay), the QIE Oracle (its feed age before you borrow), a naira rate feed Todoku publishes on QIE mainnet in the AggregatorV3 shape for other QIE apps, and QIE Bridge (the no-account way to get QIE).
 
 HOW IT MAKES MONEY
 VTpass's API commission (3% on MTN airtime) and a 1% margin on the naira rate, with a ₦0 fee line. Revenue is released to a public treasury on QIE.

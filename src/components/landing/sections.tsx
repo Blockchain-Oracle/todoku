@@ -24,6 +24,7 @@ import type { ReactNode } from "react";
 
 import { OperatorLogo } from "@/components/app/pay/operator-logo";
 import { QIE_NETWORKS } from "@/config/chain";
+import { clientEnv } from "@/config/env";
 import { AGENT, DEMO_LINE, DROP, LIMITS, REWARDS } from "@/config/constants";
 import { serviceById } from "@/config/services";
 import { formatDuration, formatNaira, formatPercent } from "@/lib/format";
@@ -95,8 +96,18 @@ export function How() {
     <Section id="how" phoneScreens={2}>
       <Head title="Your money waits in an escrow on QIE, not in our account.">
         <p>
-          Anyone can watch it on the explorer: held, then released once the bill
-          arrives, or sent back to you.
+          It runs on QIE mainnet, where anyone can watch each payment held, then
+          released once the bill arrives, or sent back to you.{" "}
+          {clientEnv.NEXT_PUBLIC_ESCROW_ADDRESS ? (
+            <a
+              href={`https://mainnet.qie.digital/address/${clientEnv.NEXT_PUBLIC_ESCROW_ADDRESS}`}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-foreground underline-offset-4 hover:underline"
+            >
+              See the contract
+            </a>
+          ) : null}
         </p>
       </Head>
       <div className="mt-10 grid flex-1 items-start gap-8 lg:mt-12 lg:grid-cols-12 lg:gap-6">
@@ -137,30 +148,6 @@ export function How() {
         >
           <EscrowFlow />
         </div>
-      </div>
-    </Section>
-  );
-}
-
-// ── The statement (dealt moment: letters-assemble) ───────────────────────────────────────────────
-
-export function Statement() {
-  return (
-    <Section
-      label="Bills arrive, or come back"
-      moment="letters-assemble"
-      momentOpts={{ spread: 0.5 }}
-      className="overflow-clip"
-    >
-      <div className="my-auto">
-        <h2 className="mo-la__type">Bills arrive, or come back.</h2>
-        <p className="mo-la__sub">
-          <span lang="ja" translate="no">
-            届く
-          </span>{" "}
-          (todoku) means “to arrive”. When a bill can’t, the escrow sends the
-          money back to the wallet that paid.
-        </p>
       </div>
     </Section>
   );
@@ -726,10 +713,6 @@ export function BuiltOnQie() {
 export function Faq() {
   const items = [
     {
-      q: "What if my airtime or token never arrives?",
-      a: "The escrow refunds you as soon as the provider reports a failure. After 24 hours you can also take it back yourself.",
-    },
-    {
       q: "Do I need naira, a bank account or a sign-up?",
       a: "No. You pay with the QIE or QUSDC in your wallet.",
     },
@@ -738,12 +721,16 @@ export function Faq() {
       a: "The bill’s face value plus about 1%: Todoku prices QUSDC 1% under the market rate. That and the provider’s commission are how Todoku is paid. Paying in QIE adds the swap’s cost, shown before you pay.",
     },
     {
-      q: "Who holds my money while it’s on its way?",
-      a: "A contract on QIE. It can only release it to Todoku once the bill arrives, refund you, or let you take it back.",
+      q: "Is it on QIE mainnet?",
+      a: "Yes. The escrow and the naira rate feed run on QIE mainnet with verified source, and every receipt links its payment and its release or refund on the explorer.",
     },
     {
-      q: "Which bills can I pay?",
-      a: "Airtime and data on all four networks, power on 12 DisCos, the TV providers, and WAEC and JAMB PINs.",
+      q: "How do I get QIE?",
+      a: "Buy it on an exchange QIE lists and withdraw on the QIE network, or bridge WQIE in from BNB Chain or Ethereum with QIE Bridge, no account needed. Get QIE in the app shows both.",
+    },
+    {
+      q: "Can I pay from WhatsApp or Telegram?",
+      a: "Telegram, yes: link your wallet and get delivery notices and one-tap renewals. Or make a pay link and send it anywhere; whoever opens it pays with QIE.",
     },
   ];
   return (

@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- local logos */
-import { ArrowRight, BellRing, Bot, Check, Landmark, Link2, QrCode, RotateCcw } from "lucide-react";
+import { ArrowRight, BellRing, Check, Landmark, Link2, QrCode, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -8,13 +8,12 @@ import { LOAN } from "@/config/constants";
 import { clientEnv } from "@/config/env";
 import { formatNaira } from "@/lib/format";
 
-import { CopyAddress } from "./copy-address";
 import { Head, Section } from "./frame";
 
 /**
- * Pay it from wherever you are: the ways in after S11–S13, each with a drawn picture of the real screen it opens
- * (data-ui). A pay link for someone else to pay, Telegram notices, an AI assistant that shows the Todoku card, and a
- * loan on QIELend instead of selling QIE. Every one still ends in the payer's own wallet signature.
+ * Pay it from wherever you are: the other ways in, each with a drawn picture of the real screen it opens (data-ui).
+ * A pay link for someone else to pay, Telegram notices, and a loan on QIELend instead of selling QIE (AI apps have their
+ * own section). Every one still ends in the payer's own wallet signature.
  */
 
 function WayCard({
@@ -61,17 +60,16 @@ function CtaLink({ href, children, external = false }: { href: string; children:
 
 export function Anywhere() {
   const bot = clientEnv.NEXT_PUBLIC_TELEGRAM_BOT;
-  const mcpAddress = `${new URL(clientEnv.NEXT_PUBLIC_APP_URL).host}/api/mcp`;
   const healthTarget = LOAN.targetHealth;
   return (
     <Section id="anywhere" phoneScreens={2}>
       <Head title="Pay it from wherever you are.">
         <p>
-          Send a link, get notices on Telegram, let your AI set it up, or borrow
-          instead of selling. You still approve every payment in your own wallet.
+          Send a link, get notices on Telegram, or borrow instead of selling. You
+          still approve every payment in your own wallet.
         </p>
       </Head>
-      <ul className="mt-8 grid flex-1 gap-3 sm:gap-4 md:grid-cols-2 lg:mt-12 lg:grid-cols-4 lg:gap-5">
+      <ul className="mt-8 grid flex-1 gap-3 sm:gap-4 md:grid-cols-3 lg:mt-12 lg:gap-5">
         <WayCard
           kicker="Pay links"
           title="Ask someone to pay"
@@ -117,39 +115,6 @@ export function Anywhere() {
             <span className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-border">
               <BellRing className="size-3.5" /> Remind me
             </span>
-          </div>
-        </WayCard>
-
-        <WayCard
-          kicker="AI assistants"
-          title="Let your AI set it up"
-          body="Ask Claude, ChatGPT or Codex. A Todoku card shows the bill; you pay in your wallet."
-          cta={<CopyAddress address={mcpAddress} />}
-        >
-          <div className="mb-3 flex items-center gap-1.5">
-            <span className="grid size-6 place-items-center rounded-md border border-border bg-white">
-              <img src="/logos/claude.svg" alt="" width={14} height={14} />
-            </span>
-            <span className="grid size-6 place-items-center rounded-md border border-border bg-white">
-              <img src="/logos/openai.svg" alt="" width={14} height={14} />
-            </span>
-            <span className="ml-1 flex items-center gap-1 text-[12px] text-muted-foreground">
-              <Bot className="size-3.5" /> “Top up my mum, ₦500”
-            </span>
-          </div>
-          <div className="rounded-2xl border border-border bg-background p-3">
-            <div className="flex items-center gap-2">
-              <OperatorLogo name="MTN" logo="mtn.png" className="size-7" />
-              <p className="text-[14px] font-semibold">MTN · Airtime</p>
-              <img src="/brand/todoku-192.png" alt="" width={20} height={20} className="ml-auto size-5 rounded-[6px]" />
-            </div>
-            <p className="amount mt-2 font-display text-2xl font-semibold tracking-[-0.03em]">{formatNaira(500)}</p>
-            <div className="mt-2 grid grid-cols-3 gap-1">
-              <span className="h-1 rounded-full bg-live" />
-              <span className="h-1 rounded-full bg-border" />
-              <span className="h-1 rounded-full bg-border" />
-            </div>
-            <p className="mt-2 text-[12px] font-semibold text-live">● Waiting for payment</p>
           </div>
         </WayCard>
 

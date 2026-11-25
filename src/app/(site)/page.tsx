@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AiApps } from "@/components/landing/ai-apps";
 import { Anywhere } from "@/components/landing/anywhere";
 import { Head, Section } from "@/components/landing/frame";
 import { Hero, HeroStatsFallback, heroStats } from "@/components/landing/hero";
 import { HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components/landing/hero-showcase";
 import { Moments } from "@/components/landing/moments";
 import { PayWindow } from "@/components/landing/pay-window";
-import { BuiltOnQie, Drops, Faq, How, RecordSection, Rewards, Shops, Statement } from "@/components/landing/sections";
+import { BuiltOnQie, Drops, Faq, How, RecordSection, Rewards, Shops } from "@/components/landing/sections";
 import { PayHeroStats } from "@/components/ui/pay-hero";
 import { SERVICES, serviceById } from "@/config/services";
 import { formatDuration, formatNaira } from "@/lib/format";
@@ -19,9 +20,9 @@ import { scorecard } from "@/server/scorecard";
 
 
 /**
- * The landing page: the hero says what Todoku is and shows a bill
- * going through; then the product itself in a window, how the money moves, the promise, the ways in for shops and
- * groups, the public record, QIE back, the QIE parts, and the questions. Every section is one screen at 1440x900.
+ * The landing page: the hero says what Todoku is and shows a bill going through; then every biller in one window, how
+ * the money moves (on QIE mainnet), asking an AI app for a bill, shops, drops, the other ways in, the public record,
+ * QIE back, the QIE parts, and the questions the page hasn't already answered. Each fact lives in one section. Every section is one screen at 1440x900.
  * The words render at once; today's price, the scorecard and the bills that just finished stream in, and if the
  * database or QIEDEX is unreachable those slots stand down instead of taking the page with them.
  */
@@ -173,7 +174,7 @@ export default function Landing() {
       </Section>
 
       <How />
-      <Statement />
+      <AiApps />
       <Shops />
       <Drops />
       <Anywhere />

@@ -8,6 +8,7 @@ import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps } from "react";
 
+import { AiAppGrid } from "./ai-app-grid";
 import { Contracts } from "./contracts";
 import { Diagram } from "./diagram";
 import { Crop, Phone, Phones, Shot } from "./frames";
@@ -31,6 +32,7 @@ export function docsComponents(components?: MDXComponents) {
     Crop,
     Diagram,
     Contracts,
+    AiAppGrid,
     img: (props: ComponentProps<"img">) => <ImageZoom {...(props as ComponentProps<typeof ImageZoom>)} />,
     ...components,
   } satisfies MDXComponents;
