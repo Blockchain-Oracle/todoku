@@ -481,13 +481,13 @@ export default function DeckPage() {
       {/* 11 · Status and next */}
       <Slide ink label="Where it stands">
         <p className="s-kicker">Where it stands</p>
-        <h2 className="s-title">Built end to end. Mainnet is the next step.</h2>
+        <h2 className="s-title">Built end to end. Now on QIE mainnet.</h2>
         <div className="s-row s-mid">
           <div className="s-card s-grow">
             <h3>Live today</h3>
             <ul className="s-body" style={{ display: "grid", gap: "0.7cqw", marginTop: "0.8cqw" }}>
               <li>✓ todokupay.xyz: the site, the app, the scorecard, 45 pages of docs</li>
-              <li>✓ VTpass on its live system for production</li>
+              <li>✓ The escrow and the naira feed on QIE mainnet, verified</li>
               <li>✓ The Telegram bot and the MCP endpoint for AI apps</li>
               <li>✓ Every flow walked on the test build with the real contracts</li>
             </ul>
@@ -495,7 +495,7 @@ export default function DeckPage() {
           <div className="s-card s-grow">
             <h3>Next</h3>
             <ol className="s-steps" style={{ marginTop: "0.8cqw" }}>
-              <li>Deploy the escrow and the naira feed on QIE mainnet</li>
+              <li>VTpass switches on live API access (requested)</li>
               <li>The first real ₦100 MTN airtime, released on mainnet</li>
               <li>First users from QIE Wallet, shops and drops</li>
               <li>Kenya and Ghana airtime when Fonbnk enables orders</li>

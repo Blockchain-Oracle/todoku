@@ -11,8 +11,8 @@ icon: Network
 | **Web app** | Next.js 16 (React 19, wagmi 3, viem, TanStack Query) | Pay screens, receipts, the scorecard, the docs, the HTTP API and the MCP endpoint. Signs prices with the quote key, which can't move money |
 | **Worker** | The same code bundled for Node, pg-boss jobs | Reads every escrow event, buys bills, asks providers again, releases and refunds, pays rewards, publishes the rate, sends Telegram notices |
 | **Postgres** | Drizzle | Orders and their events, deliveries, chain events with the indexer's cursor, jobs. Phone, meter and smartcard numbers are encrypted |
-| **TodokuEscrow** | Solidity, written for QIE mainnet (not deployed there yet; today it runs on a local QIE test chain) | Holds each payment until release, refund or reclaim |
-| **FiatRateFeed** | Solidity, written for QIE mainnet (not deployed yet) | Todoku's naira rate, public once deployed |
+| **TodokuEscrow** | Solidity, on QIE mainnet at [`0x2a2f…E2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) (production) and [`0xff54…a783`](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783) (staging), verified | Holds each payment until release, refund or reclaim |
+| **FiatRateFeed** | Solidity, on QIE mainnet at [`0xd978…934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a), verified | Todoku's naira rate, public once deployed |
 
 ## One order service
 

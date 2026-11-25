@@ -31,7 +31,7 @@ ENGINEERING
 A non-upgradeable escrow with EIP-712 quotes and 39 Foundry tests, including invariants and a fork of QIE mainnet that swaps through the real QIEDEX router. An order state machine enforced in SQL, idempotency at four layers, a requery ladder for unknown outcomes, and signing lanes that save each transaction before broadcasting. 45 pages of docs.
 
 STATUS
-The escrow and the naira feed are built for QIE mainnet and tested on a fork of it; the numbers above come from our test build (a local QIE test chain with the real contracts and VTpass's sandbox). Contract addresses on QIE mainnet: https://todokupay.xyz/docs/qie/addresses
+The escrow and the naira feed are deployed on QIE mainnet with verified source (escrow 0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5, feed 0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a), and the feed has published its first round. Production opens for payments when VTpass switches on live API access, which we have requested; staging.todokupay.xyz runs the same app with VTpass's test system on its own mainnet escrow. The numbers above come from our test build (a local QIE test chain with the real contracts and VTpass's sandbox). Contract addresses: https://todokupay.xyz/docs/qie/addresses
 
 Live app: https://todokupay.xyz
 Docs: https://todokupay.xyz/docs

@@ -1,25 +1,37 @@
 ---
 title: Status today
-description: What runs today, what waits for the mainnet escrow, and what is built but switched off or not finished. Updated with every release.
+description: What runs today, what is on QIE mainnet, what waits for VTpass's live access, and what is built but switched off or not finished. Updated with every release.
 icon: Activity
 ---
 
-Last updated 24 November 2026.
+Last updated 25 November 2026.
 
 ## Running
 
 | Part | Where |
 | --- | --- |
 | The site, the app, the scorecard and these docs | [todokupay.xyz](https://todokupay.xyz) |
-| Every pay screen, verify-before-pay, receipts, history, shops, drops, pay links, rewards | The app; paying waits for the escrow (below) |
-| VTpass on its live system | Production |
+| Every pay screen, verify-before-pay, receipts, history, shops, drops, pay links, rewards | The app; paying on production waits for VTpass (below) |
+| The same app on VTpass's test system, on its own mainnet escrow | [staging.todokupay.xyz](https://staging.todokupay.xyz): payments, releases and refunds are real QIE transactions; the airtime is VTpass test airtime |
 | The Telegram bot | [@Todoku1_bot](https://t.me/Todoku1_bot) |
 | The MCP endpoint and AI app sign-in | `todokupay.xyz/api/mcp` |
 | A full test build (a local QIE test chain with VTpass's sandbox) where the flows in these docs were walked, except the QIELend loan (a mainnet fork only), the mainnet Get QIE swap, Telegram and Fonbnk | The test build behind every screenshot here |
 
-## Waiting for the mainnet escrow
+## On QIE mainnet
 
-`TodokuEscrow` and the NGN/USD feed are written, tested (39 Foundry tests, including a QIE mainnet fork) and ready to deploy to QIE mainnet. Until they are, the app answers "Payments aren't open yet", and [Addresses](/docs/qie/addresses) shows "Not deployed on QIE Mainnet yet". The first real-mainnet walks follow the deploy: a ₦100 MTN airtime on production, and a loan on QIELend.
+Deployed on 25 November 2026, each with verified source:
+
+| Contract | Address |
+| --- | --- |
+| `TodokuEscrow`, production (24-hour reclaim) | [`0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) |
+| `TodokuEscrow`, staging (10-minute reclaim) | [`0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783`](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783) |
+| `FiatRateFeed` NGN / USD | [`0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a) |
+
+The feed published its first round the same day. [Addresses](/docs/qie/addresses) reads the same list from the running app.
+
+## Waiting for VTpass
+
+Production is set up for VTpass's live system, but VTpass hasn't switched on live API access for Todoku yet (requested 25 November 2026). Until it does, production answers "Payments aren't open yet", including the ₦100 gift in [Try it](/docs/guide/try-it). The first real-mainnet walks follow: a ₦100 MTN airtime on production, and a loan on QIELend.
 
 ## Built, switched off
 

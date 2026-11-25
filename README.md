@@ -75,7 +75,7 @@ Pausing the contract stops new payments and releases, never refunds or reclaims.
 
 ## Try it from anywhere
 
-No Nigerian number? Open [todokupay.xyz/app/try](https://todokupay.xyz/app/try), connect a QIE wallet and tap **Gift ₦100**. It tops up the Todoku demo line, a real Nigerian SIM shown only as MTN •••• 8218, through the same price, caps and escrow as any bill. You watch it get paid into the escrow, bought from the provider and released on QIE, and you get the receipt. On the test build, the same page adds three test numbers that always deliver, stay pending or fail, so you can watch a refund on purpose. [More on Try it](https://todokupay.xyz/docs/guide/try-it).
+No Nigerian number? Open [todokupay.xyz/app/try](https://todokupay.xyz/app/try), connect a QIE wallet and tap **Gift ₦100**. It tops up the Todoku demo line, a real Nigerian SIM shown only as MTN •••• 8218, through the same price, caps and escrow as any bill. You watch it get paid into the escrow, bought from the provider and released on QIE, and you get the receipt. On [staging](https://staging.todokupay.xyz/app/try), which runs VTpass's test system on its own mainnet escrow, the same page adds three test numbers that always deliver, stay pending or fail, so you can watch a refund on purpose. [More on Try it](https://todokupay.xyz/docs/guide/try-it).
 
 ## Demo video
 
@@ -110,7 +110,7 @@ The video walks one bill paid with QIE to its release, a refund in seconds, an e
 2. **One signature.** `payWithQIE` swaps your QIE on QIEDEX for the exact QUSDC and sends any leftover QIE straight back. Paying in QUSDC is an approval, then `payWithQUSDC`.
 3. **Held.** The escrow emits `OrderPaid`. The worker's indexer sees it within seconds (or sooner, from the transaction hash the app posts) and buys the bill from VTpass.
 4. **Settled by the provider's answer only.** Delivered: `release`. Failed: `refund`. Unsure: the worker asks again after 15 seconds, 1 minute, 5 minutes, then every 15 minutes, and after 24 hours an operator reviews it. "Delivered" is never shown before the provider says so.
-5. **Your fallback.** While the money is held, the wallet that paid can call `reclaim` after the delay set in the contract (24 hours planned for production, 10 minutes on the test build).
+5. **Your fallback.** While the money is held, the wallet that paid can call `reclaim` after the delay set in the contract (24 hours on production, 10 minutes on staging).
 
 <p align="center">
   <a href="https://todokupay.xyz/docs/guide/how-it-works">
@@ -149,7 +149,7 @@ QIE Hackathon 3.0's Commerce & Real World track asks builders to "Bring blockcha
 | Requirement or criterion | How Todoku meets it | Check it here |
 | --- | --- | --- |
 | **Commerce & Real World** | Real bills from a real Nigerian provider, paid with QIE: airtime, data, electricity, TV and exam PINs (exam PINs are the track's "Ticketing"). Shops sell to cash customers with printed receipts ("Merchant Payments", "POS"); TV renewals get due-date reminders ("Subscriptions") | [Shops](https://todokupay.xyz/docs/guide/shops) · [Exam PINs](https://todokupay.xyz/docs/guide/exam-pins) · [Telegram](https://todokupay.xyz/docs/guide/telegram) |
-| **Mainnet deployment** | `TodokuEscrow` and `FiatRateFeed` are built for QIE mainnet: the deploy script refuses any chain but 1990, and every QIE contract they call is mainnet's. See [Honest limits](#honest-limits) | [`Deploy.s.sol`](contracts/script/Deploy.s.sol) · [Status today](https://todokupay.xyz/docs/trust/status) |
+| **Mainnet deployment** | `TodokuEscrow` and `FiatRateFeed` are deployed on QIE mainnet with verified source, and the feed has published its first round. The deploy script refuses any chain but 1990 | [Escrow](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) · [Feed](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a) · [Proof](#proof) |
 | **Open-source smart contracts** | Both contracts, MIT, with 39 Foundry tests: 25 unit, 4 invariant, 4 for the feed, 2 on a fork of QIE mainnet that swap through the real QIEDEX router, 4 on the QIE testnet | [`contracts/src`](contracts/src) · [`contracts/test`](contracts/test) |
 | **Live public app** | The site, the app, the scorecard and the docs, on Coolify | [todokupay.xyz](https://todokupay.xyz) |
 | **Public repository** | This repository, MIT | — |
@@ -169,7 +169,15 @@ QIE Hackathon 3.0's Commerce & Real World track asks builders to "Bring blockcha
 
 **The test build's record.** Every flow in the docs was walked on a local QIE test chain with the real contracts and VTpass's sandbox: 43 orders delivered and released (a median of 10 seconds from payment to release), 15 refunded (a median of 14 seconds), and 1 taken back by the payer after the reclaim delay. QIELend borrow-to-pay was walked on a fork of QIE mainnet.
 
-**Contracts on QIE mainnet** are listed live at [Addresses](https://todokupay.xyz/docs/qie/addresses), read from the running app.
+**Contracts on QIE mainnet.** Deployed on 25 November 2026, each with verified source on the QIE explorer:
+
+| Contract | Address | |
+| --- | --- | --- |
+| `TodokuEscrow` (production, 24-hour reclaim) | [`0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) | [Deploy tx](https://mainnet.qie.digital/tx/0xeb7ea2f686b78da92fb6d8c6bc2775995d1be0abd508022217c6fec541252583) |
+| `TodokuEscrow` (staging, 10-minute reclaim) | [`0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783`](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783) | [Deploy tx](https://mainnet.qie.digital/tx/0x5151a14645a0f28657895951f5b8a9c360c3780d4dace7275f4516c91e5c9c86) |
+| `FiatRateFeed` NGN / USD | [`0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a) | [Deploy tx](https://mainnet.qie.digital/tx/0xd4a676403d81b52937c3137aef78e2b336fdb6ac8d2fd80f96b0e1254d6a0841) |
+
+The feed's first round, published by Todoku's worker, reads 70,200: about ₦1,424.50 to the dollar. The running app lists the same contracts at [Addresses](https://todokupay.xyz/docs/qie/addresses).
 
 ## More than one bill
 
@@ -225,7 +233,7 @@ In production, one Dockerfile builds two targets, `web` and `worker`, and each e
 
 ## Honest limits
 
-- **The escrow and the naira feed are not on QIE mainnet yet.** They are built for chain 1990 and tested on a fork of it. Until they are deployed, production answers "Payments aren't open yet", including the ₦100 gift in Try it. Every screen and number above comes from the test build, where balances read "test QIE".
+- **Production can't sell yet.** The escrow and the feed are on QIE mainnet, but VTpass hasn't switched on live API access for Todoku (requested 25 November). Until it does, production answers "Payments aren't open yet", including the ₦100 gift in Try it. [Staging](https://staging.todokupay.xyz) runs the same app with VTpass's test system on its own mainnet escrow: the payment and its release or refund are real, the airtime isn't. Every screen and number above comes from the test build, where balances read "test QIE".
 - No real users yet: everything so far was walked by us, on the test build.
 - The contracts are not audited. Amounts are capped: 100 QUSDC an order, 2,000 a payment.
 - QUSDC's own admin can burn any holder's QUSDC, the escrow's included. Holds last seconds and amounts are capped, but the watcher that would pause Todoku when that role changes hands is not built yet.
