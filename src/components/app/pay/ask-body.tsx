@@ -17,7 +17,7 @@ import { OperatorLogo } from "./operator-logo";
 import type { ReviewRequest } from "./review-sheet";
 
 /**
- * Pay-for-me (C16): the same bill the review sheet would show, turned into a link someone else pays. No wallet
+ * Pay-for-me: the same bill the review sheet would show, turned into a link someone else pays. No wallet
  * needed. The server checks the bill with the provider before the link exists; then the link is shown as a QR code
  * with copy and the usual places to send it.
  */

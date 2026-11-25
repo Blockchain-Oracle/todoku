@@ -7,7 +7,7 @@ import { dropFailure } from "@/server/drops/http";
 import { rateLimit } from "@/server/rate-limit";
 
 /**
- * /api/drops (C13), signed in: GET lists the wallet's drops; POST starts one and returns its signed funding price
+ * /api/drops, signed in: GET lists the wallet's drops; POST starts one and returns its signed funding price
  * (the browser then funds the pot on chain with `fundPotWithQIE` or `fundPotWithQUSDC`).
  */
 

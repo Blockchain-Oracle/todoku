@@ -10,7 +10,7 @@ import { orderById } from "@/server/orders/transition";
 
 /**
  * GET /api/orders/[id]/secret: the token, key-change codes or exam PINs of a delivered order (C6). Bearer secrets
- * (D27), so only a wallet signed in with SIWE that paid for the order can read them. Never cached.
+ *, so only a wallet signed in with SIWE that paid for the order can read them. Never cached.
  */
 
 const id = z.string().uuid();

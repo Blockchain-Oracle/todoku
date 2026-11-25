@@ -129,7 +129,7 @@ export const WORKER = {
   heartbeatStaleSeconds: 180,
 } as const;
 
-// ── Pay screens (S04) ────────────────────────────────────────────────────────────────────────────
+// ── Pay screens ────────────────────────────────────────────────────────────────────────────
 export const PAY = {
   /** Quick amounts on the airtime keypad, in naira (preset chips). */
   airtimePresetsNgn: [100, 200, 500, 1_000, 2_000] as const,
@@ -196,7 +196,7 @@ export const POLLING = {
   orderStatusMs: 2_000,
 } as const;
 
-// ── Rewards (D10, C21) ───────────────────────────────────────────────────────────────────────────
+// ── Rewards ───────────────────────────────────────────────────────────────────────────
 export const REWARDS = {
   /**
    * Cashback is a share of what Todoku earns on the order (the provider's commission), so it can never cost more
@@ -246,7 +246,7 @@ export const DROP = {
   maxPerClaimLocal: 5_000,
   minClaims: 1,
   maxClaims: 500,
-  /** How long a drop runs. Short on purpose: the per-claim price is fixed at funding (D37). */
+  /** How long a drop runs. Short on purpose: the per-claim price is fixed at funding. */
   minHours: 1,
   maxDays: 7,
   /** The run lengths the New drop screen offers (the server accepts any length from minHours to maxDays). */
@@ -257,7 +257,7 @@ export const DROP = {
   claimTtlSeconds: 600,
   /** Claims one network address may try per ten minutes (and one wallet per minute). */
   claimsPerIpPerTenMinutes: 12,
-  /** A claim's order expires if the operator's claim never lands; no claim is sent this close to it (D36). */
+  /** A claim's order expires if the operator's claim never lands; no claim is sent this close to it. */
   claimOrderTtlSeconds: 3_600,
   claimSendMarginSeconds: 600,
 } as const;
@@ -336,7 +336,7 @@ export const FEED = {
   heartbeatSeconds: 6 * 60 * 60,
 } as const;
 
-// ── Try it from anywhere (C22, D28) ──────────────────────────────────────────────────────────────
+// ── Try it from anywhere ──────────────────────────────────────────────────────────────
 export const DEMO_LINE = {
   /** A gift to the Todoku demo line is always this much airtime. */
   amountLocal: 100,
@@ -348,8 +348,8 @@ export const DEMO_LINE = {
   ] as const,
 } as const;
 
-// ── Borrow to pay on QIELend (C11, S11) ─────────────────────────────────────────────────────────
-// ── Pay-for-me links (C16) ──
+// ── Borrow to pay on QIELend ─────────────────────────────────────────────────────────
+// ── Pay-for-me links ──
 export const PAY_LINK = {
   /** How long a link can be paid. */
   ttlHours: 72,
@@ -359,7 +359,7 @@ export const PAY_LINK = {
   perIpPerTenMinutes: 10,
 } as const;
 
-// ── Telegram (C15) ──
+// ── Telegram ──
 export const TELEGRAM = {
   /** How long a "Connect Telegram" code works. */
   codeTtlMinutes: 10,
@@ -379,7 +379,7 @@ export const TELEGRAM = {
   reminderAttempts: 5,
 } as const;
 
-// ── Agent endpoint (C17) ──
+// ── Agent endpoint ──
 export const MCP = {
   /**
    * MCP requests per minute from one IP. Hosted chat apps (claude.ai, ChatGPT) call from shared IPs, and each open
@@ -407,7 +407,7 @@ export const MCP = {
   myOrdersMax: 20,
 } as const;
 
-// ── Fonbnk (S14): airtime outside Nigeria, paid from Todoku's Fonbnk USD merchant balance ──
+// ── Fonbnk: airtime outside Nigeria, paid from Todoku's Fonbnk USD merchant balance ──
 export const FONBNK = {
   /** Fonbnk answers slowly at times; a slow call is a pending order, never a failed one. */
   requestTimeoutMs: 30_000,
@@ -499,6 +499,6 @@ export const LOAN = {
 
 // ── Links ────────────────────────────────────────────────────────────────────────────────────────
 export const LINKS = {
-  /** Pay-for-me links expire after this many hours (C16). */
+  /** Pay-for-me links expire after this many hours. */
   payForMeTtlHours: 72,
 } as const;

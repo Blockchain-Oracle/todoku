@@ -188,7 +188,7 @@ async function handle(tx: Tx, event: StoredEvent, after: AfterCommit[]): Promise
         { orderId: order.id, from: ["delivered"], to: "released", actor, detail, patch: settled },
         tx,
       );
-      // Cashback and referral are earned once the money is released, never before (C12, C21). The payout job works
+      // Cashback and referral are earned once the money is released, never before. The payout job works
       // them out and sends them, outside the operator's signing lock.
       if (released) after.push(() => enqueueRewardsPayout());
       return;
@@ -264,7 +264,7 @@ async function handle(tx: Tx, event: StoredEvent, after: AfterCommit[]): Promise
       return;
     }
 
-    // ── Drops (C13) ──
+    // ── Drops ──
     case "PotFunded":
       await onPotFunded(tx, event, args as unknown as Parameters<typeof onPotFunded>[2], await blockTime(event.blockNumber));
       return;

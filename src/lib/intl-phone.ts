@@ -1,5 +1,5 @@
 /**
- * Mobile numbers for airtime abroad (S14), shared by the screen and the server so both read a number the same way.
+ * Mobile numbers for airtime abroad, shared by the screen and the server so both read a number the same way.
  * Fonbnk takes the international form without "+": 254712345678.
  */
 

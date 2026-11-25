@@ -6,7 +6,7 @@ import { attachLoan } from "@/server/lend/attach";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
- * POST /api/orders/[id]/loan: the QIELend borrow that funded this payment (C11), posted by the browser as the
+ * POST /api/orders/[id]/loan: the QIELend borrow that funded this payment, posted by the browser as the
  * payment goes out. Recorded only once the chain shows it was the payer's own borrow; then the receipt says
  * "Paid with a QIE-backed loan".
  */

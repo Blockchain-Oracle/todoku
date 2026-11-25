@@ -17,7 +17,7 @@ import type { OrderRow } from "@/server/orders/transition";
 import type { RewardTermsSnapshot } from "./math";
 
 /**
- * Referral (C21). Every wallet gets an invite link, `/?ref=<name.qie or code>`. The link only travels with the
+ * Referral. Every wallet gets an invite link, `/?ref=<name.qie or code>`. The link only travels with the
  * new wallet's orders; the referrer is recorded when that wallet's first paid order is released (its own payment
  * proves the wallet is real and is theirs). Once set, never changed. Wallets that fund each other don't count.
  */

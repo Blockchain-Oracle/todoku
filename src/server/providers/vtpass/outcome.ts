@@ -9,7 +9,7 @@ import { isRequestIdFromPastDay } from "./request-id";
  * - pending:   everything else (099, initiated, pending, timeouts, empty or unknown bodies). Requery; never re-pay.
  *
  * `015` (invalid request id on requery) is pending on the same Lagos day, and failed once the id's date has
- * passed: an old id can never be submitted again (`085`), so "no record" then proves nothing was sent (D23).
+ * passed: an old id can never be submitted again (`085`), so "no record" then proves nothing was sent.
  */
 
 export type VtpassOutcomeKind = "delivered" | "failed" | "reversed" | "pending";

@@ -177,7 +177,7 @@ const KIND_LABEL: Record<string, string> = {
   exam: "Exam PINs",
 };
 
-/** The storefront editor and printer setting (C10): name, area, phone, link, what the shop lists, paper width. */
+/** The storefront editor and printer setting: name, area, phone, link, what the shop lists, paper width. */
 export function ShopSettingsSheet({
   profile,
   open,

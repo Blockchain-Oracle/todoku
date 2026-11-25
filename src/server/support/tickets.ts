@@ -115,7 +115,7 @@ export async function openTicket(input: {
       messages: [{ author: "user" as const, body, at: ticket.createdAt.toISOString() }],
     };
   });
-  // Operators hear about it on Telegram (C15, D15); the ticket is saved either way.
+  // Operators hear about it on Telegram; the ticket is saved either way.
   await enqueueTelegramOps({ kind: "ticket", ref: order.id, detail: input.reason }).catch(() => undefined);
   return thread;
 }

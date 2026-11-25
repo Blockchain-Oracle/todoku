@@ -14,7 +14,7 @@ import { reservedLocal } from "@/server/orders/guards";
 import { transitionOrder } from "@/server/orders/transition";
 
 /**
- * The operator console's data and actions (C19): float, kill switches, the needs-review queue, late outcomes,
+ * The operator console's data and actions: float, kill switches, the needs-review queue, late outcomes,
  * open support tickets and the money on chain. Every action writes an order event with the operator's wallet.
  */
 

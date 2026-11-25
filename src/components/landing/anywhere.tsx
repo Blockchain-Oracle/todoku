@@ -12,7 +12,7 @@ import { CopyAddress } from "./copy-address";
 import { Head, Section } from "./frame";
 
 /**
- * Pay it from wherever you are (S15): the ways in after S11–S13, each with a drawn picture of the real screen it opens
+ * Pay it from wherever you are: the ways in after S11–S13, each with a drawn picture of the real screen it opens
  * (data-ui). A pay link for someone else to pay, Telegram notices, an AI assistant that shows the Todoku card, and a
  * loan on QIELend instead of selling QIE. Every one still ends in the payer's own wallet signature.
  */

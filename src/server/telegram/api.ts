@@ -4,7 +4,7 @@ import { Api } from "grammy";
 import { clientEnv, serverEnv } from "@/config/env";
 
 /**
- * Telegram (C15): one Bot API client for every send and edit, with grammY's auto-retry (waits out 429s and retries
+ * Telegram: one Bot API client for every send and edit, with grammY's auto-retry (waits out 429s and retries
  * 5xx). Only the worker polls for updates; anything else only sends. Null when no bot token is set: every Telegram
  * feature then stays off without errors.
  */

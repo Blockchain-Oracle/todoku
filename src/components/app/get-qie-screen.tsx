@@ -22,7 +22,7 @@ import { useConnectSheet } from "./connect-sheet";
 
 /**
  * C20 "Get QIE". Testnet: QIE's own faucet for test QIE, and Todoku's test QUSDC faucet. Mainnet: buy on an
- * exchange that withdraws on the QIE network (XT, LBank), or swap QUSDC for QIE here through QIEDEX.
+ * exchange from QIE's own list, bridge WQIE in from BNB Chain or Ethereum, or swap QUSDC for QIE here through QIEDEX.
  */
 
 const FAUCET_ABI = parseAbi([
@@ -31,9 +31,13 @@ const FAUCET_ABI = parseAbi([
   "function FAUCET_COOLDOWN() view returns (uint256)",
 ]);
 
-const EXCHANGES = [
-  { name: "XT.com", url: "https://www.xt.com/en/trade/qie_usdt" },
-  { name: "LBank", url: "https://www.lbank.com/trade/qie_usdt" },
+/** QIE publishes the only links it vouches for; we send people there rather than to one exchange. */
+const BUY_LINKS = [{ name: "Exchanges QIE lists (MEXC, XT, BingX and more)", url: "https://www.qie.digital/buy" }];
+
+/** WQIE sent back over QIE Bridge arrives as native QIE. Bridging BNB or ETH itself only gives WBNB or WETH on QIE. */
+const BRIDGE_LINKS = [
+  { name: "QIE Bridge", url: "https://www.bridge.qie.digital/bridge" },
+  { name: "Official WQIE addresses and pools", url: "https://www.qie.digital/wqie" },
 ];
 
 export function GetQieScreen() {
@@ -241,18 +245,39 @@ function MainnetOptions({ address }: { address: `0x${string}` }) {
       <OptionCard
         logo="/logos/qie-mark.png"
         title="Buy QIE on an exchange"
-        body="Buy QIE, then withdraw it on the QIE network to your address above."
+        body="Buy QIE, then withdraw it on the QIE network to your address above. Check the exchange's minimum withdrawal first."
       >
         <ul className="space-y-2">
-          {EXCHANGES.map((exchange) => (
-            <li key={exchange.name}>
+          {BUY_LINKS.map((link) => (
+            <li key={link.name}>
               <a
-                href={exchange.url}
+                href={link.url}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center justify-between rounded-2xl bg-background px-4 py-3 font-semibold transition-colors hover:bg-muted"
               >
-                {exchange.name} <ExternalLink className="size-4 text-muted-foreground" />
+                {link.name} <ExternalLink className="size-4 text-muted-foreground" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </OptionCard>
+
+      <OptionCard
+        logo="/logos/qie-mark.png"
+        title="Bridge WQIE from BNB Chain or Ethereum"
+        body="No account needed. Buy WQIE on PancakeSwap or Uniswap, then on QIE Bridge pick WQIE as the asset and QIE Mainnet as the destination: it arrives as QIE. Bridging BNB or ETH itself gives wrapped tokens that can't pay fees on QIE."
+      >
+        <ul className="space-y-2">
+          {BRIDGE_LINKS.map((link) => (
+            <li key={link.name}>
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between rounded-2xl bg-background px-4 py-3 font-semibold transition-colors hover:bg-muted"
+              >
+                {link.name} <ExternalLink className="size-4 text-muted-foreground" />
               </a>
             </li>
           ))}

@@ -43,7 +43,7 @@ export interface OrderView {
   chainOrderId: string;
   escrow: string;
   payer: string;
-  /** A gift to the Todoku demo line (C22): no recipient to show, save or buy again. */
+  /** A gift to the Todoku demo line: no recipient to show, save or buy again. */
   demoLine: boolean;
   recipientLast4: string;
   holderMasked: string | null;
@@ -71,18 +71,18 @@ export interface OrderView {
   quantity: number | null;
   /** Receipt details from the DisCo (units, debt taken, tariff); never the token. */
   details: DeliveryDetails | null;
-  /** The payer's QIE back on this order (C12), once the order is released. */
+  /** The payer's QIE back on this order, once the order is released. */
   cashback: Awaited<ReturnType<typeof cashbackForOrder>>;
   /**
-   * An agent's sale (C10): the shop on the receipt (public, like its storefront). The agent's margin, the bulk sale
+   * An agent's sale: the shop on the receipt (public, like its storefront). The agent's margin, the bulk sale
    * and the customer note are private: the paying agent reads them through /api/agent/receipts.
    */
   sale: { shopName: string; area: string; handle: string } | null;
   /** Placed through a shop's storefront link. */
   viaShop: { shopName: string; handle: string } | null;
-  /** A drop claim (C13): the payer is the drop's funder; the receipt reads as a gift from that drop. */
+  /** A drop claim: the payer is the drop's funder; the receipt reads as a gift from that drop. */
   drop: { id: string; title: string } | null;
-  /** Paid with QUSDC borrowed on QIELend against the payer's QIE (C11): what was borrowed and its transaction. */
+  /** Paid with QUSDC borrowed on QIELend against the payer's QIE: what was borrowed and its transaction. */
   loan: { amountQusdc: string; txUrl: string } | null;
   tx: { pay: string | null; settle: string | null };
   events: { status: string; at: string }[];

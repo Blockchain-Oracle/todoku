@@ -6,7 +6,7 @@ import { formatNgPhone } from "@/lib/phone";
 import { OperatorLogo } from "./operator-logo";
 
 /**
- * Who the order is for, with a way back to change it (Wise's "Review details" sections with a Change link).
+ * Who the order is for, with a way back to change it (a "Review details" section with a Change link).
  * A phone number by default; meters, smartcards and PINs pass their own title and subtitle.
  */
 export function RecipientLine({

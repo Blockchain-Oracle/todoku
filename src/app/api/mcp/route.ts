@@ -18,11 +18,11 @@ import { GuardError, assertNotPaused } from "@/server/orders/guards";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
- * /api/mcp (C17): Todoku's MCP server over streamable HTTP, stateless (a fresh server per request). It serves the
+ * /api/mcp: Todoku's MCP server over streamable HTTP, stateless (a fresh server per request). It serves the
  * current protocol and falls back to 2025-era stateless clients. No cookies or sessions are read here, so a browser
  * page can't borrow anyone's sign-in through it.
  *
- * Sign-in is lazy (S13b): anyone can list services, check numbers and make pay links. Only a personal tool (my orders,
+ * Sign-in is lazy: anyone can list services, check numbers and make pay links. Only a personal tool (my orders,
  * saved numbers) without a token gets a 401 with the metadata URL, which makes Claude, Codex and others open Todoku's
  * sign-in page. A token only ever names a wallet; paying still needs that wallet's own signature.
  */

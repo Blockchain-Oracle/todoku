@@ -5,7 +5,7 @@ import { clientEnv } from "@/config/env";
 import { agentRow, agentSalesCsv } from "@/server/agents";
 import { sessionAddress } from "@/server/auth/session";
 
-/** GET /api/agent/sales?from=YYYY-MM-DD&to=YYYY-MM-DD: the agent's sales as CSV, Lagos dates (C10). */
+/** GET /api/agent/sales?from=YYYY-MM-DD&to=YYYY-MM-DD: the agent's sales as CSV, Lagos dates. */
 
 /** A real calendar date: `2026-02-31` matches the pattern but isn't one (Postgres would refuse it). */
 const day = z

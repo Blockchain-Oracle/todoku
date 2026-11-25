@@ -22,19 +22,19 @@ export const QUEUES = {
   rates: "rates.refresh",
   float: "float.refresh",
   solvency: "escrow.solvency",
-  /** Publish the naira rate to the on-chain feed when it moved or went stale (C18). */
+  /** Publish the naira rate to the on-chain feed when it moved or went stale. */
   feed: "feed.publish",
-  /** Send pending cashback and referral rewards from the rewards wallet (C12, C21). */
+  /** Send pending cashback and referral rewards from the rewards wallet. */
   rewards: "rewards.payout",
-  /** Drops (C13): void failed claims, send ended pots home, lapse unfunded drops. */
+  /** Drops: void failed claims, send ended pots home, lapse unfunded drops. */
   drops: "drops.tend",
-  /** Telegram (C15): a notice about one order (delivered, refunded, a pay link paid) to whoever follows it. */
+  /** Telegram: a notice about one order (delivered, refunded, a pay link paid) to whoever follows it. */
   telegramNotify: "telegram.notify",
   /** Telegram: due reminders (TV due dates, data plans running out, "remind me"). */
   telegramReminders: "telegram.reminders",
   /** Telegram: an alert for the operators (needs review, a ticket, low float). */
   telegramOps: "telegram.ops",
-  /** Agent sign-in (S13b): forget finished sign-in requests and dead tokens once a day. */
+  /** Agent sign-in: forget finished sign-in requests and dead tokens once a day. */
   oauthPurge: "oauth.purge",
 } as const;
 
@@ -48,7 +48,7 @@ export interface RequeryJob {
   deliveryId: string;
 }
 
-/** `claim`: move a drop claim's amount out of its pot (C13). `reclaim_pot`: send an ended drop's remainder home. */
+/** `claim`: move a drop claim's amount out of its pot. `reclaim_pot`: send an ended drop's remainder home. */
 export type OperatorAction = "release" | "refund" | "claim" | "reclaim_pot";
 
 export interface OperatorJob {

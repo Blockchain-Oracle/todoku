@@ -9,7 +9,7 @@ import { formatDuration, formatPercent } from "@/lib/format";
 import { storefront } from "@/server/agents";
 
 /**
- * A shop's storefront (C10): who they are (name, area, QIE ID badges), what they sell, their own delivery record,
+ * A shop's storefront: who they are (name, area, QIE ID badges), what they sell, their own delivery record,
  * and "Buy through this shop". Buying through it costs the customer nothing extra: the shop earns a share of what
  * Todoku makes on those bills, and a brand-new wallet counts as the shop's invite.
  */

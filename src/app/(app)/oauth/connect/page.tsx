@@ -5,7 +5,7 @@ import { OAuthConnectScreen, type ConnectProblem } from "@/components/app/oauth/
 import { pendingRequest } from "@/server/oauth/grants";
 
 /**
- * Connect an AI app (S13b): where Claude, ChatGPT, Codex and others send someone to connect Todoku. One wallet
+ * Connect an AI app: where Claude, ChatGPT, Codex and others send someone to connect Todoku. One wallet
  * signature, no fee; the app can then see this wallet's orders and saved numbers, and never move money.
  */
 

@@ -8,7 +8,7 @@ import { createPayLink } from "@/server/pay-links";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
- * POST /api/pay-links (C16): turn a bill into a link someone else pays. No wallet needed; a signed-in wallet is
+ * POST /api/pay-links: turn a bill into a link someone else pays. No wallet needed; a signed-in wallet is
  * remembered as the asker (it hears on Telegram when the link is paid).
  */
 

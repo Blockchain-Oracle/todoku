@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { AGENT, REWARDS } from "@/config/constants";
 
 /**
- * Invite links (C21): `?ref=<code or name.qie>` on any page. Storefront links (C10): `?shop=<handle>`. The first link a device arrives with is remembered
+ * Invite links: `?ref=<code or name.qie>` on any page. Storefront links: `?shop=<handle>`. The first link a device arrives with is remembered
  * (first touch) and sent with this device's quotes; the server records it only when a new wallet's first order is
  * released. A short note says who invited you.
  */
@@ -42,7 +42,7 @@ interface StoredShop {
 }
 
 /**
- * The shop this device is buying through (C10): set by a storefront's "Buy through this shop" (`?shop=<handle>`),
+ * The shop this device is buying through: set by a storefront's "Buy through this shop" (`?shop=<handle>`),
  * the latest one wins, for `AGENT.shopRememberDays`. Sent with quotes; the server checks the shop again.
  */
 export function storedShop(): StoredShop | null {

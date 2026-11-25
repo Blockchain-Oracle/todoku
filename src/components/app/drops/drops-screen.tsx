@@ -19,7 +19,7 @@ import { SignInCard } from "../sign-in-card";
 import { NETWORK_LOGO, dropWhat, endsIn } from "./drop-parts";
 import { LoadError } from "../load-error";
 
-/** Your drops (C13): each with how many claimed, what's left and when it ends; and the way to start one. */
+/** Your drops: each with how many claimed, what's left and when it ends; and the way to start one. */
 
 const STATUS: Record<string, { label: string; className: string }> = {
   funding: { label: "Not funded", className: "bg-warning text-warning-foreground" },

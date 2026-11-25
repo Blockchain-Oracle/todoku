@@ -32,7 +32,7 @@ export type Lane = "operator" | "feed" | "rewards";
 function account(lane: Lane = "operator") {
   const env = serverEnv();
   if (lane === "rewards") {
-    // Cashback and referral payouts only ever come from the rewards wallet's capped float (D21), never the operator.
+    // Cashback and referral payouts only ever come from the rewards wallet's capped float, never the operator.
     if (!env.REWARDS_KEY) throw new Error("REWARDS_KEY is not configured");
     return privateKeyToAccount(env.REWARDS_KEY as Hex);
   }
@@ -128,7 +128,7 @@ async function flushPending(signer: string, escrow: Address): Promise<void> {
 export type OperatorResult = "confirmed" | "skipped";
 
 export async function runOperatorJob(job: OperatorJob): Promise<OperatorResult | "void"> {
-  // Drops (C13) have their own transactions, signed on the same lane.
+  // Drops have their own transactions, signed on the same lane.
   if (job.action === "claim") return (await import("@/server/drops")).runDropClaim(job.orderId);
   if (job.action === "reclaim_pot") return (await import("@/server/drops")).runPotReturn(job.orderId);
   const order = await orderById(job.orderId);

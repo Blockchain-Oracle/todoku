@@ -19,7 +19,7 @@ import { type ReviewRequest, ReviewSheet } from "./pay/review-sheet";
 import { LoadError } from "./load-error";
 
 /**
- * Try it from anywhere (C22, D28): judges and anyone without a Nigerian number gift ₦100 of airtime to the Todoku
+ * Try it from anywhere: judges and anyone without a Nigerian number gift ₦100 of airtime to the Todoku
  * demo line and watch a real delivery and a real release on QIE. On test deployments (VTpass sandbox) the three
  * test numbers show every outcome, including a refund from the escrow.
  */

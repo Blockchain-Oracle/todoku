@@ -30,7 +30,7 @@ import { OrderRow, groupByDay } from "./order-row";
 
 /**
  * Order history (C7): every order the wallet paid for, grouped by day, with status chips, a service filter and a
- * CSV download. Private to the signed-in wallet (D27).
+ * CSV download. Private to the signed-in wallet.
  */
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [

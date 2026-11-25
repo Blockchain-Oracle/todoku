@@ -16,7 +16,8 @@
     "contracts:build": "cd contracts && forge build",
     "contracts:test": "cd contracts && forge test",
     "contracts:abi": "cd contracts && forge build && cd .. && node scripts/export-abis.mjs",
-    "build:widget": "node scripts/build-widget.mjs"
+    "build:widget": "node scripts/build-widget.mjs",
+    "ledger": "node scripts/mainnet-ledger.mjs"
   },
   "dependencies": {
     "@grammyjs/auto-retry": "2.0.2",

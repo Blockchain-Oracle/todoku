@@ -41,7 +41,7 @@ import { StepStatus } from "../step-status";
  * The review sheet: stacked cards, the fee in the totals, one button.
  * Opening it asks the server for a signed price; the price is held for a minute with a visible countdown. Pay in
  * QIE (the escrow swaps on QIEDEX) or QUSDC, with balances shown; a repeat of a recent order warns first. Holders who
- * won't sell their QIE can borrow the QUSDC on QIELend first (C11): the loan steps replace the pay controls, then
+ * won't sell their QIE can borrow the QUSDC on QIELend first: the loan steps replace the pay controls, then
  * the sheet comes back with QUSDC chosen and a fresh price.
  */
 
@@ -51,15 +51,15 @@ export interface ReviewRequest {
   phone?: string;
   amountLocal?: number;
   plan?: PlanView;
-  /** A gift to the Todoku demo line (C22): the server knows the number; the sheet shows only its last digits. */
+  /** A gift to the Todoku demo line: the server knows the number; the sheet shows only its last digits. */
   demoLine?: { last4: string };
   /** Electricity, TV and exam PINs: what the quote needs besides the service and amount. */
   bill?: BillRequest;
   /** The who-and-what card for bills ("TESTMETER1" / "Ikeja Electric prepaid · •••• 1111"). */
   who?: { title: string; subtitle: string };
-  /** An agent's bulk sale (C10): every line priced and paid together; a problem points at its line. */
+  /** An agent's bulk sale: every line priced and paid together; a problem points at its line. */
   bulk?: { lines: BulkLineRequest[]; onFixLine?: (index: number) => void };
-  /** Pay-for-me (C16): make a link for someone else to pay instead of paying. */
+  /** Pay-for-me: make a link for someone else to pay instead of paying. */
   ask?: boolean;
   /** Paying someone's pay-for-me link: the server knows the bill; the sheet shows what the link shows. */
   payLink?: { id: string };
@@ -137,7 +137,7 @@ async function requestQuote(body: Record<string, unknown>, url = "/api/quotes"):
   return { quote: json.quote, skewMs: json.serverNow ? json.serverNow * 1000 - Date.now() : 0 };
 }
 
-/** The QIELend borrow that funded this payment, recorded on the order for its receipt (C11). */
+/** The QIELend borrow that funded this payment, recorded on the order for its receipt. */
 function attachLoan(orderId: string, txHash: Hex): void {
   void fetch(`/api/orders/${orderId}/loan`, {
     method: "POST",
@@ -147,7 +147,7 @@ function attachLoan(orderId: string, txHash: Hex): void {
   }).catch(() => undefined);
 }
 
-/** The agent's note of who a sale is for, saved as the payment goes out (C10). */
+/** The agent's note of who a sale is for, saved as the payment goes out. */
 function saveCustomerLabel(orderId: string, label: string): void {
   void fetch(`/api/orders/${orderId}/label`, {
     method: "PUT",
@@ -234,10 +234,10 @@ function ReviewBody({
   const [asset, setAsset] = useState<"QIE" | "QUSDC">("QIE");
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // Borrow to pay (C11): the amount the loan is planned for (fixed when it opens) and, once it lands, its hash.
+  // Borrow to pay: the amount the loan is planned for (fixed when it opens) and, once it lands, its hash.
   const [loan, setLoan] = useState<{ needQusdc: bigint; open: boolean; borrowTx: Hex | null } | null>(null);
   const loanOpen = Boolean(loan?.open);
-  // An agent selling to a walk-in customer (C10): the agent price, and a note of who it was for.
+  // An agent selling to a walk-in customer: the agent price, and a note of who it was for.
   const sale = useSaleMode();
   const [customer, setCustomer] = useState("");
   // The agent price is booked by the shop's signed-in wallet only (the server checks it too).
@@ -323,7 +323,7 @@ function ReviewBody({
   const face = q?.amountLocal ?? request.amountLocal ?? plan?.amount ?? 0;
   const discount = q?.agent?.discountLocal ?? 0;
   const naira = Math.round((face - discount) * 100) / 100;
-  // Naira for Nigerian bills; shillings or cedis for airtime abroad (S14).
+  // Naira for Nigerian bills; shillings or cedis for airtime abroad.
   const currency = COUNTRY_CURRENCY[service.country];
   // An agent price can land on kobo (₦992.50): show them rather than round the amount paid.
   const nairaText = formatLocal(naira, currency, { kobo: !Number.isInteger(naira) });
@@ -707,7 +707,7 @@ function BulkLines({ lines }: { lines: BulkQuoteResult["lineDetails"] }) {
   );
 }
 
-/** "≈ 0.032 QIE · 2×": what comes back after delivery (C12), with the QIE ID multiplier when it's above 1×. */
+/** "≈ 0.032 QIE · 2×": what comes back after delivery, with the QIE ID multiplier when it's above 1×. */
 function CashbackValue({ cashback }: { cashback: NonNullable<Quote["cashback"]> }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-success-ink">

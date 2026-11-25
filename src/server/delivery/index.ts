@@ -34,7 +34,7 @@ import { sealVault } from "./vault";
  * Delivery: buy the item for an order the escrow holds, then turn the provider's answer into a release, a refund,
  * or another requery.
  *
- * The rules that keep money safe (D23):
+ * The rules that keep money safe:
  * - The request id is stored and the dispatch stamped *before* `pay` is called. A dispatched delivery is never paid
  *   again; it is only requeried. A crash between the stamp and the call is resolved by requery (`015` after the day ends).
  * - Only "delivered" releases. Only a definite failure refunds. Everything else waits for a requery.
@@ -122,7 +122,7 @@ async function failBeforeDispatch(order: OrderRow, reason: string): Promise<void
 }
 
 /**
- * A pay link is paid once (C16). If a second payment slipped through anyway, the earlier one buys the bill and this
+ * A pay link is paid once. If a second payment slipped through anyway, the earlier one buys the bill and this
  * one goes back to its payer without buying anything.
  */
 async function payLinkPaidBefore(order: OrderRow): Promise<boolean> {
@@ -353,7 +353,7 @@ export async function vend(orderId: string): Promise<VendResult> {
 }
 
 /**
- * Sends a Fonbnk airtime order (S14). A definite refusal fails the order (the escrow refunds); any other error is
+ * Sends a Fonbnk airtime order. A definite refusal fails the order (the escrow refunds); any other error is
  * "unknown", and the status check looks the order up by Todoku's reference instead of sending it again.
  */
 async function dispatchFonbnk(order: OrderRow, delivery: DeliveryRow, cost: AirtimeCost): Promise<VendResult> {

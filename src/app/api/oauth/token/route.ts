@@ -5,7 +5,7 @@ import { exchangeCode, refreshTokens } from "@/server/oauth/grants";
 import { oauthError, oauthJson, preflight, readParams } from "@/server/oauth/http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
-/** POST /api/oauth/token: an app trades its code (or refresh token) for tokens (S13b). */
+/** POST /api/oauth/token: an app trades its code (or refresh token) for tokens. */
 export async function POST(request: Request) {
   await connection();
   if (!rateLimit(`oauth-token:${clientIp(request)}`, OAUTH.requestsPerIpPerMinute, 60_000).ok) {

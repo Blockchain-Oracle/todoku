@@ -6,7 +6,7 @@ import { sessionAddress } from "@/server/auth/session";
 import { connectedApps, disconnectApp } from "@/server/oauth/grants";
 
 /**
- * GET    /api/account/connections       AI apps connected to the signed-in wallet (S13b)
+ * GET    /api/account/connections       AI apps connected to the signed-in wallet
  * DELETE /api/account/connections?id=   disconnect one: its tokens stop working at once
  */
 export async function GET() {

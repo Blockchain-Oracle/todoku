@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { DropPublic } from "@/server/drops";
 
 /**
- * A drop as a gift card (C13): what each person gets, from whom, how many are left and until when. Ink, with the
+ * A drop as a gift card: what each person gets, from whom, how many are left and until when. Ink, with the
  * orange live dot while it's open; the bar fills as claims are taken.
  */
 

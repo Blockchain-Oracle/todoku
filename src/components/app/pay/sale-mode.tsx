@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * Sale mode (C10): an agent selling to a customer opens any pay screen with `?sale=1` (from the dashboard's New
+ * Sale mode: an agent selling to a customer opens any pay screen with `?sale=1` (from the dashboard's New
  * sale). The quote then asks for the agent price and the review sheet takes a customer note. The URL is read in
  * the browser only, inside Suspense (`SaleModeFromUrl` sits in the pay header), and shared through this tiny store
  * so the review sheet, outside that boundary, sees it too.

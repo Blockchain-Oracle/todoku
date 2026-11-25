@@ -87,7 +87,7 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     }),
   );
 
-  // Telegram (C15): no-ops without a bot token.
+  // Telegram: no-ops without a bot token.
   await boss.work<TelegramNotifyJob>(
     QUEUES.telegramNotify,
     { localConcurrency: 2, batchSize: 1, pollingIntervalSeconds: 1 },

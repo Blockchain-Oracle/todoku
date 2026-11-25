@@ -26,7 +26,7 @@ import { DropTicket, NETWORK_LOGO } from "./drop-parts";
 import { useFundDrop } from "./use-fund-drop";
 
 /**
- * A drop's own page for its funder (C13): the link to share (with a QR for a room), what was claimed and spent,
+ * A drop's own page for its funder: the link to share (with a QR for a room), what was claimed and spent,
  * every claim (masked number, status), and when it ends, what came back. An unfunded drop can be funded here.
  */
 

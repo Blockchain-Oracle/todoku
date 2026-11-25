@@ -26,7 +26,7 @@ import { LoadError } from "../load-error";
 import { StepStatus } from "../step-status";
 
 /**
- * Borrow to pay (C11). Holders who won't sell their QIE borrow the bill's QUSDC on QIELend against it, then pay with
+ * Borrow to pay. Holders who won't sell their QIE borrow the bill's QUSDC on QIELend against it, then pay with
  * that QUSDC as usual. QIELend lends only to the wallet that signs, so the payer signs each step from their own
  * wallet: wrap, approve, supply, use as collateral, borrow. QIELend answers with return codes rather than reverts,
  * so each step is simulated first (the answer must be 0) and its receipt is read for QIELend's own events; a mined

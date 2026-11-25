@@ -5,7 +5,7 @@ import { last4 } from "@/server/crypto/pii";
 import { normalizeNgPhone } from "@/lib/phone";
 
 /**
- * Try it from anywhere (C22, D28). Judges and anyone without a Nigerian number gift ₦100 of airtime to one fixed
+ * Try it from anywhere. Judges and anyone without a Nigerian number gift ₦100 of airtime to one fixed
  * Todoku line: a real order, a real delivery and a real release on QIE. The number lives only in the server's
  * environment (`DEMO_LINE`); the app shows its network and last four digits.
  */

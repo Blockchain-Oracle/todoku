@@ -28,7 +28,7 @@ import {
 import { ensureRefCode, referrerFor, walletsLinked } from "./referral";
 
 /**
- * Cashback and referral rewards (C12, C21, D10). Earned when an order is released on chain, never before and never
+ * Cashback and referral rewards. Earned when an order is released on chain, never before and never
  * on a refund; fixed in QIE at that minute's price; capped per order, per wallet per day and for the whole
  * programme per day; sent from the rewards wallet, all of a wallet's pending rewards in one transfer.
  */
@@ -39,7 +39,7 @@ const LOCK = sql`select pg_advisory_xact_lock(hashtext('todoku:rewards'))`;
 
 /**
  * Earns the rewards of a released order: the payer's cashback, the inviter's share when a referral applies, and the
- * shop's share when the order came through its storefront (C10). All are written in one transaction under the
+ * shop's share when the order came through its storefront. All are written in one transaction under the
  * rewards lock, after checking the order is still released, so a reversal can't slip in between and a crash can't
  * leave one without the others. Safe to call any number of times.
  */
@@ -129,7 +129,7 @@ async function referralFor(order: Awaited<ReturnType<typeof orderById>> & object
 }
 
 /**
- * The shop whose storefront link this order came through (C10, D34): only while it is open (active, QIE ID still
+ * The shop whose storefront link this order came through: only while it is open (active, QIE ID still
  * qualifying), isn't the payer, and the two wallets haven't funded each other (a shop buying through its own link
  * from a second wallet would otherwise collect the shop share on top of the cashback).
  */
@@ -367,7 +367,7 @@ export async function accrueMissedRewards(): Promise<number> {
     )
     .limit(50);
   for (const { id } of missed) await accrueRewards(id).catch(() => null);
-  // Drop claims (C13): the claimer's one-time gas drip, once the claim is released.
+  // Drop claims: the claimer's one-time gas drip, once the claim is released.
   const claims = await db()
     .select({ id: orders.id })
     .from(orders)
@@ -386,7 +386,7 @@ export async function accrueMissedRewards(): Promise<number> {
 }
 
 /**
- * A drop claimer's first QIE (C13): once per wallet, and only when the wallet has less than the drip, so the next
+ * A drop claimer's first QIE: once per wallet, and only when the wallet has less than the drip, so the next
  * bill they pay themselves has its network fee covered. Paid by the rewards lane with the other rewards.
  */
 async function accrueGasDrip(order: NonNullable<Awaited<ReturnType<typeof orderById>>>, claimer: string): Promise<{ drip?: string } | null> {

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Pay-for-me (C16): a pay flow opened with `?ask=1` makes a link for someone else to pay instead of paying. Read from
+ * Pay-for-me: a pay flow opened with `?ask=1` makes a link for someone else to pay instead of paying. Read from
  * the address bar (no Suspense boundary needed), and only in the browser.
  */
 const subscribe = (onChange: () => void) => {

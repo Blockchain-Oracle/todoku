@@ -70,7 +70,7 @@ export interface PotQuoteMessage {
   expiry: bigint;
 }
 
-/** Signs a drop pot's funding (C13): the escrow checks it in `fundPotWithQIE` / `fundPotWithQUSDC`. */
+/** Signs a drop pot's funding: the escrow checks it in `fundPotWithQIE` / `fundPotWithQUSDC`. */
 export async function signPotQuote(escrow: Address, message: PotQuoteMessage): Promise<Hex> {
   return signer().signTypedData({ domain: escrowDomain(escrow), types: potQuoteTypes, primaryType: "PotQuote", message });
 }

@@ -79,7 +79,7 @@ export function failureCopy(reason: string | null, provider: string, kind = "air
 }
 
 /**
- * Who it went to, never in full: "•••• 4567", "the Todoku demo line" for a gift (C22), or null for WAEC PINs,
+ * Who it went to, never in full: "•••• 4567", "the Todoku demo line" for a gift, or null for WAEC PINs,
  * which go to no one but the buyer.
  */
 export function recipientLabel(view: Pick<OrderView, "demoLine" | "recipientLast4">): string | null {

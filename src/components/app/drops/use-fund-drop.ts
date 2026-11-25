@@ -12,7 +12,7 @@ import { appChain, qusdcAddress } from "@/lib/network";
 import type { FundingQuote } from "@/server/drops";
 
 /**
- * Funds a drop's pot (C13) from the funder's wallet: a fresh signed price from the server, then one transaction,
+ * Funds a drop's pot from the funder's wallet: a fresh signed price from the server, then one transaction,
  * `fundPotWithQIE` (QIEDEX swaps the QIE into exact QUSDC inside the escrow; leftover QIE comes back) or, for
  * QUSDC, an allowance first and then `fundPotWithQUSDC`. The hash goes to the server at once, so the drop opens as
  * soon as the receipt exists.

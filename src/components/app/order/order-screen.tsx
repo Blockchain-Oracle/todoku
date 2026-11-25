@@ -145,7 +145,7 @@ function FinishedTop({ view }: { view: OrderView }) {
   const { address } = useConnection();
   const identity = useIdentity(view.payer);
   const payerName = identity.data?.qieName ?? shortAddress(view.payer);
-  // A drop claim's payer is the drop's funder: the number is the claimer's, so it never prefills or saves (C13).
+  // A drop claim's payer is the drop's funder: the number is the claimer's, so it never prefills or saves.
   const isPayer = address?.toLowerCase() === view.payer.toLowerCase() && !view.drop;
   // "Buy again" starts with the same number for the wallet that paid (it signs in to read it); a gift starts fresh.
   const again =
@@ -176,7 +176,7 @@ function FinishedTop({ view }: { view: OrderView }) {
 
 const DELIVERED = new Set(["released", "delivered_after_refund"]);
 
-/** QIE back on this order (C12), and the way to earn more by inviting (C21 "share and earn"). */
+/** QIE back on this order, and the way to earn more by inviting (C21 "share and earn"). */
 function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"]> }) {
   return (
     <div className="flex items-center gap-3 rounded-[22px] bg-mint p-3 text-sm">
@@ -204,7 +204,7 @@ function CashbackLine({ cashback }: { cashback: NonNullable<OrderView["cashback"
 }
 
 /**
- * Paid with a QIE-backed loan (C11): what was borrowed, and for the wallet that owes it, where to watch the loan's
+ * Paid with a QIE-backed loan: what was borrowed, and for the wallet that owes it, where to watch the loan's
  * health and repay it on QIELend (QIELend's own app; Todoku never holds the loan).
  */
 function LoanCard({ view, loan }: { view: OrderView; loan: NonNullable<OrderView["loan"]> }) {
@@ -281,7 +281,7 @@ function ReclaimCard({ view, onDone }: { view: OrderView; onDone: () => void }) 
   const now = useNow(15_000);
   const at = new Date(view.reclaimableAt!).getTime();
   const open = now > 0 && now >= at;
-  // A drop claim's payer is the drop's funder: the number is the claimer's, so it never prefills or saves (C13).
+  // A drop claim's payer is the drop's funder: the number is the claimer's, so it never prefills or saves.
   const isPayer = address?.toLowerCase() === view.payer.toLowerCase() && !view.drop;
   const slow = view.status === "needs_review" || view.status === "failed";
 

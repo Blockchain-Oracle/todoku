@@ -25,7 +25,7 @@ import type { OpsOrderRow, OpsOverview } from "@/server/ops/console";
 import { useConnectSheet } from "../connect-sheet";
 
 /**
- * The operator console (C19): money on chain and with the provider, the switches, orders that need a person, and
+ * The operator console: money on chain and with the provider, the switches, orders that need a person, and
  * support. Only wallets listed in OPS_WALLETS, signed in, can load it; every action is recorded on the order.
  */
 
@@ -491,7 +491,7 @@ interface OpsAgent {
   sales: number;
 }
 
-/** Agents (C10): every shop with its delivered sales; suspend with a reason the agent sees, or reinstate. */
+/** Agents: every shop with its delivered sales; suspend with a reason the agent sees, or reinstate. */
 function Agents() {
   const queryClient = useQueryClient();
   const agents = useQuery({

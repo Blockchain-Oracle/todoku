@@ -47,7 +47,7 @@ const serverSchema = z.object({
   OPERATOR_KEY: optionalSecret,
   REWARDS_KEY: optionalSecret,
   /**
-   * Owns the naira feed (C18) and signs its updates on a lane of its own (its own nonce and lock), so a stuck feed
+   * Owns the naira feed and signs its updates on a lane of its own (its own nonce and lock), so a stuck feed
    * update never holds up a release or refund. Unset: the operator key signs them (local development).
    */
   FEED_KEY: optionalSecret,
@@ -67,7 +67,7 @@ const serverSchema = z.object({
   OPS_WALLETS: z.string().optional(),
 
   /**
-   * Try it from anywhere (C22): the one number gifts go to, as `<serviceId>:<number>`, for example
+   * Try it from anywhere: the one number gifts go to, as `<serviceId>:<number>`, for example
    * `ng-airtime-mtn:08031234567`. Server-only; the app shows it as "Todoku demo line •••• 4567". Unset = no gifts.
    */
   DEMO_LINE: z

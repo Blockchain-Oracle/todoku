@@ -6,7 +6,7 @@ import { consentCookie, startAuthorization } from "@/server/oauth/authorize";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
- * GET /oauth/authorize: where an AI app sends someone to connect Todoku (S13b). A good request becomes a sign-in
+ * GET /oauth/authorize: where an AI app sends someone to connect Todoku. A good request becomes a sign-in
  * request and a cookie tying it to this browser, then the consent page; a bad one is explained or sent back.
  */
 export async function GET(request: Request) {

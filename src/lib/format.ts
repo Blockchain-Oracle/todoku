@@ -14,7 +14,7 @@ const LOCALES: Record<string, string> = { NGN: "en-NG", KES: "en-KE", GHS: "en-G
 const localFormats = new Map<string, Intl.NumberFormat>();
 
 /**
- * An order's money in its own currency: naira for Nigerian bills, shillings or cedis for airtime abroad (S14).
+ * An order's money in its own currency: naira for Nigerian bills, shillings or cedis for airtime abroad.
  * Naira is the default, so Nigerian screens read exactly as before.
  */
 export function formatLocal(value: number, currency = "NGN", { kobo = false }: { kobo?: boolean } = {}): string {

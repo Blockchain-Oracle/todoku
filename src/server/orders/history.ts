@@ -11,7 +11,7 @@ import type { OrderStatus } from "./machine";
 
 /**
  * A wallet's own orders (C7): every order it paid for, in every state, newest first. Unpaid quotes (`quoted`,
- * `expired`) are left out: nothing happened to them. Only the signed-in owner reads this (D27).
+ * `expired`) are left out: nothing happened to them. Only the signed-in owner reads this.
  */
 
 export const HISTORY_FILTERS = ["all", "active", "delivered", "refunded"] as const;
@@ -47,7 +47,7 @@ export interface HistoryItem {
   recipientLast4: string;
   holderMasked: string | null;
   planName: string | null;
-  /** A gift to the Todoku demo line (C22): the receipt names the line, not a person. */
+  /** A gift to the Todoku demo line: the receipt names the line, not a person. */
   demoLine: boolean;
   createdAt: string;
 }
@@ -91,7 +91,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function whereFor(wallet: string, filter: HistoryFilter, kind?: string) {
   const me = wallet.toLowerCase();
   return and(
-    // Your own payments, and drop claims made for you (C13). A drop's claims belong on its own page, not in its
+    // Your own payments, and drop claims made for you. A drop's claims belong on its own page, not in its
     // funder's history, even though the funder's pot paid for them.
     or(and(eq(orders.payer, me), ne(orders.surface, "drop")), eq(orders.claimer, me)),
     inArray(orders.status, filter === "all" ? VISIBLE : GROUPS[filter]),

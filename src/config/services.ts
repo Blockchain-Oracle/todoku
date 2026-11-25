@@ -130,7 +130,7 @@ const tv = (id: string, serviceId: string, name: string, logo: string | null, co
 });
 
 /**
- * Airtime outside Nigeria through Fonbnk (S14): bought from Todoku's Fonbnk USD balance and priced from Fonbnk's own
+ * Airtime outside Nigeria through Fonbnk: bought from Todoku's Fonbnk USD balance and priced from Fonbnk's own
  * quote, so there is no commission (Fonbnk's fee is in the price). `providerServiceId` is Fonbnk's carrier code.
  * South Africa is left out: Fonbnk asks for the recipient's KYC there, which a top-up can't collect.
  */

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 
 import { payLinkView } from "@/server/pay-links";
 
-/** GET /api/pay-links/[id] (C16): the bill, the asker's note, and whether (and by whom) it has been paid. */
+/** GET /api/pay-links/[id]: the bill, the asker's note, and whether (and by whom) it has been paid. */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await ctx.params;

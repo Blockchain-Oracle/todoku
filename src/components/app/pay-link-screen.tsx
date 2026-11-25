@@ -20,7 +20,7 @@ import { ReviewSheet } from "./pay/review-sheet";
 import { useReview } from "./pay/use-review";
 
 /**
- * A pay-for-me link (C16), as the payer sees it: who asked, their note, the bill (checked with the provider when
+ * A pay-for-me link, as the payer sees it: who asked, their note, the bill (checked with the provider when
  * the link was made), and one Pay button. Once paid, everyone with the link sees who paid and the receipt.
  */
 

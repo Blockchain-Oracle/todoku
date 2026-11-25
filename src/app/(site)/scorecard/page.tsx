@@ -246,7 +246,7 @@ function Proof({ s }: { s: Scorecard }) {
   );
 }
 
-/** C22: from the numbers to trying it, with no Nigerian number needed. */
+/** from the numbers to trying it, with no Nigerian number needed. */
 function TryIt() {
   return (
     <Link

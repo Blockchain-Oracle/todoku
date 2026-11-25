@@ -15,7 +15,7 @@ import { registerJobs } from "./jobs";
 
 /**
  * The worker process: migrate → start pg-boss → register queues and timed jobs → escrow indexer → heartbeat.
- * The Telegram bot (C15) long-polls here too, when a token is set: one poller per token.
+ * The Telegram bot long-polls here too, when a token is set: one poller per token.
  */
 async function main(): Promise<void> {
   const env = serverEnv();

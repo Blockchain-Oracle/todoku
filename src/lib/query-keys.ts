@@ -133,7 +133,7 @@ export const prefillQuery = (source: { again?: string | null; saved?: string | n
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** Try it from anywhere (C22): whether this deployment has a demo line and VTpass sandbox test numbers. */
+/** Try it from anywhere: whether this deployment has a demo line and VTpass sandbox test numbers. */
 export const demoLineQuery = () =>
   queryOptions({
     queryKey: ["demo-line"],
@@ -204,7 +204,7 @@ export const secretQuery = (orderId: string, wallet: string | undefined, enabled
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** The signed-in wallet's cashback, referrals and tier (C12, C21). */
+/** The signed-in wallet's cashback, referrals and tier. */
 export const rewardsQuery = (wallet: string | undefined, enabled: boolean) =>
   queryOptions({
     queryKey: ["rewards", wallet?.toLowerCase()],
@@ -218,7 +218,7 @@ export const rewardsQuery = (wallet: string | undefined, enabled: boolean) =>
   });
 
 
-// ── Agent and shop mode (C10) ───────────────────────────────────────────────────────────────────
+// ── Agent and shop mode ───────────────────────────────────────────────────────────────────
 
 export interface AgentResponse {
   qualification: Qualification;
@@ -271,7 +271,7 @@ export const shopReceiptsQuery = (ids: string[], wallet: string | undefined, ena
     staleTime: 10_000,
   });
 
-// ── Drops (C13) ──────────────────────────────────────────────────────────────────────────────────
+// ── Drops ──────────────────────────────────────────────────────────────────────────────────
 
 /** A drop as anyone sees it, plus every claim for its signed-in funder. Refreshes while it's live. */
 export const dropQuery = (id: string, signedIn = false) =>
@@ -299,7 +299,7 @@ export const dropClaimQuery = (id: string, wallet: string | undefined) =>
   });
 
 
-// ── Borrow to pay (C11) ─────────────────────────────────────────────────────────────────────────
+// ── Borrow to pay ─────────────────────────────────────────────────────────────────────────
 
 /**
  * What borrowing `needQusdc` on QIELend takes for this wallet. Asked when the loan sheet opens and again after every
@@ -317,7 +317,7 @@ export const loanQuery = (address: string | undefined, needQusdc: bigint | undef
     refetchIntervalInBackground: false,
   });
 
-// ── Pay-for-me (C16) ────────────────────────────────────────────────────────────────────────────
+// ── Pay-for-me ────────────────────────────────────────────────────────────────────────────
 
 /** A pay link: watched while open, so the asker sees "Paid by …" without reloading. */
 export const payLinkQuery = (id: string, initial?: PayLinkView) =>
@@ -330,7 +330,7 @@ export const payLinkQuery = (id: string, initial?: PayLinkView) =>
     refetchIntervalInBackground: false,
   });
 
-// ── Telegram (C15) ──────────────────────────────────────────────────────────────────────────────
+// ── Telegram ──────────────────────────────────────────────────────────────────────────────
 
 /** Whether the bot is set up and the signed-in wallet is connected; watched while a connect link is open. */
 export const telegramQuery = (wallet: string | undefined, waiting: boolean) =>
@@ -348,7 +348,7 @@ export interface ConnectedApp {
   lastUsedAt: string | null;
 }
 
-/** AI apps connected to the signed-in wallet through Todoku's agent sign-in (S13b). */
+/** AI apps connected to the signed-in wallet through Todoku's agent sign-in. */
 export const connectedAppsQuery = (wallet: string | undefined, signedIn: boolean) =>
   queryOptions({
     queryKey: ["connected-apps", wallet?.toLowerCase()],
@@ -369,7 +369,7 @@ export interface AbroadInfo {
   }[];
 }
 
-/** Airtime abroad (S14): whether it's open here, and its countries and carriers. */
+/** Airtime abroad: whether it's open here, and its countries and carriers. */
 export const abroadQuery = () =>
   queryOptions({
     queryKey: ["abroad"],

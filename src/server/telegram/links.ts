@@ -7,7 +7,7 @@ import { db } from "@/server/db/client";
 import { telegramCodes, telegramLinks } from "@/server/db/schema";
 
 /**
- * Linking a wallet to a Telegram chat (C15). The signed-in website asks for a one-time code; the code rides in
+ * Linking a wallet to a Telegram chat. The signed-in website asks for a one-time code; the code rides in
  * `t.me/<bot>?start=<code>`; pressing Start in that chat links it. Codes are single use and short-lived, and only a
  * signed-in session can make one, so a chat is never linked to a wallet its owner didn't sign in with.
  */

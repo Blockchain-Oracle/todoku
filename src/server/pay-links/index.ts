@@ -12,7 +12,7 @@ import { identityFor } from "@/server/identity/qie-id";
 import { CURRENCY_BY_COUNTRY, type QuoteLine, QuoteError, payLinkLine, prepareLine } from "@/server/orders/service";
 
 /**
- * Pay-for-me (C16): anyone, with or without a wallet, turns a bill into a link (`/p/<id>`) for someone else to pay.
+ * Pay-for-me: anyone, with or without a wallet, turns a bill into a link (`/p/<id>`) for someone else to pay.
  * The bill is checked exactly as a payment would be (number, plan, minimum, the holder's name with the provider) when
  * the link is made, and again when it's paid. The link shows the verified name and the number's last digits only.
  */

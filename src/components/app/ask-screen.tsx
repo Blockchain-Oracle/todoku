@@ -1,7 +1,7 @@
 import { ServiceGrid } from "./service-grid";
 
 /**
- * Pay-for-me (C16): pick the bill, fill it in as if paying, and get a link someone else pays. No wallet needed;
+ * Pay-for-me: pick the bill, fill it in as if paying, and get a link someone else pays. No wallet needed;
  * every pay screen opened from here runs in ask mode (`?ask=1`).
  */
 export function AskScreen() {

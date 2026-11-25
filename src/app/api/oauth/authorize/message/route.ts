@@ -5,7 +5,7 @@ import { z } from "zod";
 import { consentCall } from "@/server/oauth/consent";
 import { messageFor } from "@/server/oauth/grants";
 
-/** POST /api/oauth/authorize/message: the exact message this wallet signs to connect the app (S13b). */
+/** POST /api/oauth/authorize/message: the exact message this wallet signs to connect the app. */
 export async function POST(request: Request) {
   await connection();
   const call = await consentCall(request, z.object({ address: z.string().refine(isAddress) }));

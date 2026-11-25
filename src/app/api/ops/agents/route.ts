@@ -4,7 +4,7 @@ import { z } from "zod";
 import { listAgents, setAgentStatus } from "@/server/agents";
 import { requireOperator } from "@/server/auth/session";
 
-/** /api/ops/agents (operators only): every agent with its sales; POST suspends or reinstates one (C10). */
+/** /api/ops/agents (operators only): every agent with its sales; POST suspends or reinstates one. */
 
 const body = z.object({
   wallet: z.string().regex(/^0x[0-9a-fA-F]{40}$/),

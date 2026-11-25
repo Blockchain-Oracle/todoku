@@ -8,7 +8,7 @@ import { formatNaira } from "@/lib/format";
 import { dropPublic } from "@/server/drops";
 import { identityFor } from "@/server/identity/qie-id";
 
-/** A drop's public page (C13): the gift card and the claim. Anyone with the link can claim once. */
+/** A drop's public page: the gift card and the claim. Anyone with the link can claim once. */
 
 async function funderName(address: string): Promise<string> {
   const identity = await identityFor(getAddress(address)).catch(() => null);

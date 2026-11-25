@@ -5,7 +5,7 @@ import { z } from "zod";
 import { consentCall } from "@/server/oauth/consent";
 import { denyRequest } from "@/server/oauth/grants";
 
-/** POST /api/oauth/authorize/deny: the wallet owner said no; the app hears access_denied (S13b). */
+/** POST /api/oauth/authorize/deny: the wallet owner said no; the app hears access_denied. */
 export async function POST(request: Request) {
   await connection();
   const call = await consentCall(request, z.object({}));

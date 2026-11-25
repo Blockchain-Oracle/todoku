@@ -15,7 +15,7 @@ import { SignInCard } from "../sign-in-card";
 import { ConnectPrompt, SaleRow } from "./agent-parts";
 
 /**
- * One bulk sale (C10): one payment, a status per line, polled every 2 s until every line is final. Lines go out a
+ * One bulk sale: one payment, a status per line, polled every 2 s until every line is final. Lines go out a
  * few seconds apart (VTpass refuses the same biller too close together), so the list fills in as they land.
  */
 

@@ -27,7 +27,7 @@ import { useFundDrop } from "./use-fund-drop";
 import { LoadError } from "../load-error";
 
 /**
- * Start a drop (C13): what each person gets (airtime on any network, or one network's data plan), for how many
+ * Start a drop: what each person gets (airtime on any network, or one network's data plan), for how many
  * people, for how long, who may claim, and a title. Then one payment funds the whole pot in the escrow on QIE;
  * whatever nobody claims comes back when it ends.
  */

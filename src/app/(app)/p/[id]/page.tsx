@@ -6,7 +6,7 @@ import { formatNaira } from "@/lib/format";
 import { payLinkLines } from "@/lib/pay-link-copy";
 import { payLinkView } from "@/server/pay-links";
 
-/** A pay-for-me link (C16): the bill someone asked for, paid by whoever opens it. */
+/** A pay-for-me link: the bill someone asked for, paid by whoever opens it. */
 
 const valid = (id: string) => /^[A-Za-z0-9_-]{8,32}$/.test(id);
 

@@ -11,7 +11,7 @@ import { orderById } from "@/server/orders/transition";
 
 /**
  * PUT /api/orders/[id]/label: the agent's own note of who a sale was for ("Mama Ngozi"), set from the review sheet
- * as the payment goes out, or changed later (C10). Encrypted; only the signed-in agent who paid can set or read it.
+ * as the payment goes out, or changed later. Encrypted; only the signed-in agent who paid can set or read it.
  */
 
 const id = z.string().uuid();

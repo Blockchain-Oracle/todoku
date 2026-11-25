@@ -8,7 +8,7 @@ import { ABROAD_COUNTRIES, type AbroadCountryCode, isAbroadCountry } from "@/lib
 import { type FonbnkLeg, type FonbnkOrder, type FonbnkQuote, FonbnkError, fonbnk } from "./client";
 
 /**
- * Airtime outside Nigeria through Fonbnk (S14): Todoku spends its Fonbnk USD merchant balance and Fonbnk tops up the
+ * Airtime outside Nigeria through Fonbnk: Todoku spends its Fonbnk USD merchant balance and Fonbnk tops up the
  * phone. No crypto moves per order (the merchant-balance flow, docs: flow-examples/merchant-balance-to-fiat.md).
  */
 

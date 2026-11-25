@@ -1,5 +1,5 @@
 /**
- * Sets up the Telegram bot's profile (C15) from its token: name, about text, description, commands, menu button,
+ * Sets up the Telegram bot's profile from its token: name, about text, description, commands, menu button,
  * inline mode (pay links sent into any chat) and the profile photo. Safe to run again.
  *
  *   pnpm tsx --env-file=$HOME/.config/todoku/keys.env scripts/telegram-setup.ts [--skip-photo]

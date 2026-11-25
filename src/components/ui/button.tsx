@@ -22,7 +22,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        // Pill actions (Wise): 44px default, 48px for the one main action on a screen.
+        // Pill actions: 44px default, 48px for the one main action on a screen.
         default: "h-11 gap-2 px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
         // Small sizes keep their look but reach 44px under a finger: an invisible hit area around them.
         xs: "h-7 gap-1 px-3 text-xs pointer-coarse:after:absolute pointer-coarse:after:-inset-2 [&_svg:not([class*='size-'])]:size-3",

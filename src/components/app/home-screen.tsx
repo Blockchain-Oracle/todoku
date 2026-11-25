@@ -158,7 +158,7 @@ function PromiseNote() {
   );
 }
 
-/** Home → Rewards (C12, C21): what every bill earns, and inviting. */
+/** Home → Rewards: what every bill earns, and inviting. */
 function RewardsCard() {
   return (
     <Link
@@ -178,7 +178,7 @@ function RewardsCard() {
   );
 }
 
-/** Home → Drops (C13): airtime or data for a whole group, claimed with a signature. */
+/** Home → Drops: airtime or data for a whole group, claimed with a signature. */
 function DropCard() {
   return (
     <Link
@@ -197,7 +197,7 @@ function DropCard() {
   );
 }
 
-/** Home → Ask someone to pay (C16): a link for one bill, paid by anyone with QIE. */
+/** Home → Ask someone to pay: a link for one bill, paid by anyone with QIE. */
 function AskCard() {
   return (
     <Link
@@ -216,7 +216,7 @@ function AskCard() {
   );
 }
 
-/** Home → Sell for others (C10): shops and agents sell bills to customers who pay cash, at the agent price. */
+/** Home → Sell for others: shops and agents sell bills to customers who pay cash, at the agent price. */
 function SellCard() {
   return (
     <Link

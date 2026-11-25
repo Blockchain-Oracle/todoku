@@ -24,7 +24,7 @@ import { useConnectSheet } from "../connect-sheet";
 import { DropTicket, NETWORK_LOGO, NETWORK_NAME } from "./drop-parts";
 
 /**
- * Claim a drop (C13): the gift card, then your number and one signature. Signing costs nothing and moves nothing;
+ * Claim a drop: the gift card, then your number and one signature. Signing costs nothing and moves nothing;
  * it proves this wallet asked for airtime on this number. The order then runs like any other: held on QIE,
  * delivered, released, or back into the pot so you can try again.
  */

@@ -3,7 +3,7 @@
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 
-/** The MCP address to paste into an AI app (S15), with one-tap copy. */
+/** The MCP address to paste into an AI app, with one-tap copy. */
 export function CopyAddress({ address }: { address: string }) {
   const [copied, setCopied] = useState(false);
   return (

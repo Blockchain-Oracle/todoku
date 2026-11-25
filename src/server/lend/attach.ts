@@ -11,7 +11,7 @@ import { orders } from "@/server/db/schema";
 import { orderById } from "@/server/orders/transition";
 
 /**
- * "Paid with a loan" on the receipt (C11). The browser posts the QIELend borrow that funded a payment; it is only
+ * "Paid with a loan" on the receipt. The browser posts the QIELend borrow that funded a payment; it is only
  * recorded after the chain agrees: a successful call to QIELend's QUSDC market, a Borrow event for the order's
  * payer with no Failure beside it, mined in the hours before the order was priced. A borrow funds one paid payment
  * (a bulk sale's lines share it); one left on a price that was never paid (it expired in the wallet, or the payment

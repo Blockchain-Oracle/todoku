@@ -7,7 +7,7 @@ import { rateLimit } from "@/server/rate-limit";
 import { GuardError, QUOTE_ERROR_STATUS, QuoteError, createBulkQuote, errorLine } from "@/server/orders/service";
 
 /**
- * POST /api/quotes/bulk: an agent's bulk sale (C10). Every line is checked and verified, then priced and signed as
+ * POST /api/quotes/bulk: an agent's bulk sale. Every line is checked and verified, then priced and signed as
  * one quote: one payment for all of them, a status per line afterwards. A problem names its line.
  */
 

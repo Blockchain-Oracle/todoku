@@ -78,7 +78,7 @@ export const wallets = pgTable("wallets", {
   isPaidId: boolean("is_paid_id").notNull().default(false),
   verifiedUntil: timestamp("verified_until", { withTimezone: true }),
   identityCheckedAt: timestamp("identity_checked_at", { withTimezone: true }),
-  /** Who invited this wallet (C21): set once, on its first released order, never changed. */
+  /** Who invited this wallet: set once, on its first released order, never changed. */
   referrer: text("referrer"),
   referredAt: timestamp("referred_at", { withTimezone: true }),
   /** This wallet's own invite code (`/?ref=<code>`), made the first time it opens Rewards. */
@@ -137,7 +137,7 @@ export const orders = pgTable(
 
     asset: text("asset"),
     payTxHash: text("pay_tx_hash"),
-    /** Borrow to pay (C11): the QIELend borrow that funded this payment, and what it borrowed (micro-QUSDC). */
+    /** Borrow to pay: the QIELend borrow that funded this payment, and what it borrowed (micro-QUSDC). */
     loanTxHash: text("loan_tx_hash"),
     loanAmountQusdc: bigint("loan_amount_qusdc", { mode: "bigint" }),
     qieSpentWei: numeric("qie_spent_wei", { precision: 38, scale: 0 }),
@@ -147,7 +147,7 @@ export const orders = pgTable(
     settledAt: timestamp("settled_at", { withTimezone: true }),
     failureReason: text("failure_reason"),
 
-    /** Lines of one bulk sale share a batch: one quote, one payment, a status per line (C10). */
+    /** Lines of one bulk sale share a batch: one quote, one payment, a status per line. */
     batchId: uuid("batch_id"),
     /** The selling agent's wallet, on an agent sale (the payer). */
     agentId: text("agent_id"),
@@ -384,10 +384,10 @@ export const beneficiaries = pgTable(
   ],
 );
 
-// ── Agents (C10) ───────────────────────────────────────────────────────────────────────────────
+// ── Agents ───────────────────────────────────────────────────────────────────────────────
 
 /**
- * Drops (C13): someone funds a pot in the escrow, and people claim airtime or data from it with a signature. The
+ * Drops: someone funds a pot in the escrow, and people claim airtime or data from it with a signature. The
  * pot lives on chain (`TodokuEscrow.pots`); this row is what the chain doesn't know: the title, the rule, the
  * naira value of a claim, and how the claims went.
  */
@@ -546,7 +546,7 @@ export const rewardPayouts = pgTable("reward_payouts", {
   sentAt: timestamp("sent_at", { withTimezone: true }),
 });
 
-// ── Pay-for-me (C16) ───────────────────────────────────────────────────────────────────────────────
+// ── Pay-for-me ───────────────────────────────────────────────────────────────────────────────
 
 /**
  * Someone asks another person to pay one bill: `/p/<id>`. The bill was checked with the provider when the link was
@@ -586,7 +586,7 @@ export const payLinks = pgTable(
   (t) => [index("pay_links_requester_idx").on(t.requester, t.createdAt)],
 );
 
-// ── Telegram (C15) ─────────────────────────────────────────────────────────────────────────────────
+// ── Telegram ─────────────────────────────────────────────────────────────────────────────────
 
 /** Which chat hears about a wallet's orders. One chat per wallet; a chat may follow several wallets. */
 export const telegramLinks = pgTable(

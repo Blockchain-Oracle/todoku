@@ -16,7 +16,7 @@ import { OperatorLogo } from "./operator-logo";
 import type { ReviewRequest } from "./review-sheet";
 
 /**
- * Airtime abroad (S14): Kenya and Ghana through Fonbnk, on one screen: network, number, amount. Same look as the
+ * Airtime abroad: Kenya and Ghana through Fonbnk, on one screen: network, number, amount. Same look as the
  * Nigerian number step; the review sheet and the order page are the same ones, in shillings or cedis.
  */
 

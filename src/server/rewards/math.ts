@@ -1,7 +1,7 @@
 import { AGENT, REWARDS } from "@/config/constants";
 
 /**
- * Reward arithmetic (C12, C21, D10), kept pure so it can be tested and shown before payment. Every reward is a
+ * Reward arithmetic, kept pure so it can be tested and shown before payment. Every reward is a
  * share of what Todoku earns on the order, so the programme can never pay out more than an order makes.
  */
 
@@ -40,7 +40,7 @@ export function referralLocal(commission: number): number {
   return kobo(Math.min(commission * REWARDS.referralShare, REWARDS.perOrderMaxLocal));
 }
 
-/** A shop's share of an order placed through its storefront link (C10, D34). */
+/** A shop's share of an order placed through its storefront link. */
 export function shopLocal(commission: number): number {
   return kobo(Math.min(commission * AGENT.shopShare, REWARDS.perOrderMaxLocal));
 }

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { consentCall } from "@/server/oauth/consent";
 import { approveRequest } from "@/server/oauth/grants";
 
-/** POST /api/oauth/authorize/approve: the signed message becomes a one-time code for the app (S13b). */
+/** POST /api/oauth/authorize/approve: the signed message becomes a one-time code for the app. */
 export async function POST(request: Request) {
   await connection();
   const call = await consentCall(request, z.object({ signature: z.string().regex(/^0x[0-9a-fA-F]+$/) }));

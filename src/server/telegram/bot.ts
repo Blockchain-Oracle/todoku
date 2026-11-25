@@ -21,7 +21,7 @@ import { consumeLinkCode, unlinkChat, unlinkWallet, walletsForChat } from "./lin
 import { remindLater } from "./notices";
 
 /**
- * The Todoku bot (C15), polled by the worker (one poller per token). It never holds money: every payment happens in
+ * The Todoku bot, polled by the worker (one poller per token). It never holds money: every payment happens in
  * the web app with the payer's wallet. What it does:
  * - `/start <code>` links the chat to the wallet that made the code on the website; plain `/start` says what it is.
  * - `/orders` the latest orders, `/pay` and `/ask` open the right screen, `/settings` disconnects wallets.
@@ -237,7 +237,7 @@ function registerHandlers(bot: Bot): void {
       .catch(() => undefined);
   });
 
-  // Inline mode: "@bot" in any chat offers the pay links you made, as cards with a Pay button (C16).
+  // Inline mode: "@bot" in any chat offers the pay links you made, as cards with a Pay button.
   bot.on("inline_query", async (ctx) => {
     const wallets = await walletsForChat(ctx.from.id);
     if (wallets.length === 0) {

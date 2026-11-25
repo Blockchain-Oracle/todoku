@@ -55,7 +55,7 @@ export function AmountStep({
   note?: ReactNode;
 }) {
   const desktop = useIsDesktop();
-  // Asking someone else to pay (C16): the next screen makes a link, not a payment.
+  // Asking someone else to pay: the next screen makes a link, not a payment.
   const ask = useAskMode();
   const prices = useQuery(pricesQuery());
   const field = useRef<HTMLInputElement>(null);

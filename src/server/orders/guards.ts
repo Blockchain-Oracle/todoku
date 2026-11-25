@@ -142,7 +142,7 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
         eq(orders.payer, payer),
         gte(orders.createdAt, since),
         sql`${orders.status} not in ('quoted', 'expired')`,
-        // Drop claims are paid from a pot the funder already paid into (C13): they aren't new spending.
+        // Drop claims are paid from a pot the funder already paid into: they aren't new spending.
         sql`${orders.surface} <> 'drop'`,
       ),
     );
@@ -203,7 +203,7 @@ export async function assertNotDuplicate(input: {
 }
 
 /**
- * Gifts to the demo line (C22) all go to one number, so the per-recipient in-flight rule would let only one visitor
+ * Gifts to the demo line all go to one number, so the per-recipient in-flight rule would let only one visitor
  * gift at a time. Each gift is its own paid order: the rule becomes one open gift per payer. Dispatches to the line
  * are still spaced (same-biller gap) and a VTpass 019 is retried, so concurrent gifts settle on their own.
  */

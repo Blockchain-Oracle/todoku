@@ -29,7 +29,7 @@ export async function expireQuotes(): Promise<number> {
       and(
         inArray(orders.status, ["quoted", "awaiting_payment"]),
         lt(orders.quoteExpiresAt, cutoff),
-        // A drop claim whose claimFromPot is signed or on its way is about to be held: let it land (C13).
+        // A drop claim whose claimFromPot is signed or on its way is about to be held: let it land.
         sql`not exists (select 1 from chain_txs t where t.purpose = 'claim_from_pot' and t.ref_id = ${orders.id}::text and t.status in ('signed', 'broadcast'))`,
       ),
     )
@@ -90,7 +90,7 @@ export async function sweep(): Promise<Record<string, number>> {
 }
 
 export async function refreshRates(): Promise<void> {
-  // Naira first; Kenya/Ghana/South Africa join when the Fonbnk route is switched on (S14).
+  // Naira first; Kenya/Ghana/South Africa join when the Fonbnk route is switched on.
   await refreshRate("NGN");
   // A QIE price sample a minute: rewards are priced from the median, which a brief pool move can't shift.
   await sampleQiePrice().catch((error) => console.warn("[rates] QIE price sample failed", error instanceof Error ? error.message : error));
@@ -124,7 +124,7 @@ export async function refreshFloat(): Promise<number | null> {
   return balance;
 }
 
-/** The Fonbnk float (S14): Todoku's USD merchant balance, which pays for airtime abroad. */
+/** The Fonbnk float: Todoku's USD merchant balance, which pays for airtime abroad. */
 export async function refreshFonbnkFloat(): Promise<number | null> {
   if (!isFonbnkConfigured()) return null;
   const usd = await merchantBalanceUsd();
@@ -167,7 +167,7 @@ export async function checkSolvency(): Promise<{ balance: bigint; liabilities: b
     .select({ total: sql<string>`coalesce(sum(${orders.amountQusdc}), 0)::text` })
     .from(orders)
     .where(and(eq(orders.escrowAddress, escrow.toLowerCase()), inArray(orders.status, [...ESCROWED_STATUSES])));
-  // Drop pots are liabilities too (C13): what each live pot still holds, read from the pot itself.
+  // Drop pots are liabilities too: what each live pot still holds, read from the pot itself.
   const pots = await db()
     .select({ potId: drops.potId })
     .from(drops)

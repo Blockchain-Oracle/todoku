@@ -9,7 +9,7 @@ import { clientIp, rateLimit } from "@/server/rate-limit";
 import { dropFailure } from "@/server/drops/http";
 
 /**
- * /api/drops/[id]/claim (C13). POST claims with a signature from the claimer's wallet (no session, no gas): the
+ * /api/drops/[id]/claim. POST claims with a signature from the claimer's wallet (no session, no gas): the
  * server checks it, the rules and the pot, then the operator takes one claim's worth out of the pot. GET tells a
  * wallet whether it already has a claim on this drop (so the page shows it instead of the form).
  */

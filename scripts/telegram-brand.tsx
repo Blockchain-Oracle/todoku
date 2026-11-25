@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- next/og renders plain img */
 /**
- * Renders the Telegram bot's pictures (C15) in Todoku's receipt style, into public/brand/:
+ * Renders the Telegram bot's pictures in Todoku's receipt style, into public/brand/:
  * - telegram-avatar.png: the profile photo (ink, a paper "t" and the orange dot; Telegram crops it to a circle).
  * - telegram-intro.png: the picture above "What can this bot do?" in an empty chat (set in BotFather).
  * Run: pnpm tsx scripts/telegram-brand.tsx   (then scripts/telegram-setup.ts uploads the avatar)

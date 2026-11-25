@@ -44,7 +44,7 @@ import { SignInCard } from "../sign-in-card";
 import { Field, SalesChart, SaleRow, ShopSettingsSheet } from "./agent-parts";
 
 /**
- * Sell for others (C10). Not an agent yet: what it takes (a verified QIE ID or a paid .qie name) and a short
+ * Sell for others. Not an agent yet: what it takes (a verified QIE ID or a paid .qie name) and a short
  * application. An agent: the shop, New sale and Bulk sale, what the wallet can still sell, today by Lagos day, the
  * last two weeks, recent sales, CSV, and the storefront link: figures first, then the chart and the tables.
  */
@@ -464,7 +464,7 @@ function RecentSales({ data }: { data: AgentDashboard }) {
 }
 
 /**
- * Sales as CSV for a Lagos-date range (C10). A plain link: the browser downloads it with the session cookie. The
+ * Sales as CSV for a Lagos-date range. A plain link: the browser downloads it with the session cookie. The
  * dates come from the server's own Lagos days, so a phone with a wrong clock still asks for the right ones.
  */
 function ExportCard({ days }: { days: AgentDashboard["days"] }) {

@@ -30,7 +30,7 @@ import { SignInCard } from "../sign-in-card";
 import { ConnectPrompt } from "./agent-parts";
 
 /**
- * Bulk sale (C10): up to `LIMITS.maxBulkLines` phone numbers, each with airtime or a data plan and the agent's
+ * Bulk sale: up to `LIMITS.maxBulkLines` phone numbers, each with airtime or a data plan and the agent's
  * note, paid in one go at the agent price. Each number becomes its own order with its own status and receipt.
  * Numbers can be typed one by one or pasted as a list ("0803…, 500, Mama Ngozi").
  */

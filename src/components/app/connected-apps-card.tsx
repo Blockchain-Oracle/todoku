@@ -14,7 +14,7 @@ import { connectedAppsQuery } from "@/lib/query-keys";
 import { SignInCard } from "./sign-in-card";
 
 /**
- * AI apps (S13b): the Todoku address to add to Claude, ChatGPT or Codex, and the apps already connected to this wallet,
+ * AI apps: the Todoku address to add to Claude, ChatGPT or Codex, and the apps already connected to this wallet,
  * each with Disconnect (its sign-in ends at once). Row layout follows the Telegram card's integration row.
  */
 

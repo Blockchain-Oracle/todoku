@@ -25,7 +25,7 @@ import { SignInCard } from "./sign-in-card";
 import { LoadError } from "./load-error";
 
 /**
- * Rewards (C12, C21): QIE back on every delivered bill, the rate your QIE ID earns and how to raise it, and an
+ * Rewards: QIE back on every delivered bill, the rate your QIE ID earns and how to raise it, and an
  * invite link: the total, then where it comes from, then the upgrade card; the link with Copy and Share, then what
  * each side gets.
  */

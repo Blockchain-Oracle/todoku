@@ -19,7 +19,7 @@ const SOLD = new Set(["delivered", "released"]);
 const RETURNED = new Set(["refunded", "reclaimed"]);
 
 /**
- * An agent's sale on its order page (C10), for the agent only: who it was for (their private note, editable),
+ * An agent's sale on its order page, for the agent only: who it was for (their private note, editable),
  * the agent price, Print, and the rest of the bulk sale it belongs to.
  */
 export function SaleCard({ view }: { view: OrderView }) {

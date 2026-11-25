@@ -7,7 +7,7 @@ import { sessionAddress } from "@/server/auth/session";
 import { rateLimit } from "@/server/rate-limit";
 
 /**
- * /api/agent (C10), signed in: GET where the wallet stands (qualification and, once an agent, its profile);
+ * /api/agent, signed in: GET where the wallet stands (qualification and, once an agent, its profile);
  * POST applies (or updates the application); PATCH edits the storefront and printer settings.
  */
 

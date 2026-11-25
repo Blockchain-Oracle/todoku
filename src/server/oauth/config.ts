@@ -4,7 +4,7 @@ import { OAUTH } from "@/config/constants";
 import { clientEnv } from "@/config/env";
 
 /**
- * Agent sign-in (S13b): Todoku is its own OAuth authorization server for its MCP endpoint. The wallet is the login: one
+ * Agent sign-in: Todoku is its own OAuth authorization server for its MCP endpoint. The wallet is the login: one
  * signed message on Todoku's page. Everything is built from NEXT_PUBLIC_APP_URL, never from request headers.
  */
 

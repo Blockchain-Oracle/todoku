@@ -5,7 +5,7 @@ import { loanPlan } from "@/server/lend";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 /**
- * GET /api/loan?address=0x…&need=<micro-QUSDC> (C11): what borrowing the bill's QUSDC on QIELend would take for this
+ * GET /api/loan?address=0x…&need=<micro-QUSDC>: what borrowing the bill's QUSDC on QIELend would take for this
  * wallet: the market (price and its age, collateral factor, rate, pool), the steps still to sign, the health after
  * borrowing, and anything that stops it. Read-only and public chain data, so no session; the browser asks again
  * after every step it signs.

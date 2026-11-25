@@ -1,6 +1,6 @@
 import type { PayLinkView } from "@/server/pay-links";
 
-/** A pay link's two lines (C16): who it's for (the verified name, or the number's last digits) and what it buys. */
+/** A pay link's two lines: who it's for (the verified name, or the number's last digits) and what it buys. */
 export function payLinkLines(view: PayLinkView): { title: string; subtitle: string } {
   const { service, recipientLast4, holderMasked, planName } = view;
   const number = recipientLast4 ? `•••• ${recipientLast4}` : "";

@@ -30,7 +30,7 @@ import { cardFromOrder, cardFromPayLink, cardText } from "./card";
 import { BILL_CARD_HTML } from "./generated/bill-card-html";
 
 /**
- * The agent endpoint (C17): Todoku as an MCP server, so an AI agent can pay a Nigerian bill for someone. It never
+ * The agent endpoint: Todoku as an MCP server, so an AI agent can pay a Nigerian bill for someone. It never
  * holds keys or money: a quote comes back as a pay link a person opens (`/p/<id>`), or, when the agent names the
  * wallet that will pay, as the unsigned transaction(s) for that wallet to sign. Every rule a payment on the website
  * meets applies here too (verification, caps, kill switches, including `surface:mcp`).

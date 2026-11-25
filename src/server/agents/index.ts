@@ -438,7 +438,7 @@ export async function agentDashboard(state: AgentState): Promise<AgentDashboard>
   };
 }
 
-/** One bulk sale: every line with its own status (C10). Only the agent who paid reads it. */
+/** One bulk sale: every line with its own status. Only the agent who paid reads it. */
 export async function batchSales(wallet: string, batchId: string): Promise<SaleItem[] | null> {
   const rows = await db()
     .select()
@@ -534,7 +534,7 @@ export interface Storefront {
   offers: string[];
   stats: { delivered: number; successRate: number | null; medianSeconds: number | null };
   since: string;
-  /** The shop's invite (C21): a brand-new wallet that arrives through the storefront counts as its referral. */
+  /** The shop's invite: a brand-new wallet that arrives through the storefront counts as its referral. */
   invite: string;
 }
 

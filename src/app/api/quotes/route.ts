@@ -23,15 +23,15 @@ const body = z.object({
   contactPhone: z.string().max(20).optional(),
   asset: z.enum(["QIE", "QUSDC"]),
   confirmRepeat: z.boolean().optional(),
-  /** Try it from anywhere (C22): gift to the server's demo line; serviceId and recipient are ignored. */
+  /** Try it from anywhere: gift to the server's demo line; serviceId and recipient are ignored. */
   demoLine: z.boolean().optional(),
-  /** Paying someone's pay-for-me link (C16): the bill comes from the link; serviceId and recipient are ignored. */
+  /** Paying someone's pay-for-me link: the bill comes from the link; serviceId and recipient are ignored. */
   payLink: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/).optional(),
-  /** The invite link the payer arrived with (C21). */
+  /** The invite link the payer arrived with. */
   ref: z.string().max(64).optional(),
-  /** The storefront the payer came through (C10). */
+  /** The storefront the payer came through. */
   shop: z.string().max(64).optional(),
-  /** An agent's sale at the agent price, with the agent's own note of who it is for (C10). */
+  /** An agent's sale at the agent price, with the agent's own note of who it is for. */
   sale: z.boolean().optional(),
   customerLabel: z.string().max(80).optional(),
 });

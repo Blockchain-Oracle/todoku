@@ -4,7 +4,7 @@ import { enqueueTelegramNotify, enqueueTelegramOps } from "@/server/jobs/queues"
 import type { OrderRow } from "./transition";
 
 /**
- * What follows an order's move, outside its transaction: Telegram notices for whoever follows the order (C15) and
+ * What follows an order's move, outside its transaction: Telegram notices for whoever follows the order and
  * alerts for operators. Queued a few seconds late so the job reads the committed state; never fails the move.
  */
 

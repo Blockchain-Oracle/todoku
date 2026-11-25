@@ -7,7 +7,7 @@ import { publicClient } from "@/server/chain/client";
 import { activeNetwork } from "@/server/chain/network";
 
 /**
- * Borrow to pay (C11): what it takes for a wallet to borrow the QUSDC a bill needs on QIELend, keeping its QIE.
+ * Borrow to pay: what it takes for a wallet to borrow the QUSDC a bill needs on QIELend, keeping its QIE.
  *
  * QIELend can't borrow on someone's behalf, so the payer signs every step from their own wallet: wrap QIE, approve,
  * supply it, enable it as collateral, borrow. This works out which of those are still needed (a returning borrower

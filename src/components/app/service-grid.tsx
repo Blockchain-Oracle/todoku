@@ -36,7 +36,7 @@ function logos(kind: ServiceKind): string[] {
 }
 
 /**
- * `sale`: an agent's New sale (C10): the same tiles, each opening its pay screen in sale mode. A shop's storefront
+ * `sale`: an agent's New sale: the same tiles, each opening its pay screen in sale mode. A shop's storefront
  * passes the kinds it sells (`only`), its attribution `query`, and `closed` while the shop isn't selling.
  */
 export function ServiceGrid({

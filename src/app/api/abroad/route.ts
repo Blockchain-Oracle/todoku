@@ -5,7 +5,7 @@ import { airtimeLimits } from "@/server/providers/fonbnk/airtime";
 import { abroadCountries, fonbnkOpen } from "@/server/providers/fonbnk/open";
 
 /**
- * GET /api/abroad                       is airtime abroad open (S14), and which countries and carriers
+ * GET /api/abroad                       is airtime abroad open, and which countries and carriers
  * GET /api/abroad?serviceId=ke-airtime-… that carrier's live limits (smallest, largest, step) from Fonbnk
  */
 export async function GET(request: Request) {

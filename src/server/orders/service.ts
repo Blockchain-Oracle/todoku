@@ -58,7 +58,7 @@ export interface QuoteLine {
   quantity?: number;
   /** Phone VTpass records for the order (defaults to the recipient for phone services). */
   contactPhone?: string;
-  /** Agent sales: the agent's own note of who it was for (C10). Private to the agent. */
+  /** Agent sales: the agent's own note of who it was for. Private to the agent. */
   customerLabel?: string;
   confirmRepeat?: boolean;
 }
@@ -66,13 +66,13 @@ export interface QuoteLine {
 export interface QuoteRequest extends QuoteLine {
   payer: string;
   asset: PayAsset;
-  /** `demo_line`: a gift to the Todoku demo line (C22); the server fills in the service, number and amount. */
+  /** `demo_line`: a gift to the Todoku demo line; the server fills in the service, number and amount. */
   surface: Surface;
-  /** The invite link the payer arrived with (`?ref=`), a code or a `.qie` name (C21). */
+  /** The invite link the payer arrived with (`?ref=`), a code or a `.qie` name. */
   ref?: string;
   /** The storefront the payer came through (`/a/<handle>`, C10). */
   shop?: string;
-  /** `pay_link`: paying someone's pay-for-me link (C16); the server fills in the bill from the link. */
+  /** `pay_link`: paying someone's pay-for-me link; the server fills in the bill from the link. */
   payLinkId?: string;
 }
 
@@ -165,9 +165,9 @@ export interface QuoteResult {
   holderMasked: string | null;
   planName: string | null;
   rate: { localPerUsd: number; source: string };
-  /** QIE back after delivery (C12): the estimate at today's price, with the QIE ID multiplier applied. */
+  /** QIE back after delivery: the estimate at today's price, with the QIE ID multiplier applied. */
   cashback: { local: number; qieWei: string | null; multiplier: number; tier: Tier } | null;
-  /** An agent sale: the agent price (C10). */
+  /** An agent sale: the agent price. */
   agent: AgentTerms | null;
   /** Placed through a shop's storefront link. */
   viaShop: { shopName: string } | null;
@@ -359,7 +359,7 @@ export async function prepareLine(line: QuoteLine, ctx: { surface: Surface; asse
   };
 }
 
-/** Airtime outside Nigeria (S14): an international number, and an amount inside Fonbnk's live limits for the carrier. */
+/** Airtime outside Nigeria: an international number, and an amount inside Fonbnk's live limits for the carrier. */
 async function prepareFonbnkLine(
   service: ServiceEntry,
   line: QuoteLine,
@@ -399,7 +399,7 @@ async function prepareFonbnkLine(
   };
 }
 
-/** The agent price needs an agent who may sell right now (C10, D32). */
+/** The agent price needs an agent who may sell right now. */
 async function sellingAgent(payer: Address): Promise<AgentTerms> {
   const state = await agentState(payer);
   if (!state?.selling) {
@@ -455,7 +455,7 @@ async function quoteLines(input: {
   // ── Price ───────────────────────────────────────────────────────────────────────────────────────
   let rate;
   if (lines[0].service.provider === "fonbnk") {
-    // Airtime abroad (S14) is priced from Fonbnk's own quote: what Todoku's balance pays, Fonbnk's fee included.
+    // Airtime abroad is priced from Fonbnk's own quote: what Todoku's balance pays, Fonbnk's fee included.
     if (lines.length > 1) throw new QuoteError("bad_request", "Buy airtime abroad one number at a time");
     try {
       const cost = await airtimeCost(lines[0].service, lines[0].amountLocal);
@@ -578,7 +578,7 @@ async function quoteLines(input: {
 
   const ids = await db().transaction(async (tx) => {
     if (input.payLinkId) {
-      // A pay link is paid by one person (C16): while someone else holds a live price for it or their payment is on
+      // A pay link is paid by one person: while someone else holds a live price for it or their payment is on
       // its way, nobody else gets one. The row lock makes two payers at the same instant take turns.
       const [link] = await tx
         .select({ expiresAt: payLinks.expiresAt })
@@ -609,7 +609,7 @@ async function quoteLines(input: {
       const terms = {
         rate: { localPerUsd: rate.localPerUsd, marginBps: rate.marginBps, source: rate.source },
         limits: { verified: identity.verified },
-        // Rewards (C12, C21): the tier is fixed now so the preview and the payout agree; the invite is checked again
+        // Rewards: the tier is fixed now so the preview and the payout agree; the invite is checked again
         // on release (only a new wallet's first order can record it).
         ...(agent ? {} : { rewards: { multiplier: tier.multiplier, tier: tier.tier }, ref }),
         ...(agent ? { agent: { share: AGENT.discountShare, discountLocal: s.discountLocal, shopName: agent.shopName } } : {}),
@@ -711,7 +711,7 @@ async function quoteLines(input: {
 /** Orders that count as a pay link being paid: paid and not given back. */
 const PAID_LINK_STATUSES_EXCLUDED = ["quoted", "awaiting_payment", "expired", "refunded", "reclaimed"];
 
-/** A pay-for-me link's bill as a quote line (C16), refused once the link has expired or someone has paid it. */
+/** A pay-for-me link's bill as a quote line, refused once the link has expired or someone has paid it. */
 export async function payLinkLine(id: string): Promise<QuoteLine> {
   const [link] = await db().select().from(payLinks).where(eq(payLinks.id, id)).limit(1);
   if (!link) throw new QuoteError("link_closed", "This pay link doesn’t exist");
@@ -775,7 +775,7 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
 }
 
 /**
- * An agent's bulk sale (C10): up to `LIMITS.maxBulkLines` lines, one payment. Each line is checked and verified on
+ * An agent's bulk sale: up to `LIMITS.maxBulkLines` lines, one payment. Each line is checked and verified on
  * its own (a failure names its line); prices, caps and the float are checked for the whole sale.
  */
 export async function createBulkQuote(request: BulkQuoteRequest): Promise<BulkQuoteResult> {

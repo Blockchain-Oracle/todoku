@@ -48,7 +48,7 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
   const [manual, setManual] = useState<NgNetwork | null>(null);
   const [amount, setAmount] = useState("");
   const [review, setReview] = useState<ReviewRequest | null>(null);
-  // Airtime abroad (S14): Kenya and Ghana, once Fonbnk is open on this deployment.
+  // Airtime abroad: Kenya and Ghana, once Fonbnk is open on this deployment.
   const [country, setCountry] = useState<"NG" | "KE" | "GH">("NG");
   const abroad = useQuery({ ...abroadQuery(), enabled: kind === "airtime" });
   const abroadCountries = abroad.data?.open ? abroad.data.countries : [];
@@ -68,7 +68,7 @@ export function PayFlow({ kind }: { kind: PhoneKind }) {
   };
 
   const openReview = (request: ReviewRequest) => {
-    // Asking someone else to pay (C16) needs no wallet.
+    // Asking someone else to pay needs no wallet.
     if (isAskMode()) {
       setReview({ ...request, ask: true });
       return;

@@ -6,7 +6,7 @@ import { type TelegramStatus, botUsername, telegramConfigured } from "@/server/t
 import { createLinkCode, linkFor, unlinkWallet } from "@/server/telegram/links";
 
 /**
- * /api/telegram (C15), for the signed-in wallet. GET: is the bot set up, and is this wallet connected (to whom).
+ * /api/telegram, for the signed-in wallet. GET: is the bot set up, and is this wallet connected (to whom).
  * POST: a one-time connect link (`t.me/<bot>?start=<code>`). DELETE: disconnect.
  */
 

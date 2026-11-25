@@ -23,10 +23,10 @@ import { appLink, html, publicAppUrl, telegramApi } from "./api";
 import { chatsFor, linkFor, unlinkChat } from "./links";
 
 /**
- * What Todoku says on Telegram (C15): one message per moment that matters, the amount and the service on the first
+ * What Todoku says on Telegram: one message per moment that matters, the amount and the service on the first
  * line, one emoji as the status mark, the action as a button.
  *
- * - Delivered and refunded notices to the wallet that paid; "paid" to whoever asked with a pay link (C16).
+ * - Delivered and refunded notices to the wallet that paid; "paid" to whoever asked with a pay link.
  * - A delivered notice is the receipt card itself (the public receipt's preview image) when the site is public.
  * - TV bouquets and data plans get a reminder before they run out; anything else can be reminded on request.
  * - Operators get needs-review, late-delivery, ticket and low-float alerts.
@@ -200,7 +200,7 @@ async function planReminders(order: OrderRow, wallet: string): Promise<boolean> 
   return true;
 }
 
-/** The pay link's cards in Telegram chats turn to "Paid" (C16). */
+/** The pay link's cards in Telegram chats turn to "Paid". */
 async function markCardsPaid(order: OrderRow, view: OrderView, by: string): Promise<void> {
   const api = telegramApi();
   if (!api || !order.payLinkId) return;
@@ -244,7 +244,7 @@ export async function notifyOrder(orderId: string, status: string): Promise<{ se
     }
   }
 
-  // Whoever asked for it with a pay link hears who paid (C16).
+  // Whoever asked for it with a pay link hears who paid.
   if (order.payLinkId && order.status === "released") {
     const [link] = await db().select({ requester: payLinks.requester }).from(payLinks).where(eq(payLinks.id, order.payLinkId)).limit(1);
     const by = await payerName(order.payer);
