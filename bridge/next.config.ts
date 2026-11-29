@@ -1,0 +1,31 @@
+import path from "node:path";
+
+import type { NextConfig } from "next";
+
+/**
+ * Todoku Bridge lives in todoku/bridge/. Next's root finder would otherwise climb to Todoku's own
+ * pnpm-workspace.yaml one folder up, so both roots are pinned to this folder: the standalone server lands at
+ * .next/standalone/server.js locally and in Docker alike, and no import resolves from Todoku's node_modules.
+ */
+const root = path.resolve(__dirname);
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: root,
+  // Never write AGENTS.md (agent guidance lives outside the repo).
+  agentRules: false,
+  cacheComponents: true,
+  partialPrefetching: true,
+  serverExternalPackages: ["pg-boss"],
+  turbopack: {
+    root,
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;

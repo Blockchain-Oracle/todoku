@@ -25,6 +25,30 @@ jobs:
           NEXT_PUBLIC_APP_URL: http://localhost:3010
       - run: pnpm build:worker
 
+  bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: bridge/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: bridge/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test --passWithNoTests
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3020
+      - run: pnpm build:worker
+
   contracts:
     runs-on: ubuntu-latest
     steps:

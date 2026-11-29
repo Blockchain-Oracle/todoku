@@ -1,0 +1,10 @@
+# Its own workspace root, so pnpm never treats this app as part of Todoku's (one folder up).
+allowBuilds:
+  esbuild: true
+  sharp: false
+  unrs-resolver: false
+minimumReleaseAgeExclude:
+  - viem@2.58.2
+overrides:
+  # One query-core for wagmi and React Query (same pin as Todoku).
+  '@tanstack/query-core': 5.107.1
