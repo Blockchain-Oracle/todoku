@@ -54,3 +54,4 @@ contracts/broadcast/*/1983
 
 # the bundled MCP Apps card (scripts/build-widget.mjs)
 /src/mcp/generated/
+/src/server/mcp/generated/
