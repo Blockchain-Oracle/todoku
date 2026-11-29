@@ -5,20 +5,20 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
-import { useSwitchChain } from "wagmi";
 
 import { useConnection } from "@/hooks/use-connection";
 import { useTestMode } from "@/hooks/use-test-mode";
 import { Wordmark } from "@/components/site/wordmark";
 import { Button } from "@/components/ui/button";
-import { appChain, isTestnet } from "@/lib/network";
+import { isTestnet } from "@/lib/network";
 import { cn } from "@/lib/utils";
 
 import { ConnectSheetProvider, useConnectSheet } from "./connect-sheet";
 import { AddressAvatar, IdentityBadges, IdentityName } from "./identity";
 
 /**
- * The app frame: header (wordmark, network chip, wallet), the wrong-network banner, the page, and the tabs.
+ * The app frame: header (wordmark, mode chip, the signed-in wallet), the page, and the tabs. The wallet moves to QIE
+ * on its own when it signs (use-tx-flow.ts), so there is no network banner.
  * Phones get a floating tab bar under the thumb; on desktop the tabs move into the header as one pill group.
  */
 
@@ -50,7 +50,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     <ConnectSheetProvider>
       <div className="flex min-h-dvh w-full flex-col">
         <Header />
-        <NetworkBanner />
         {/* Pages sit in a phone-width column by default; a page whose root carries data-wide (Home, the agent
             dashboard) spreads across the desktop frame instead. */}
         {/* :where() keeps the default at zero specificity, so a page's own narrower width (receipts, storefronts) wins. */}
@@ -155,28 +154,8 @@ function WalletButton() {
   }
   return (
     <Button size="sm" onClick={open} disabled={status === "connecting" || status === "reconnecting"}>
-      {status === "connecting" || status === "reconnecting" ? "Connecting…" : "Connect"}
+      {status === "connecting" || status === "reconnecting" ? "Signing in…" : "Sign in"}
     </Button>
-  );
-}
-
-function NetworkBanner() {
-  const { status, chainId } = useConnection();
-  const { switchChain, isPending, error } = useSwitchChain();
-  if (status !== "connected" || chainId === appChain.id) return null;
-
-  const hiddenTestnet = isTestnet && error && (error as { code?: number }).code === 4902;
-  return (
-    <div className="mx-auto mb-2 flex w-[calc(100%-2rem)] max-w-2xl flex-wrap items-center gap-3 rounded-2xl bg-warning px-4 py-3 text-sm text-warning-foreground print:hidden">
-      <span className="flex-1 font-medium">
-        {hiddenTestnet
-          ? "Turn on testnets in QIE Wallet settings, then switch."
-          : `Your wallet is on another network. Todoku runs on ${appChain.name}.`}
-      </span>
-      <Button size="sm" onClick={() => switchChain({ chainId: appChain.id })} disabled={isPending}>
-        {isPending ? "Switching…" : `Switch to ${isTestnet ? "QIE Testnet" : "QIE"}`}
-      </Button>
-    </div>
   );
 }
 

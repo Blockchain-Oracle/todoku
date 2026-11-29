@@ -265,7 +265,7 @@ function Consent({ request }: { request: ConnectRequest }) {
           </Button>
         ) : (
           <Button className="sm:flex-1" onClick={connectSheet.open}>
-            Connect wallet
+            Sign in
           </Button>
         )}
       </div>

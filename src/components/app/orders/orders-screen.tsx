@@ -71,9 +71,9 @@ export function OrdersScreen() {
 
       {status !== "connected" || !address ? (
         <section className="rounded-3xl bg-wash p-5">
-          <p className="font-semibold">Connect your wallet to see your orders</p>
+          <p className="font-semibold">Sign in to see your orders</p>
           <Button className="mt-4" onClick={open}>
-            Connect wallet
+            Sign in
           </Button>
         </section>
       ) : session.loading ? (

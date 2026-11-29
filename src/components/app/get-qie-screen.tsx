@@ -58,10 +58,10 @@ export function GetQieScreen() {
 
       {status !== "connected" || !address ? (
         <section className="rounded-3xl bg-wash p-5">
-          <p className="font-semibold">Connect first</p>
+          <p className="font-semibold">Sign in first</p>
           <p className="mt-1 text-sm text-muted-foreground">We’ll show your address and what you can claim.</p>
           <Button className="mt-4" onClick={open}>
-            Connect wallet
+            Sign in
           </Button>
         </section>
       ) : (

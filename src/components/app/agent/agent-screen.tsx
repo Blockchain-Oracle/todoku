@@ -68,7 +68,7 @@ export function AgentScreen() {
         <section className="space-y-3 rounded-[28px] bg-butter p-5">
           <p className="font-semibold">Connect to open your shop</p>
           <p className="text-sm text-muted-foreground">Agents sell to customers who pay cash, and keep part of what Todoku earns.</p>
-          <Button onClick={open}>Connect wallet</Button>
+          <Button onClick={open}>Sign in</Button>
         </section>
       ) : !session.signedIn || agent.error instanceof SignedOutError ? (
         <SignInCard title="Sign in to sell" body="Your shop, sales and customers stay private to your wallet." />

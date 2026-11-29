@@ -78,6 +78,8 @@ const serverSchema = z.object({
   // Telegram (add-on 7).
   TELEGRAM_BOT_TOKEN: optionalSecret,
   TELEGRAM_OPS_CHAT_ID: z.string().optional(),
+  /** Privy (passkey wallets and wallet sign-in): the app secret verifies identity tokens on the server. */
+  PRIVY_APP_SECRET: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;
@@ -103,6 +105,8 @@ const clientSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_TELEGRAM_BOT: z.string().optional(),
   NEXT_PUBLIC_REOWN_PROJECT_ID: z.string().optional(),
+  /** Privy app id: passkey accounts and every wallet sign in through it (S1, 29 Nov). */
+  NEXT_PUBLIC_PRIVY_APP_ID: z.string().optional(),
   NEXT_PUBLIC_ESCROW_ADDRESS: address.optional(),
   NEXT_PUBLIC_QUSDC_ADDRESS: address.optional(),
   NEXT_PUBLIC_QIE_NETWORK: z.enum(["mainnet", "testnet"]).default("mainnet"),
@@ -114,7 +118,8 @@ export const clientEnv = clientSchema.parse({
   NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   NEXT_PUBLIC_TELEGRAM_BOT: process.env.NEXT_PUBLIC_TELEGRAM_BOT,
-  NEXT_PUBLIC_REOWN_PROJECT_ID: process.env.NEXT_PUBLIC_REOWN_PROJECT_ID,
+  NEXT_PUBLIC_REOWN_PROJECT_ID: process.env.NEXT_PUBLIC_REOWN_PROJECT_ID || undefined,
+  NEXT_PUBLIC_PRIVY_APP_ID: process.env.NEXT_PUBLIC_PRIVY_APP_ID || undefined,
   NEXT_PUBLIC_ESCROW_ADDRESS: process.env.NEXT_PUBLIC_ESCROW_ADDRESS || undefined,
   NEXT_PUBLIC_QUSDC_ADDRESS: process.env.NEXT_PUBLIC_QUSDC_ADDRESS || undefined,
   NEXT_PUBLIC_QIE_NETWORK: process.env.NEXT_PUBLIC_QIE_NETWORK || undefined,

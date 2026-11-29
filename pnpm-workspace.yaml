@@ -1,4 +1,6 @@
 allowBuilds:
+  # AppKit's postinstall is a version check (pulled in by WalletConnect under Privy); not needed (same call as the bridge).
+  '@reown/appkit': false
   esbuild: true
   sharp: false
   unrs-resolver: false
@@ -7,3 +9,8 @@ minimumReleaseAgeExclude:
 overrides:
   # One query-core for wagmi and React Query, and one that has passed pnpm's release-age delay.
   '@tanstack/query-core': 5.107.1
+  # Base Account (under WalletConnect, under Privy) takes @coinbase/cdp-sdk ^1.0.0; 1.53+ statically imports the optional
+  # @x402/* packages, which Turbopack can't build without. 1.52.0 is the last release without them (the bridge, Hashi).
+  '@coinbase/cdp-sdk': 1.52.0
+  # One viem for the app, wagmi and Privy (Privy pins 2.57.17 as a dependency; two copies break `instanceof BaseError`).
+  viem: 2.58.2

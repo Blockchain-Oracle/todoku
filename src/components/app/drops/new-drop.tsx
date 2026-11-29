@@ -398,7 +398,7 @@ export function NewDrop() {
 
       {status !== "connected" ? (
         <Button size="lg" className="w-full" onClick={open}>
-          Connect wallet
+          Sign in
         </Button>
       ) : !session.loading && !session.signedIn ? (
         <SignInCard compact title="Sign in to start a drop" body="One signature, no fee." />

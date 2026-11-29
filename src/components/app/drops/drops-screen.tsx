@@ -51,7 +51,7 @@ export function DropsScreen() {
 
       {status !== "connected" ? (
         <Empty>
-          <Button onClick={open}>Connect wallet</Button>
+          <Button onClick={open}>Sign in</Button>
         </Empty>
       ) : !session.loading && !session.signedIn ? (
         <SignInCard title="Sign in to see your drops" body="Your drops and who claimed stay private to your wallet." />

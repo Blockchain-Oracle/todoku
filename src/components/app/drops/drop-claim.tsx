@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Loader2, PenLine, RotateCcw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useSignTypedData } from "wagmi";
+import { useSignTypedData, useSwitchChain } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
@@ -98,7 +98,7 @@ function ConnectFirst() {
         Connect a QIE wallet, enter your number and sign once. No gas, and nothing leaves your wallet.
       </p>
       <Button size="lg" className="w-full" onClick={open}>
-        Connect wallet
+        Sign in
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         No wallet yet?{" "}
@@ -113,6 +113,8 @@ function ConnectFirst() {
 function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
   const queryClient = useQueryClient();
   const { signTypedDataAsync } = useSignTypedData();
+  const { switchChainAsync } = useSwitchChain();
+  const { chainId } = useConnection();
   const [phone, setPhone] = useState("");
   const [picked, setPicked] = useState<NgNetwork | null>(null);
   const [step, setStep] = useState<"idle" | "sign" | "send">("idle");
@@ -127,6 +129,8 @@ function ClaimForm({ drop, wallet }: { drop: DropPublic; wallet: string }) {
     setError(null);
     try {
       setStep("sign");
+      // Wallets refuse to sign a message for a chain they aren't on (the claim's domain names QIE).
+      if (chainId !== appChain.id) await switchChainAsync({ chainId: appChain.id });
       const issuedAt = Math.floor(Date.now() / 1000);
       const normalized = normalizeNgPhone(phone);
       const signature = await signTypedDataAsync({

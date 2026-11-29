@@ -51,7 +51,7 @@ export function RewardsScreen() {
           <p className="text-sm text-muted-foreground">
             Every delivered bill pays you QIE back, and friends you invite earn you more.
           </p>
-          <Button onClick={open}>Connect wallet</Button>
+          <Button onClick={open}>Sign in</Button>
         </section>
       ) : !session.signedIn || summary.error instanceof SignedOutError ? (
         <SignInCard title="Sign in to see your rewards" body="Your rewards and invite link stay private to your wallet." />

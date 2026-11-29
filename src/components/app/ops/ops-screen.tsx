@@ -66,7 +66,7 @@ export function OpsScreen() {
   if (status !== "connected") {
     return (
       <Gate title="Operator console" body="Connect an operator wallet to continue.">
-        <Button onClick={open}>Connect wallet</Button>
+        <Button onClick={open}>Sign in</Button>
       </Gate>
     );
   }

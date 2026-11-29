@@ -1,92 +1,54 @@
 "use client";
 
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
-import { createSiweMessage } from "viem/siwe";
-import { useSignMessage } from "wagmi";
+import { useLogout, usePrivy } from "@privy-io/react-auth";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
+import { useConnectSheet } from "@/components/app/connect-sheet";
 import { useConnection } from "@/hooks/use-connection";
-import { appChain } from "@/lib/network";
+import { sessionQuery } from "@/hooks/session-query";
 
-import { txErrorCopy } from "./use-tx-flow";
+export { sessionQuery } from "@/hooks/session-query";
 
 /**
- * Signing in with the wallet (SIWE): one signature, no transaction and no fee. Used where something must stay
- * private to the payer (tokens, history, support) and for the operator console.
+ * The signed-in person (S1): connecting IS signing in. Privy proves the wallet (a passkey wallet it created, or a
+ * wallet that signed its sign-in message) and `SessionSync` (app-providers.tsx) turns that into our session cookie.
+ * `signIn` opens the sign-in sheet; there is no second "sign in with your wallet" step anywhere.
  */
-
-interface SessionResponse {
-  address: string | null;
-  isOperator: boolean;
-}
-
-export const sessionQuery = () =>
-  queryOptions({
-    queryKey: ["session"],
-    queryFn: async (): Promise<SessionResponse> => {
-      const response = await fetch("/api/auth/me", { cache: "no-store" });
-      if (!response.ok) throw new Error("session_unavailable");
-      return response.json();
-    },
-    staleTime: 60_000,
-  });
 
 export function useWalletSession() {
   const { address } = useConnection();
-  const { signMessageAsync } = useSignMessage();
+  const { ready, authenticated } = usePrivy();
+  const { logout } = useLogout();
   const queryClient = useQueryClient();
   const session = useQuery(sessionQuery());
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const sheet = useConnectSheet();
 
   const signedInAs = session.data?.address ?? null;
   const signedIn = Boolean(address && signedInAs && signedInAs.toLowerCase() === address.toLowerCase());
+  // Privy has signed the person in and the cookie is being written: a moment, not a question.
+  const syncing = ready && authenticated && Boolean(address) && !signedIn;
 
   const signIn = useCallback(async (): Promise<boolean> => {
-    if (!address) return false;
-    setError(null);
-    setPending(true);
-    try {
-      const { nonce } = (await (await fetch("/api/auth/nonce", { cache: "no-store" })).json()) as { nonce: string };
-      const message = createSiweMessage({
-        address,
-        chainId: appChain.id,
-        domain: window.location.host,
-        uri: window.location.origin,
-        nonce,
-        version: "1",
-        issuedAt: new Date(),
-        statement: "Sign in to Todoku. This only proves the wallet is yours; it doesn’t move any money.",
-      });
-      const signature = await signMessageAsync({ message });
-      const response = await fetch("/api/auth/verify", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, signature }),
-      });
-      if (!response.ok) throw new Error("Sign-in was refused");
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-      return true;
-    } catch (e) {
-      setError(e instanceof Error && e.message === "Sign-in was refused" ? "Sign-in failed. Try again." : txErrorCopy(e));
-      return false;
-    } finally {
-      setPending(false);
-    }
-  }, [address, queryClient, signMessageAsync]);
+    sheet.open();
+    return false;
+  }, [sheet]);
 
   const signOut = useCallback(async () => {
+    await logout().catch(() => undefined);
     await fetch("/api/auth/logout", { method: "POST" });
-    await queryClient.invalidateQueries({ queryKey: ["session"] });
-  }, [queryClient]);
+    // Nothing private outlives the sign-out (orders, rewards, saved numbers are keyed per wallet, but clear anyway).
+    await queryClient.resetQueries();
+  }, [logout, queryClient]);
 
   return {
     signedIn,
     isOperator: signedIn && Boolean(session.data?.isOperator),
-    loading: session.isPending,
+    /** Still finding out who this is (Privy starting, the session loading, or the cookie being written). */
+    loading: !ready || session.isPending || syncing,
     signIn,
     signOut,
-    pending,
-    error,
+    pending: syncing,
+    error: null as string | null,
   };
 }

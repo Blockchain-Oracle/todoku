@@ -1,15 +1,27 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PrivyProvider, useIdentityToken, usePrivy } from "@privy-io/react-auth";
+import { WagmiProvider } from "@privy-io/wagmi";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { WagmiProvider, useConnect, useConnection, useConnectors } from "wagmi";
 
 import { Toaster } from "@/components/ui/sonner";
-import { isQieWallet, orderConnectors, wagmiConfig } from "@/lib/wagmi";
+import { clientEnv } from "@/config/env";
+import { useConnection } from "@/hooks/use-connection";
+import { sessionQuery } from "@/hooks/session-query";
+import { appChain } from "@/lib/network";
+import { wagmiConfig } from "@/lib/wagmi";
 
 /**
- * Wallet and data providers for the app routes only: the landing page and public pages ship no wallet code.
- * Query defaults follow the plan: no background polling, refetch when the window regains focus.
+ * Wallet, sign-in and data providers for the app routes only: the landing page and public pages ship no wallet code.
+ *
+ * Getting in (S1, 29 Nov): Privy signs people in two ways, a passkey that creates a Todoku wallet for them, or a
+ * wallet they already have (QIE Wallet, MetaMask, any phone wallet by QR). Signing in IS connecting: `SessionSync`
+ * hands Privy's identity token to our server, which sets the one session cookie every API route reads.
+ *
+ * QIE is the only supported chain and deliberately not Privy's `defaultChain`: a default chain is sent as a
+ * *required* WalletConnect namespace, and phone wallets that don't know chain 1990 would refuse the session.
  */
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -20,37 +32,84 @@ export function AppProviders({ children }: { children: ReactNode }) {
         },
       }),
   );
+  const { resolvedTheme } = useTheme();
+  const appId = clientEnv.NEXT_PUBLIC_PRIVY_APP_ID;
+  if (!appId) throw new Error("NEXT_PUBLIC_PRIVY_APP_ID is not set");
 
   return (
-    <WagmiProvider config={wagmiConfig}>
+    <PrivyProvider
+      appId={appId}
+      config={{
+        loginMethods: ["passkey", "wallet"],
+        supportedChains: [appChain],
+        appearance: {
+          theme: resolvedTheme === "dark" ? "dark" : "light",
+          accentColor: resolvedTheme === "dark" ? "#F2EFE9" : "#161617",
+          logo: "/icon.png",
+          landingHeader: "Sign in to Todoku",
+          walletChainType: "ethereum-only",
+          // Browser wallets first (QIE Wallet announces itself), then the ones people carry on their phones.
+          walletList: ["detected_ethereum_wallets", "metamask", "wallet_connect_qr", "coinbase_wallet", "rainbow"],
+        },
+        embeddedWallets: {
+          // A passkey account gets its wallet right after sign-up (connect-sheet.tsx), not from Privy's modal.
+          ethereum: { createOnLogin: "off" },
+          // The review sheet is the confirmation: Pay sends; no second Privy pop-up per payment.
+          showWalletUIs: false,
+        },
+        externalWallets: { walletConnect: { enabled: true } },
+        walletConnectCloudProjectId: clientEnv.NEXT_PUBLIC_REOWN_PROJECT_ID,
+      }}
+    >
       <QueryClientProvider client={queryClient}>
-        <QieWalletAutoConnect />
-        {children}
-        <Toaster position="top-center" richColors closeButton mobileOffset={{ top: "max(env(safe-area-inset-top), 16px)" }} />
+        <WagmiProvider config={wagmiConfig}>
+          <SessionSync />
+          {children}
+          <Toaster position="top-center" richColors closeButton mobileOffset={{ top: "max(env(safe-area-inset-top), 16px)" }} />
+        </WagmiProvider>
       </QueryClientProvider>
-    </WagmiProvider>
+    </PrivyProvider>
   );
 }
 
 /**
- * Inside QIE Wallet's in-app browser there is nothing to choose: connect straight away (once). On desktop the
- * extension is offered first in the connect sheet instead, so nobody gets a wallet popup they did not ask for.
+ * Keeps our session cookie in step with Privy: signed in with a wallet → the cookie names that wallet (one call,
+ * no extra signature: Privy already proved it); switched wallet → re-synced; signed out of Privy → cookie cleared.
  */
-function QieWalletAutoConnect() {
-  const { status } = useConnection();
-  const connectors = useConnectors();
-  const { connect } = useConnect();
-  const tried = useRef(false);
+function SessionSync() {
+  const { ready, authenticated } = usePrivy();
+  const { identityToken } = useIdentityToken();
+  const { address } = useConnection();
+  const session = useQuery(sessionQuery());
+  const queryClient = useQueryClient();
+  const syncing = useRef<string | null>(null);
 
   useEffect(() => {
-    if (tried.current || status !== "disconnected") return;
-    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-    if (!mobile) return;
-    const qie = orderConnectors(connectors).find(isQieWallet);
-    if (!qie) return;
-    tried.current = true;
-    connect({ connector: qie });
-  }, [status, connectors, connect]);
+    if (!ready || session.isPending) return;
+    const signedInAs = session.data?.address?.toLowerCase() ?? null;
+    if (authenticated && identityToken && address) {
+      const wallet = address.toLowerCase();
+      if (signedInAs === wallet || syncing.current === wallet) return;
+      syncing.current = wallet;
+      void fetch("/api/auth/privy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identityToken, address }),
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("sign_in_refused");
+          await queryClient.invalidateQueries({ queryKey: ["session"] });
+        })
+        .catch(() => {
+          syncing.current = null;
+        });
+      return;
+    }
+    if (!authenticated && signedInAs) {
+      syncing.current = null;
+      void fetch("/api/auth/logout", { method: "POST" }).then(() => queryClient.invalidateQueries({ queryKey: ["session"] }));
+    }
+  }, [ready, authenticated, identityToken, address, session.isPending, session.data?.address, queryClient]);
 
   return null;
 }

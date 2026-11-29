@@ -4,7 +4,6 @@ import { BadgeCheck, BookOpen, ChevronRight, ExternalLink, Gauge, Gem, Laptop, L
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
-import { useDisconnect } from "wagmi";
 
 import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
@@ -41,9 +40,9 @@ export function AccountScreen() {
         </>
       ) : (
         <section className="rounded-3xl bg-wash p-5">
-          <p className="font-semibold">No wallet connected</p>
+          <p className="font-semibold">You’re not signed in</p>
           <Button className="mt-4" onClick={open}>
-            Connect wallet
+            Sign in
           </Button>
         </section>
       )}
@@ -80,7 +79,7 @@ function HelpCard() {
 }
 
 function WalletCard({ address, walletName }: { address: `0x${string}`; walletName: string }) {
-  const { disconnect } = useDisconnect();
+  const { signOut } = useWalletSession();
   const { data } = useIdentity(address);
   return (
     <section className="rounded-3xl bg-wash p-5">
@@ -109,8 +108,8 @@ function WalletCard({ address, walletName }: { address: `0x${string}`; walletNam
             View on explorer <ExternalLink className="size-3.5" />
           </a>
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => disconnect()}>
-          <LogOut className="size-3.5" /> Disconnect
+        <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+          <LogOut className="size-3.5" /> Sign out
         </Button>
       </div>
     </section>

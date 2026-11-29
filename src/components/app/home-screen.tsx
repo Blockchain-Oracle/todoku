@@ -68,7 +68,7 @@ function Welcome() {
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button size="lg" onClick={open}>
-          Connect wallet
+          Sign in
         </Button>
         <Link href="/#how" className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
           How it works

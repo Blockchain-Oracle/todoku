@@ -315,7 +315,7 @@ export function ConnectPrompt({ title, body }: { title: string; body: string }) 
     <section className="space-y-3 rounded-3xl bg-wash p-5">
       <p className="font-semibold">{title}</p>
       <p className="text-sm text-muted-foreground">{body}</p>
-      <Button onClick={open}>Connect wallet</Button>
+      <Button onClick={open}>Sign in</Button>
     </section>
   );
 }

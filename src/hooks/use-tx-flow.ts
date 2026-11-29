@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { BaseError, type Hex, type TransactionReceipt, decodeErrorResult } from "viem";
-import { usePublicClient, useSendTransaction } from "wagmi";
+import { usePublicClient, useSendTransaction, useSwitchChain } from "wagmi";
 
 import { useConnection } from "@/hooks/use-connection";
 import { CHAIN } from "@/config/constants";
@@ -67,8 +67,9 @@ const GAS_PERCENT = BigInt(Math.round(CHAIN.gasLimitMultiplier * 100));
 
 export function useTxFlow() {
   const client = usePublicClient({ chainId: appChain.id });
-  const { address } = useConnection();
+  const { address, chainId } = useConnection();
   const { sendTransactionAsync } = useSendTransaction();
+  const { switchChainAsync } = useSwitchChain();
   const [step, setStep] = useState<TxStep>("idle");
   const [error, setError] = useState<string | null>(null);
   // Sent by the wallet, but its receipt couldn't be read (a slow node, a timeout): it may still land, so callers that
@@ -98,6 +99,8 @@ export function useTxFlow() {
         }
         const estimate = await client.estimateGas({ account: address, ...tx });
         setStep("wallet");
+        // The wallet moves to QIE here (adding it if it doesn't know chain 1990), so nobody sees a network banner.
+        if (chainId !== appChain.id) await switchChainAsync({ chainId: appChain.id });
         const hash = await sendTransactionAsync({
           ...tx,
           chainId: appChain.id,
@@ -125,7 +128,7 @@ export function useTxFlow() {
         return null;
       }
     },
-    [address, client, sendTransactionAsync],
+    [address, chainId, client, sendTransactionAsync, switchChainAsync],
   );
 
   const reset = useCallback(() => {
