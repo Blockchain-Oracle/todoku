@@ -308,7 +308,8 @@ export function createBridgeMcpServer(ip: string, connectorUrl: string, forClaud
       _meta: APP_ONLY,
     },
     async ({ requestId }) => {
-      if (!rateLimit(`mcp-relay:${requestId}`, 60, 60_000).ok) return failure("Busy. Try again in a minute.");
+      // Per caller (a new requestId each time can't get around it), and per request.
+      if (!rateLimit(`mcp-relay:${ip}`, 120, 60_000).ok || !rateLimit(`mcp-relay:${requestId}`, 60, 60_000).ok) return failure("Busy. Try again in a minute.");
       const status = await relayStatus(requestId).catch(() => null);
       return result({ state: status?.state ?? "unknown", inTx: status?.inTx ?? null, fillTx: status?.fillTx ?? null, refundTx: status?.refundTx ?? null }, "ok");
     },

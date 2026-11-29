@@ -215,11 +215,9 @@ const billFields = {
  * One server per request (stateless). `ip` scopes the rate limits to the caller; `wallet` is the signed-in wallet
  * (from a verified token), or null.
  */
-export function createTodokuMcpServer(ip: string, wallet: string | null = null, bridge: BridgeCatalog | null = null, forClaude = false): McpServer {
+export function createTodokuMcpServer(ip: string, wallet: string | null = null, bridge: BridgeCatalog | null = null, forClaude = false, caller: string = ip): McpServer {
   const signedIn = wallet && isAddress(wallet) ? getAddress(wallet) : null;
   const server = new McpServer(serverInfo(), { instructions: INSTRUCTIONS });
-  // Todoku Bridge's tools and card (bridge_quote, bridge_status), passed through to the bridge's own MCP server.
-  if (bridge) registerBridge(server, bridge, { ip, connectorUrl: mcpEndpoint(), forClaude });
 
   // The card is a small page; its code (bill.js, plus the wallet's chunk) and the billers' logos load from Todoku's own
   // origin. Everything it reads goes through tools; the only other network it uses is WalletConnect's relay, for
@@ -775,6 +773,10 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null, 
       }
     },
   );
+
+  // Todoku Bridge's tools and card (bridge_quote, bridge_status), passed through to the bridge's own MCP server, after
+  // Todoku's own. The bridge counts each caller apart: the signed-in wallet, or the chat app's address.
+  if (bridge) registerBridge(server, bridge, { ip: caller, connectorUrl: mcpEndpoint(), forClaude });
 
   return server;
 }

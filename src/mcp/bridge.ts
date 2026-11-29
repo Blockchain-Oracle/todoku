@@ -81,6 +81,12 @@ async function refresh(): Promise<BridgeCatalog | null> {
  * The bridge's tools and its card, or null while it's unreachable. A known catalog is served at once and refreshed
  * in the background when it's old; only the very first request waits, and never more than a few seconds.
  */
+/** What's known of the bridge right now, without waiting (an old list is refreshed in the background). */
+export function knownBridgeCatalog(): BridgeCatalog | null {
+  if (!catalog || Date.now() - catalog.at >= (catalog.value ? CATALOG_MS : OUTAGE_MS)) void refresh();
+  return catalog?.value ?? null;
+}
+
 export async function bridgeCatalog(): Promise<BridgeCatalog | null> {
   if (catalog && Date.now() - catalog.at < (catalog.value ? CATALOG_MS : OUTAGE_MS)) return catalog.value;
   if (catalog?.value) {
@@ -119,7 +125,7 @@ export function registerBridge(server: McpServer, bridge: BridgeCatalog, { ip, c
       console.warn(`[mcp bridge] skipped ${what}`, error instanceof Error ? error.message : error);
     }
   };
-  for (const resource of bridge.resources) safely(resource.uri, () =>
+  for (const resource of bridge.resources.filter((r) => r.uri.includes("bridge-card"))) safely(resource.uri, () =>
     server.registerResource(resource.name, resource.uri, { title: resource.title, description: resource.description, mimeType: resource.mimeType }, async (uri) => {
       const card = await cardContents(resource.uri);
       const ui = { ...((card._meta?.ui as Record<string, unknown> | undefined) ?? {}) };
@@ -129,7 +135,8 @@ export function registerBridge(server: McpServer, bridge: BridgeCatalog, { ip, c
       return { contents: [{ uri: uri.href, mimeType: card.mimeType, text: card.text ?? "", _meta: { ...card._meta, ui } }] };
     }),
   );
-  for (const tool of bridge.tools) safely(tool.name, () =>
+  // Only the bridge's own names (bridge_…): a clash can never replace or break one of Todoku's tools.
+  for (const tool of bridge.tools.filter((t) => t.name.startsWith("bridge_"))) safely(tool.name, () =>
     server.registerTool(
       tool.name,
       { title: tool.title, description: tool.description, inputSchema: fromJsonSchema(tool.inputSchema as never), annotations: tool.annotations, _meta: tool._meta },

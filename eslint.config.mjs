@@ -21,6 +21,9 @@ const eslintConfig = defineConfig([
     "src/mcp/generated/**",
     // Todoku Bridge is its own app with its own lint (bridge/).
     "bridge/**",
+    // Local tooling: other worktrees and their builds, films and their renders.
+    ".claude/**",
+    "video/**",
   ]),
 ]);
 

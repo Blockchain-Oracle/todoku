@@ -44,6 +44,8 @@ function guideUrl(): string {
   return `${todoku.protocol}//mcp.${todoku.host}/`;
 }
 
+let warnedPeer = false;
+
 async function handle(request: Request): Promise<Response> {
   await connection();
   if (request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html")) {
@@ -53,7 +55,13 @@ async function handle(request: Request): Promise<Response> {
   // so the bridge's per-visitor limits stay per visitor instead of Todoku's one server counting as everyone.
   const peer = serverEnv().MCP_PEER_KEY;
   const named = request.headers.get("x-mcp-caller");
-  const ip = peer && named && safeEqual(request.headers.get("x-mcp-peer-key") ?? "", peer) ? `todoku-${named.slice(0, 64)}` : clientIp(request);
+  const trusted = Boolean(peer && named && safeEqual(request.headers.get("x-mcp-peer-key") ?? "", peer));
+  // A caller named without the right key is counted by its own address; say so once, so a key mix-up is visible.
+  if (named && !trusted && !warnedPeer) {
+    warnedPeer = true;
+    console.warn("[bridge mcp] a caller was named without a matching MCP_PEER_KEY: counting it by address");
+  }
+  const ip = trusted ? `todoku-${named!.slice(0, 64)}` : clientIp(request);
   const limited = rateLimit(`mcp:${ip}`, PER_MINUTE, 60_000);
   if (!limited.ok) {
     return withCors(

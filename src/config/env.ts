@@ -85,7 +85,12 @@ const serverSchema = z.object({
   /** Privy (passkey wallets and wallet sign-in): the app secret verifies identity tokens on the server. */
   PRIVY_APP_SECRET: z.string().optional(),
   /** Todoku Bridge's MCP server: its tools and card ride on Todoku's connector too (src/mcp/bridge.ts). */
-  BRIDGE_MCP_URL: z.string().url().default("https://bridge.todokupay.xyz/mcp"),
+  BRIDGE_MCP_URL: z
+    .string()
+    .url()
+    // The shared key travels with every call: never over plain http, except to this machine in development.
+    .refine((v) => v.startsWith("https://") || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(v), "BRIDGE_MCP_URL must be https")
+    .default("https://bridge.todokupay.xyz/mcp"),
   /** Shared with the bridge (its MCP_PEER_KEY): lets the bridge count each chat-app caller apart, not Todoku as one. */
   BRIDGE_MCP_KEY: optionalSecret,
 });
