@@ -206,7 +206,7 @@ function OtherWays() {
       body: "Send a link; they pay from their own wallet.",
     },
     {
-      href: "/app/account#ai",
+      href: "/app/ai",
       icon: Bot,
       title: "From your AI",
       body: "Claude, ChatGPT or Codex prices it and shows the card.",

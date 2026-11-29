@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { WalletScreen } from "@/components/app/wallet-screen";
-
-export const metadata: Metadata = { title: "Wallet" };
-
+/** The wallet is the app's home now; old links land there. */
 export default function WalletPage() {
-  return <WalletScreen />;
+  redirect("/app");
 }

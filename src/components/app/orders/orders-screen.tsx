@@ -144,7 +144,7 @@ function ActivitySide({ wallet }: { wallet: string }) {
             title: "Find a token or PIN",
             body: "Electricity tokens and exam PINs are on each receipt.",
           },
-          { href: "/app/account#notifications", icon: Bell, title: "Receipts on Telegram", body: "Delivered, refunded and reminders, in a chat." },
+          { href: "/app/account?tab=notifications", icon: Bell, title: "Receipts on Telegram", body: "Delivered, refunded and reminders, in a chat." },
         ].map(({ href, icon: Icon, title, body, download }) => (
           <li key={title} className="border-b border-border last:border-b-0">
             <a href={href} download={download || undefined} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-wash">

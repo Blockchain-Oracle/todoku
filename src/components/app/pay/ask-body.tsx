@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { ImageIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { QRCode } from "@/components/ui/qr-code";
 import { PAY_LINK } from "@/config/constants";
 import { clientEnv } from "@/config/env";
 import { formatNaira } from "@/lib/format";
+import { payCardBlob, sharePayCard } from "@/lib/pay-card";
 
 import { ShareLinkField, ShareTargets } from "../share-link";
 import { billLines } from "./bill-lines";
@@ -21,6 +23,31 @@ import type { ReviewRequest } from "./review-sheet";
  * needed. The server checks the bill with the provider before the link exists; then the link is shown as a QR code
  * with copy and the usual places to send it.
  */
+/** The pay link as one picture (logo, amount, bill, QR, link) for a chat or a status; saved where sharing files isn't possible. */
+function ShareCardButton({ url, amount, subtitle, note, logo }: { url: string; amount: string; subtitle: string; note: string | null; logo: string | null }) {
+  const [state, setState] = useState<"idle" | "busy" | "saved" | "error">("idle");
+  return (
+    <Button
+      size="lg"
+      className="w-full"
+      loading={state === "busy"}
+      onClick={async () => {
+        setState("busy");
+        try {
+          const blob = await payCardBlob({ url, amount, subtitle, note, logo });
+          const how = await sharePayCard(blob, `Please pay ${amount} for ${subtitle} on Todoku: ${url}`);
+          setState(how === "saved" ? "saved" : "idle");
+        } catch {
+          // Closing the phone's share sheet lands here too; nothing to report.
+          setState("idle");
+        }
+      }}
+    >
+      <ImageIcon className="size-4" /> {state === "saved" ? "Saved the picture" : "Share as a picture"}
+    </Button>
+  );
+}
+
 export function AskBody({ request }: { request: ReviewRequest }) {
   const [note, setNote] = useState("");
   const { title, subtitle } = billLines(request);
@@ -62,6 +89,13 @@ export function AskBody({ request }: { request: ReviewRequest }) {
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           </div>
         </section>
+        <ShareCardButton
+          url={url}
+          amount={amount}
+          subtitle={subtitle}
+          note={note.trim() || null}
+          logo={request.service.logo ? `/logos/${request.service.logo}` : null}
+        />
         <ShareLinkField url={url} label="Pay link" />
         <ShareTargets url={url} title={`Pay ${amount} on Todoku`} text={`Please pay ${amount} for ${subtitle} on Todoku.`} />
         <p className="text-center text-xs text-muted-foreground">Open for {PAY_LINK.ttlHours} hours</p>

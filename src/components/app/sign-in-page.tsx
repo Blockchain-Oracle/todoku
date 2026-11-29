@@ -83,7 +83,7 @@ export function SignInPage() {
                 <>
                   <h1 className="font-display text-[2rem] font-semibold leading-tight tracking-[-0.04em]">Sign in or create your account</h1>
                   <p className="mt-2 text-muted-foreground">
-                    {free ? "Your first bill is on us. " : ""}Use a passkey for the easiest start, or connect a wallet.
+                    {free ? "Your first bill is on us. " : ""}Your passkey, a guest account in one tap, or a wallet you already have.
                   </p>
                   <div className="mt-8">
                     <SignInOptions onWallet={() => undefined} />

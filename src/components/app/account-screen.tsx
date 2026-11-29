@@ -4,9 +4,9 @@ import {
   BadgeCheck,
   Bookmark,
   BookOpen,
-  Bot,
   ChevronRight,
   ExternalLink,
+  Fingerprint,
   Gauge,
   Gem,
   KeyRound,
@@ -19,153 +19,154 @@ import {
   UserRound,
   Wrench,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useExportWallet, useWallets } from "@privy-io/react-auth";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useExportWallet, useLinkWithPasskey, usePrivy, useWallets } from "@privy-io/react-auth";
+import { useState, useSyncExternalStore } from "react";
 
-import { AiShowcase } from "@/components/landing/ai-showcase";
 import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { LIMITS } from "@/config/constants";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { appChain, explorerUrl } from "@/lib/network";
+import { telegramQuery } from "@/lib/query-keys";
 import { radioKeys } from "@/lib/radio-keys";
 import { cn } from "@/lib/utils";
-import { mcpEndpoint } from "@/mcp/url";
 
 import { useConnectSheet } from "./connect-sheet";
 import { AddressAvatar, IdentityBadges, useIdentity } from "./identity";
 import { SavedManager } from "./saved-recipients";
 import { LoadError } from "./load-error";
-import { ConnectedAppsCard } from "./connected-apps-card";
 import { TelegramCard } from "./telegram-card";
 
 const QIE_ID_URL = "https://id.qie.digital/";
 const QIE_ID_VERIFY_URL = "https://id.qie.digital/verify";
 
 /**
- * Settings (NEAR Business's settings, one page with its own menu): who you are and your wallet, AI apps (the same
- * chat the landing page plays, the setup step for each app, and the apps connected to you), Telegram, saved numbers,
- * appearance and help. The menu follows the section in view.
+ * Settings: a few plain things, one at a time. Tabs across the top (Account, Notifications, Saved numbers,
+ * Appearance, Help) and only the open one below, in a readable column. AI apps have their own place in the sidebar.
+ * The tab lives in the URL (?tab=notifications), so links from elsewhere open the right one.
  */
-const SECTIONS = [
-  { id: "profile", label: "Profile and wallet", icon: UserRound },
-  { id: "ai", label: "AI apps", icon: Bot },
+const TABS = [
+  { id: "account", label: "Account", icon: UserRound },
   { id: "notifications", label: "Notifications", icon: Send },
   { id: "saved", label: "Saved numbers", icon: Bookmark },
   { id: "appearance", label: "Appearance", icon: Sun },
   { id: "help", label: "Help", icon: BookOpen },
 ] as const;
+type Tab = (typeof TABS)[number]["id"];
 
 export function AccountScreen() {
   const { address, status, connector } = useConnection();
   const { open } = useConnectSheet();
-  const current = useSectionInView(SECTIONS.map((s) => s.id));
+  const params = useSearchParams();
+  const router = useRouter();
+  const wanted = params.get("tab");
+  const tab: Tab = TABS.some((t) => t.id === wanted) ? (wanted as Tab) : "account";
   const signedIn = status === "connected" && Boolean(address);
 
   return (
-    <div data-wide className="grid grid-cols-[minmax(0,1fr)] gap-6 pb-4 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12">
-      <nav aria-label="Settings" className="lg:sticky lg:top-8 lg:self-start">
-        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Settings</h1>
-        <ul className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:mt-6 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
-            <li key={id} className="shrink-0">
-              <a
-                href={`#${id}`}
-                aria-current={current === id ? "true" : undefined}
-                className={cn(
-                  "flex h-10 items-center gap-2.5 rounded-full px-3.5 text-sm font-semibold transition-colors lg:rounded-xl lg:px-3",
-                  current === id
-                    ? "bg-foreground text-background lg:bg-wash lg:text-foreground"
-                    : "bg-wash text-muted-foreground hover:text-foreground lg:bg-transparent",
-                )}
-              >
-                <Icon className="size-4" /> {label}
-              </a>
-            </li>
+    <div className="space-y-6 pb-4">
+      <h1 className="pt-2 font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Settings</h1>
+      <nav aria-label="Settings" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
+        <div role="tablist" className="inline-flex gap-1 rounded-full bg-wash p-1">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => router.replace(id === "account" ? "/app/account" : `/app/account?tab=${id}`, { scroll: false })}
+              className={cn(
+                "flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
+                tab === id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="size-4" /> {label}
+            </button>
           ))}
-        </ul>
+        </div>
       </nav>
 
-      <div className="min-w-0 space-y-12">
-        {signedIn && address ? (
-          <>
-            <Block id="profile" title="Profile and wallet" body="Your name on QIE, your wallet, and your limits.">
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <WalletCard address={address} walletName={connector?.name ?? "Wallet"} />
-                <QieIdCard address={address} />
-              </div>
-            </Block>
-            <Block
-              id="ai"
-              title="AI apps"
-              body="Pay bills by asking. Your AI prices the bill, checks the number and shows the Todoku card; only your own wallet can pay it."
-            >
-              <div className="overflow-hidden rounded-[28px] bg-ink px-5 pb-6 pt-1 text-ink-foreground sm:px-8 sm:pb-8">
-                <AiShowcase url={mcpEndpoint()} />
-              </div>
-              <ConnectedAppsCard variant="connections" />
-            </Block>
-            <Block id="notifications" title="Notifications" body="Receipts, refunds and reminders, in Telegram.">
-              <TelegramCard />
-            </Block>
-            <SavedManager />
-          </>
-        ) : (
-          <section id="profile" className="rounded-3xl bg-wash p-5">
+      <div role="tabpanel" className="space-y-4">
+        {tab === "appearance" ? (
+          <ThemeCard />
+        ) : tab === "help" ? (
+          <HelpCard />
+        ) : !signedIn || !address ? (
+          <section className="rounded-3xl bg-wash p-5">
             <p className="font-semibold">You’re not signed in</p>
             <Button className="mt-4" onClick={open}>
               Sign in
             </Button>
           </section>
+        ) : tab === "notifications" ? (
+          <NotificationsTab />
+        ) : tab === "saved" ? (
+          <SavedManager />
+        ) : (
+          <>
+            <GuestCard />
+            <WalletCard address={address} walletName={connector?.name ?? "Wallet"} />
+            <QieIdCard address={address} />
+          </>
         )}
-        <Block id="appearance" title="Appearance">
-          <ThemeCard />
-        </Block>
-        <Block id="help" title="Help">
-          <HelpCard />
-        </Block>
       </div>
     </div>
   );
 }
 
-function Block({ id, title, body, children }: { id: string; title: string; body?: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 space-y-4">
-      <div>
-        <h2 id={`${id}-title`} className="font-display text-2xl font-semibold tracking-[-0.035em]">
-          {title}
-        </h2>
-        {body ? <p className="mt-1 text-sm text-muted-foreground">{body}</p> : null}
-      </div>
-      {children}
-    </section>
-  );
+/** Telegram receipts, or a plain line when this server has no Telegram bot (local runs). */
+function NotificationsTab() {
+  const { address } = useConnection();
+  const status = useQuery({ ...telegramQuery(address, false), enabled: Boolean(address) });
+  if (status.isPending) return <Skeleton className="h-28 w-full rounded-[28px]" />;
+  if (!status.data?.configured) {
+    return (
+      <section className="rounded-[28px] border border-border bg-card p-5 text-sm">
+        <p className="font-semibold">Telegram receipts aren’t switched on here</p>
+        <p className="text-muted-foreground">Your receipts stay in Activity, each with its token or PIN.</p>
+      </section>
+    );
+  }
+  return <TelegramCard />;
 }
 
-/** Which section is in view, for the menu (the one nearest the top of the screen). */
-function useSectionInView(ids: readonly string[]): string {
-  const [current, setCurrent] = useState(ids[0]);
-  useEffect(() => {
-    const seen = new Map<string, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : Infinity);
-        const best = [...seen.entries()].filter(([, top]) => top !== Infinity).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]))[0];
-        if (best) setCurrent(best[0]);
-      },
-      { rootMargin: "-10% 0px -55% 0px" },
-    );
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, [ids]);
-  return current;
+/** A guest account lives on this device only; one passkey keeps it (same wallet, same bills) anywhere. */
+function GuestCard() {
+  const { user } = usePrivy();
+  const { linkWithPasskey } = useLinkWithPasskey();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!user?.isGuest) return null;
+  return (
+    <section className="space-y-3 rounded-[28px] bg-butter/70 p-5">
+      <div>
+        <p className="font-semibold">You’re on a guest account</p>
+        <p className="text-sm text-foreground/70">It lives on this device. Add a passkey to keep it, with the same wallet and bills, on any device.</p>
+      </div>
+      <Button
+        loading={busy}
+        onClick={async () => {
+          setError(null);
+          setBusy(true);
+          try {
+            await linkWithPasskey();
+          } catch {
+            setError("No passkey was added. Try again when you’re ready.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Fingerprint className="size-4" /> Add a passkey
+      </Button>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </section>
+  );
 }
 
 /** Where to read more, from inside the app: the docs, how the money moves, the public record; ops for operators. */

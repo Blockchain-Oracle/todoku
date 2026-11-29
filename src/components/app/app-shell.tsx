@@ -5,11 +5,11 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BookOpen,
+  Bot,
   Check,
   ChevronsUpDown,
   Copy,
   Gift,
-  Home,
   LayoutGrid,
   ListOrdered,
   Loader2,
@@ -32,10 +32,12 @@ import { type ReactNode, Suspense, createContext, useContext, useEffect, useStat
 import { Wordmark } from "@/components/site/wordmark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConnection } from "@/hooks/use-connection";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { formatMoney, useCurrency } from "@/hooks/use-currency";
 import { useTestMode } from "@/hooks/use-test-mode";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { isTestnet } from "@/lib/network";
+import { telegramQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
 import { ConnectSheetProvider } from "./connect-sheet";
@@ -54,17 +56,17 @@ import { trialQuery, walletQuery } from "./wallet-queries";
 interface Place {
   href: string;
   label: string;
-  icon: typeof Home;
+  icon: typeof Wallet;
 }
 
 const PLACES: readonly Place[] = [
-  { href: "/app", label: "Home", icon: Home },
+  { href: "/app", label: "Wallet", icon: Wallet },
   { href: "/app/pay", label: "Pay a bill", icon: Zap },
   { href: "/app/orders", label: "Activity", icon: ListOrdered },
-  { href: "/app/wallet", label: "Wallet", icon: Wallet },
   { href: "/app/rewards", label: "Rewards", icon: Gift },
   { href: "/app/drops", label: "Gifts & links", icon: Send },
   { href: "/app/agent", label: "Shop", icon: Store },
+  { href: "/app/ai", label: "AI apps", icon: Bot },
 ];
 const SETTINGS: Place = {
   href: "/app/account",
@@ -82,7 +84,7 @@ function activeHref(pathname: string | null): string | null {
     .sort((a, b) => b.href.length - a.href.length)[0];
   if (match) return match.href;
   if (pathname.startsWith("/app/ask")) return "/app/drops";
-  if (pathname.startsWith("/app/get-qie")) return "/app/wallet";
+  if (pathname.startsWith("/app/get-qie") || pathname.startsWith("/app/wallet")) return "/app";
   if (pathname.startsWith("/app/try")) return "/app";
   return null;
 }
@@ -205,11 +207,12 @@ function Sidebar({ active }: { active: string | null }) {
       <SidebarCard />
       <div className="space-y-0.5">
         <RailLink place={SETTINGS} active={active === SETTINGS.href} />
-        <div className="flex items-center justify-between px-3 pt-2">
-          <Link href="/" aria-label="Todoku" className="opacity-80 hover:opacity-100">
+        <div className="flex items-center gap-2 px-3 pt-2">
+          <Link href="/" aria-label="Todoku" className="mr-auto opacity-80 hover:opacity-100">
             <Wordmark className="text-lg" />
           </Link>
           <ModeChip />
+          <ThemeToggle />
         </div>
       </div>
     </aside>
@@ -282,6 +285,7 @@ function SidebarCard() {
     ...walletQuery(address),
     enabled: Boolean(address),
   });
+  const telegram = useQuery({ ...telegramQuery(address, false), enabled: Boolean(address) && session.signedIn });
   const [dismissed, setDismissed] = useState(true);
   useEffect(() => {
     try {
@@ -294,16 +298,14 @@ function SidebarCard() {
 
   const hasQie = (wallet.data?.tokens ?? []).some((t) => t.use === "pays" && t.balance !== null && BigInt(t.balance) > 0n);
   const steps = [
-    {
-      label: "Create your account",
-      done: session.signedIn,
-      href: null as string | null,
-    },
     // The free bill is a step only while it's on offer (or already taken); a closed offer isn't "done".
     ...(trial.data?.open || trial.data?.used
       ? [{ label: "Your first bill, on us", done: Boolean(trial.data?.used), href: "/app/try" as string | null }]
       : []),
-    { label: "Add QIE to your wallet", done: hasQie, href: "/app/wallet" },
+    { label: "Add QIE to your wallet", done: hasQie, href: "/app" as string | null },
+    ...(telegram.data?.configured
+      ? [{ label: "Get receipts on Telegram", done: Boolean(telegram.data.linked), href: "/app/account?tab=notifications" as string | null }]
+      : []),
   ];
   const doneCount = steps.filter((s) => s.done).length;
   if (dismissed || doneCount === steps.length) return <AiAppsCard />;
@@ -326,7 +328,7 @@ function SidebarCard() {
 const AI_PROMPTS = ["Buy ₦500 MTN airtime for 0803…", "Pay my IKEDC prepaid meter ₦5,000", "Renew my DStv Compact", "Send a WAEC PIN to my sister"];
 const AI_MARKS = ["/logos/claude.svg", "/logos/openai.svg", "/logos/mcp.svg"];
 
-/** Pay from your AI: the apps, one real request typing itself, and the way to set it up (Settings → AI apps). */
+/** Pay from your AI: the apps, one real request typing itself, and the way to set it up (the AI apps page). */
 function AiAppsCard() {
   const reduce = useReducedMotion();
   const [i, setI] = useState(0);
@@ -336,7 +338,7 @@ function AiAppsCard() {
     return () => clearInterval(t);
   }, [reduce]);
   return (
-    <Link href="/app/account#ai" className="group block rounded-2xl bg-white/[0.06] p-4 transition-colors hover:bg-white/10">
+    <Link href="/app/ai" className="group block rounded-2xl bg-white/[0.06] p-4 transition-colors hover:bg-white/10">
       <span className="flex items-center justify-between">
         <span className="flex -space-x-1.5">
           {AI_MARKS.map((logo) => (
@@ -586,7 +588,25 @@ function ModeChip() {
       }
       className="rounded-full bg-butter px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-foreground"
     >
-      {isTestnet ? "Testnet" : "Test mode"}
+      {isTestnet ? "Testnet" : "Test bills"}
     </span>
+  );
+}
+
+/** Light or dark, one tap from anywhere in the app (also in the account menu and Settings). */
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useHydrated();
+  const dark = mounted && resolvedTheme === "dark";
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      title={dark ? "Light theme" : "Dark theme"}
+      className="grid size-8 place-items-center rounded-full text-ink-foreground/70 transition-colors hover:bg-white/10 hover:text-ink-foreground"
+    >
+      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+    </button>
   );
 }

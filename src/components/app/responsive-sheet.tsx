@@ -10,7 +10,8 @@ import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, Dr
 import { useIsDesktop } from "@/hooks/use-media-query";
 
 /**
- * shadcn's responsive dialog recipe: a centred dialog on desktop, a bottom sheet you can swipe away on phones
+ * shadcn's responsive dialog recipe: a panel down the right side on desktop (the page stays in view beside it, never a
+ * box in the middle of the screen), a bottom sheet you can swipe away on phones
  * (where it sits under the thumb and feels native). The sheet's body scrolls on its own (short phones still reach the
  * Pay button) and has a visible close as well as the swipe.
  */
@@ -32,7 +33,10 @@ export function ResponsiveSheet({
   if (desktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="rounded-[32px] p-6 sm:max-w-md" {...(description ? {} : { "aria-describedby": undefined })}>
+        <DialogContent
+          className="top-3 right-3 bottom-3 left-auto max-h-none translate-x-0 translate-y-0 content-start rounded-[28px] p-6 sm:max-w-md data-open:zoom-in-100 data-open:slide-in-from-right-8 data-closed:zoom-out-100 data-closed:slide-out-to-right-8"
+          {...(description ? {} : { "aria-describedby": undefined })}
+        >
           <DialogHeader>
             <DialogTitle className="font-display text-[1.6rem] font-semibold tracking-[-0.04em]">{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}

@@ -1,9 +1,10 @@
 /* eslint-disable @next/next/no-img-element -- token, chain and exchange marks (local or the bridge's sources) */
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, QrCode, RefreshCw, Zap } from "lucide-react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, RefreshCw, Zap } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { encodeFunctionData, parseAbi } from "viem";
 
 import { Button } from "@/components/ui/button";
@@ -13,19 +14,22 @@ import { useConnection } from "@/hooks/use-connection";
 import { type Currency, formatMoney, formatUsd, setCurrency, useCurrency } from "@/hooks/use-currency";
 import { useTxFlow } from "@/hooks/use-tx-flow";
 import { bridgeLink } from "@/lib/bridge";
-import { formatToken } from "@/lib/format";
+import { formatNaira, formatToken } from "@/lib/format";
+import { historyQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import type { Holding, Holdings } from "@/server/wallet/holdings";
 
 import { useShell } from "./app-shell";
-import { AcceptedTokens, ReceivePanel } from "./receive-panel";
+import { OrderRow } from "./orders/order-row";
+import { ReceivePanel } from "./receive-panel";
 import { SignInCard } from "./sign-in-card";
-import { walletQuery } from "./wallet-queries";
+import { TrialCard } from "./trial-card";
+import { trialQuery, walletQuery } from "./wallet-queries";
 
 /**
- * Wallet (NEAR Business's Assets page): the total in naira or dollars with what it's made of, your address ready to
- * receive beside it, every official QIE token in one table (held or not, so nobody wonders where WQIE went), and the
- * three ways QIE gets here. QIE and QUSDC pay bills; WQIE unwraps in one step; coins bridged from other chains swap
+ * Wallet, the app's home (NEAR Business's Assets page): your free first bill or what's on its way, the total in
+ * naira or dollars, your address ready to receive beside it, what you hold (every official QIE token one tap away),
+ * and the two other ways QIE gets here. QIE and QUSDC pay bills; WQIE unwraps in one step; coins bridged from other chains swap
  * to QIE first (rule 4).
  */
 
@@ -77,9 +81,6 @@ const CHAINS = [
   },
 ];
 
-/** One colour per token in the value bar, in the order of QIE_TOKENS. */
-const BAR = ["bg-live", "bg-[#2775ca]", "bg-[#ff9a6b]", "bg-[#f3ba2f]", "bg-[#8a92b2]", "bg-[#6aa3e8]", "bg-[#26a17b]"];
-
 const WQIE_WITHDRAW = parseAbi(["function withdraw(uint256 wad)"]);
 
 const held = (t: Holding) => t.balance !== null && BigInt(t.balance) > 0n;
@@ -103,6 +104,7 @@ export function WalletScreen() {
   return (
     <div className="space-y-8 pb-4" data-wide>
       <h1 className="sr-only">Wallet</h1>
+      <WalletBanner address={address} />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <BalanceCard wallet={wallet.data} pending={wallet.isPending} address={address} />
         <section className="hidden rounded-[28px] border border-border bg-card p-6 lg:block">
@@ -125,6 +127,27 @@ export function WalletScreen() {
 
       <AddQie address={address} />
     </div>
+  );
+}
+
+/** The top of the wallet: your free first bill while it's on offer, else the bills still on their way. */
+function WalletBanner({ address }: { address: string }) {
+  const trial = useQuery(trialQuery());
+  const active = useInfiniteQuery(historyQuery(address, "active"));
+  if (trial.data?.open && !trial.data.used) return <TrialCard />;
+  const items = active.data?.pages[0]?.items.slice(0, 3) ?? [];
+  if (!items.length) return null;
+  return (
+    <section className="rounded-[28px] border border-border bg-card p-2">
+      <p className="px-4 pb-1 pt-3 text-sm font-semibold">On its way</p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <OrderRow item={item} when="date" />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -160,8 +183,6 @@ function BalanceCard({ wallet, pending, address }: { wallet: Holdings | undefine
         usd: wallet.totalUsd,
       })
     : null;
-  const parts = (wallet?.tokens ?? []).map((t, i) => ({ t, i })).filter(({ t }) => (t.usd ?? 0) > 0);
-  const sum = parts.reduce((s, p) => s + (p.t.usd ?? 0), 0);
 
   return (
     <section className="relative flex flex-col overflow-hidden rounded-[28px] bg-ink p-6 text-ink-foreground sm:p-7">
@@ -174,24 +195,6 @@ function BalanceCard({ wallet, pending, address }: { wallet: Holdings | undefine
         {total ?? <Skeleton className="h-14 w-48 bg-white/10" />}
       </div>
       <p className="amount relative mt-1 text-sm text-ink-foreground/60">{other && other !== "—" ? `≈ ${other}` : " "}</p>
-
-      {sum > 0 ? (
-        <div className="relative mt-6 space-y-2.5">
-          <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-            {parts.map(({ t, i }) => (
-              <span key={t.symbol} className={cn("h-full rounded-full", BAR[i])} style={{ width: `${((t.usd ?? 0) / sum) * 100}%` }} />
-            ))}
-          </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-foreground/70">
-            {parts.map(({ t, i }) => (
-              <li key={t.symbol} className="flex items-center gap-1.5">
-                <span className={cn("size-2 rounded-full", BAR[i])} />
-                {t.symbol} <span className="amount text-ink-foreground/50">{Math.round(((t.usd ?? 0) / sum) * 100)}%</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
 
       {wallet ? <ReadyToPay wallet={wallet} currency={currency} /> : null}
 
@@ -265,13 +268,18 @@ function Assets({
   address: `0x${string}`;
 }) {
   const currency = useCurrency();
+  const [showAll, setShowAll] = useState(false);
   const rows = [...(wallet?.tokens ?? [])].sort((a, b) => Number(held(b)) - Number(held(a)) || (b.usd ?? 0) - (a.usd ?? 0));
+  const heldRows = rows.filter(held);
+  const visible = showAll ? rows : heldRows;
   return (
     <section className="space-y-3">
       <div className="flex items-end justify-between px-1">
         <div>
           <h2 className="font-display text-xl font-semibold tracking-[-0.03em]">Assets</h2>
-          <p className="text-sm text-muted-foreground">Every official token on QIE. What you hold comes first.</p>
+          <p className="text-sm text-muted-foreground">
+            {heldRows.length ? `${heldRows.length} of ${rows.length || 7} QIE tokens in this wallet.` : "Nothing in this wallet yet."}
+          </p>
         </div>
         <button
           type="button"
@@ -294,18 +302,42 @@ function Assets({
             <span className="text-right">Value</span>
             <span className="text-right">Here</span>
           </div>
-          <ul className="divide-y divide-border">
-            {rows.map((t) => (
-              <AssetRow key={t.symbol} holding={t} currency={currency} address={address} />
-            ))}
-          </ul>
+          {visible.length ? (
+            <ul className="divide-y divide-border">
+              {visible.map((t) => (
+                <AssetRow key={t.symbol} holding={t} currency={currency} ngnPerUsd={wallet?.ngnPerUsd ?? null} address={address} />
+              ))}
+            </ul>
+          ) : (
+            <p className="px-6 py-6 text-sm text-muted-foreground">Receive QIE above, or bring it in from another chain or an exchange below.</p>
+          )}
+          {rows.length > heldRows.length ? (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="flex w-full items-center justify-center gap-1.5 border-t border-border py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-wash hover:text-foreground"
+            >
+              {showAll ? "Only what I hold" : `Show all ${rows.length} tokens on QIE`}
+              <ChevronDown className={cn("size-4 transition-transform", showAll && "rotate-180")} />
+            </button>
+          ) : null}
         </div>
       )}
     </section>
   );
 }
 
-function AssetRow({ holding, currency, address }: { holding: Holding; currency: Currency; address: `0x${string}` }) {
+function AssetRow({
+  holding,
+  currency,
+  ngnPerUsd,
+  address,
+}: {
+  holding: Holding;
+  currency: Currency;
+  ngnPerUsd: number | null;
+  address: `0x${string}`;
+}) {
   const queryClient = useQueryClient();
   const tx = useTxFlow();
   const amount = holding.balance ? BigInt(holding.balance) : 0n;
@@ -366,7 +398,11 @@ function AssetRow({ holding, currency, address }: { holding: Holding; currency: 
         <span className={cn("block font-semibold", has && "text-foreground")}>{has ? formatToken(amount, holding.decimals, 4) : "0"}</span>
         <span className="block text-xs text-muted-foreground md:hidden">{has ? formatMoney(currency, holding) : use.text}</span>
       </span>
-      <span className="amount hidden text-right text-sm md:block">{holding.price != null ? formatUsd(holding.price) : "—"}</span>
+      <span className="amount hidden text-right text-sm md:block">{holding.price == null
+          ? "—"
+          : currency === "NGN" && ngnPerUsd
+            ? formatNaira(holding.price * ngnPerUsd, { kobo: holding.price * ngnPerUsd < 100 })
+            : formatUsd(holding.price)}</span>
       <span className={cn("amount hidden text-right font-semibold md:block", has && "text-foreground")}>
         {has ? formatMoney(currency, holding) : "—"}
       </span>
@@ -377,26 +413,13 @@ function AssetRow({ holding, currency, address }: { holding: Holding; currency: 
 }
 
 function AddQie({ address }: { address: `0x${string}` }) {
-  const { openReceive } = useShell();
   return (
     <section className="space-y-3">
       <div className="px-1">
         <h2 className="font-display text-xl font-semibold tracking-[-0.03em]">Add QIE</h2>
-        <p className="text-sm text-muted-foreground">Three ways in. Each one lands in this wallet.</p>
+        <p className="text-sm text-muted-foreground">Besides your address above: from another chain, or from an exchange.</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <article className="flex flex-col rounded-[28px] border border-border bg-card p-5">
-          <span className="grid size-11 place-items-center rounded-2xl bg-wash">
-            <QrCode className="size-5" />
-          </span>
-          <h3 className="mt-4 font-semibold">From a friend or another wallet</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Share your address, or ask for an exact amount with a code their wallet opens.</p>
-          <AcceptedTokens className="mt-4 [&>span:last-child]:hidden" />
-          <Button variant="outline" className="mt-auto w-fit" onClick={openReceive}>
-            <ArrowDownLeft className="size-4" /> Show my code
-          </Button>
-        </article>
-
+      <div className="grid gap-4 lg:grid-cols-2">
         <a
           href={bridgeLink({ to: "QIE", recipient: address })}
           target="_blank"

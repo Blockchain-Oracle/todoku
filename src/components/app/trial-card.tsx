@@ -81,9 +81,10 @@ export function TrialCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section className="space-y-3 rounded-[28px] bg-ink p-5 text-ink-foreground">
-      <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink-foreground text-ink">
+    <section className="relative flex flex-col gap-4 overflow-hidden rounded-[28px] bg-ink p-5 text-ink-foreground sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div aria-hidden className="pointer-events-none absolute -left-16 -top-24 size-64 rounded-full bg-live/25 blur-[80px]" />
+      <div className="relative flex items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-live text-white">
           <Gift className="size-5" />
         </span>
         <div className="min-w-0">
@@ -96,7 +97,7 @@ export function TrialCard({ compact = false }: { compact?: boolean }) {
       <Button
         size="lg"
         variant="secondary"
-        className="w-full"
+        className="relative w-full shrink-0 sm:w-auto"
         loading={busy}
         onClick={() => (session.signedIn ? void start() : open(() => void start()))}
       >

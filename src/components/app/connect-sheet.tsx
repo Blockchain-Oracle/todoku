@@ -1,7 +1,7 @@
 "use client";
 
-import { useCreateWallet, useLogin, useLoginWithPasskey, usePrivy, useSignupWithPasskey, useWallets } from "@privy-io/react-auth";
-import { Fingerprint, Loader2, Wallet } from "lucide-react";
+import { useCreateWallet, useGuestAccounts, useLogin, useLoginWithPasskey, usePrivy, useSignupWithPasskey, useWallets } from "@privy-io/react-auth";
+import { Fingerprint, Loader2, Wallet, Zap } from "lucide-react";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
@@ -64,7 +64,7 @@ export function ConnectSheetProvider({ children }: { children: ReactNode }) {
         open={isOpen && !(authenticated && address)}
         onOpenChange={setOpen}
         title="Sign in to Todoku"
-        description="Use a passkey for the easiest start, or connect a wallet you already have."
+        description="Your passkey, a guest account in one tap, or a wallet you already have."
       >
         <SignInOptions onWallet={close} />
       </ResponsiveSheet>
@@ -72,39 +72,49 @@ export function ConnectSheetProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The ways in, most people's first: your passkey (signs in to the account you already have; a new account is one
+ * tap below it, or offered when no passkey is found), a guest account with no passkey at all (a real account and
+ * wallet in one tap, kept on this device until you add a passkey), and any wallet you already have.
+ */
 export function SignInOptions({ onWallet }: { onWallet: () => void }) {
   const { wallets } = useWallets();
   const { createWallet } = useCreateWallet();
   const { signupWithPasskey, state: signupState } = useSignupWithPasskey();
   const { loginWithPasskey, state: loginState } = useLoginWithPasskey();
+  const { createGuestAccount } = useGuestAccounts();
   const { login } = useLogin();
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"signup" | "login" | null>(null);
+  const [noPasskey, setNoPasskey] = useState(false);
+  const [busy, setBusy] = useState<"signup" | "login" | "guest" | null>(null);
 
-  const passkeyBusy = busy !== null || signupState.status === "submitting-response" || loginState.status === "submitting-response";
+  const anyBusy = busy !== null || signupState.status === "submitting-response" || loginState.status === "submitting-response";
 
-  /** A passkey account needs its wallet: made right after sign-up (Privy's modal isn't used, so it isn't automatic). */
+  /** A passkey or guest account needs its wallet: made right after (Privy's modal isn't used, so it isn't automatic). */
   const ensureWallet = useCallback(async () => {
     if (wallets.some((w) => w.walletClientType === "privy")) return;
     await createWallet().catch(() => undefined);
   }, [wallets, createWallet]);
 
-  const passkey = async (mode: "signup" | "login") => {
+  const run = async (mode: "signup" | "login" | "guest") => {
     setError(null);
     setBusy(mode);
     try {
       if (mode === "signup") await signupWithPasskey();
-      else await loginWithPasskey();
+      else if (mode === "login") await loginWithPasskey();
+      else await createGuestAccount();
       await ensureWallet();
     } catch {
-      setError(NOTHING_SIGNED);
+      // No passkey for Todoku on this device (or the prompt was closed): offer to make one, in the same place.
+      if (mode === "login") setNoPasskey(true);
+      else setError(mode === "guest" ? "Couldn’t start a guest account. Try again." : NOTHING_SIGNED);
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <div className="space-y-4 pb-2">
+    <div className="space-y-3 pb-2">
       <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
         <div className="flex items-start gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-wash">
@@ -112,28 +122,57 @@ export function SignInOptions({ onWallet }: { onWallet: () => void }) {
           </span>
           <div className="min-w-0">
             <p className="font-semibold">Passkey</p>
-            <p className="text-sm text-muted-foreground">Face ID, Touch ID or your phone. A Todoku wallet is made for you.</p>
+            <p className="text-sm text-muted-foreground">Face ID, Touch ID or your phone. Your Todoku wallet comes with it.</p>
           </div>
         </div>
-        <Button className="w-full" size="lg" onClick={() => passkey("signup")} loading={busy === "signup"} disabled={passkeyBusy}>
-          Create an account
-        </Button>
-        <button
-          type="button"
-          onClick={() => passkey("login")}
-          disabled={passkeyBusy}
-          className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold underline-offset-4 hover:underline disabled:opacity-60"
-        >
-          {busy === "login" ? <Loader2 className="size-4 animate-spin" /> : null}
-          I already have a passkey
-        </button>
+        {noPasskey ? (
+          <>
+            <p className="rounded-2xl bg-wash px-3 py-2 text-sm">No Todoku passkey on this device yet. Make one now; it takes one Face ID.</p>
+            <Button className="w-full" size="lg" onClick={() => run("signup")} loading={busy === "signup"} disabled={anyBusy}>
+              Create an account
+            </Button>
+            <button
+              type="button"
+              onClick={() => run("login")}
+              disabled={anyBusy}
+              className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold underline-offset-4 hover:underline disabled:opacity-60"
+            >
+              {busy === "login" ? <Loader2 className="size-4 animate-spin" /> : null}
+              Try my passkey again
+            </button>
+          </>
+        ) : (
+          <>
+            <Button className="w-full" size="lg" onClick={() => run("login")} loading={busy === "login"} disabled={anyBusy}>
+              Continue with passkey
+            </Button>
+            <button
+              type="button"
+              onClick={() => run("signup")}
+              disabled={anyBusy}
+              className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold underline-offset-4 hover:underline disabled:opacity-60"
+            >
+              {busy === "signup" ? <Loader2 className="size-4 animate-spin" /> : null}
+              New here? Create an account
+            </button>
+          </>
+        )}
       </section>
 
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
-        or
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      <button
+        type="button"
+        onClick={() => void run("guest")}
+        disabled={anyBusy}
+        className="flex w-full items-center gap-3 rounded-3xl border border-border bg-card p-4 text-left transition-colors hover:bg-muted disabled:opacity-60"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-butter">
+          {busy === "guest" ? <Loader2 className="size-5 animate-spin" /> : <Zap className="size-5" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Try it now, no passkey</span>
+          <span className="block text-sm text-muted-foreground">A guest account with its own wallet, in one tap. Add a passkey later to keep it.</span>
+        </span>
+      </button>
 
       <button
         type="button"
