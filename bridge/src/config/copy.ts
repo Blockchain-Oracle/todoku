@@ -22,7 +22,6 @@ export const COPY = {
   dexCantFill: (why: string) => `QIEDEX can't fill this right now: ${why}`,
   samePair: "Pick two different tokens",
   minimumWhy: "Relay's fees and the gas for the next step come out of it.",
-  recipientPair: "Sending to someone else works when QIE or WQIE lands on QIE. Change it in settings for this pair.",
   pickerEmpty: (q: string) => `No token matches “${q}”. Todoku moves tokens on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche and QIE.`,
   noPair: "No route between these two tokens",
 

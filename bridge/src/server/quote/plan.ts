@@ -72,6 +72,7 @@ export interface PlanInput {
   to: Token;
   amount: bigint;
   user?: Address;
+  recipient?: Address;
   placeholder: Address;
   slippageBps: number | null;
   ip: string | null;
@@ -84,7 +85,7 @@ const APPROVE_GAS = 46_000n;
 export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<QuoteResult> {
   // Both sides on QIE: a wrap, an unwrap or a QIEDEX swap (no bridge step).
   if (input.from.chainId === QIE_CHAIN_ID && input.to.chainId === QIE_CHAIN_ID) return quoteLocal(input, signal);
-  const all = plansFor(input.from, input.to);
+  const all = plansFor(input.from, input.to, Boolean(input.recipient));
   if (!all.length) return { routes: [], unavailable: [], notices: [COPY.noPair], quotedAt: Date.now() };
   const settled = await Promise.allSettled(all.map((legs) => quoteLegs(input, legs, signal)));
   const done = settled.filter((r): r is PromiseFulfilledResult<QuoteResult> => r.status === "fulfilled").map((r) => r.value);
@@ -130,11 +131,11 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
   // Gasless USDC for a first Relay leg when the person lacks the source chain's coin.
   const usePermit = legs[0].kind === "relay" ? await wantsPermit(input.from, input.user).catch(() => false) : false;
 
-  const relayCall = async (from: Token, to: Token, amount: bigint, first: boolean) =>
+  const relayCall = async (from: Token, to: Token, amount: bigint, first: boolean, payee: Address = user) =>
     relayQuote(
       {
         user,
-        recipient: user,
+        recipient: payee,
         originChainId: from.chainId,
         originCurrency: from.address,
         destinationChainId: to.chainId,
@@ -165,7 +166,7 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
       const far = afterFee(bridgeIn, bridge.feeBps);
       if (relayLeg) {
         const farKeep = isNative(relayLeg.from) ? await nativeReserve(relayLeg.from.chainId, 150_000n) : 0n;
-        relay = await relayCall(relayLeg.from, relayLeg.to, far > farKeep ? far - farKeep : 0n, false);
+        relay = await relayCall(relayLeg.from, relayLeg.to, far > farKeep ? far - farKeep : 0n, false, relayLeg.toRecipient && input.recipient ? input.recipient : user);
         out = relay.amountOut;
         outMin = relay.amountOutMin;
       } else {
@@ -190,7 +191,8 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
 
   // WQIE burned straight into QIE, then swapped there (QIEDEX): what lands is the swap's output. The QIE that
   // arrives keeps its own swap fee back.
-  const tail = legs.at(-1);
+  const core = legs.filter((l) => l.kind !== "send");
+  const tail = core.at(-1);
   if (tail?.kind === "dex" && legs[0].kind === "bridge") {
     const keep = QIE_KEEP_WEI;
     const into = out > keep ? out - keep : 0n;
@@ -200,6 +202,13 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
     outMin = BigInt(q.minAmountOut);
   }
   conditions.push(...(await laneLimits(bridge, bridgeIn, input)));
+  // Forwarded to someone else at the end: a native coin keeps that send's own fee back, so they get a little less.
+  const send = legs.at(-1);
+  if (send?.kind === "send" && isNative(send.token)) {
+    const keep = send.token.chainId === QIE_CHAIN_ID ? QIE_KEEP_WEI : await nativeReserve(send.token.chainId, GAS.qie.send);
+    out = out > keep ? out - keep : 0n;
+    outMin = outMin > keep ? outMin - keep : 0n;
+  }
 
   // QIE's bridge pays a burn out of what it holds on the far chain.
   const reserve = await farReserve(bridge).catch(() => null);
@@ -266,6 +275,8 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
 function signSteps(input: PlanInput, legs: PlanLeg[], bridge: BridgeAction, relay: RouterQuote | null): SignStep[] {
   return legs.map((leg, i): SignStep => {
     const first = i === 0;
+    // Forwarding to the recipient: a native coin that just landed pays its own send; a token needs the chain's coin.
+    if (leg.kind === "send") return isNative(leg.token) ? { chainId: leg.token.chainId, units: GAS.qie.send, arrives: true } : { chainId: leg.token.chainId, units: GAS.qie.send, later: true };
     if (leg.kind === "relay") {
       if (first) return sourceStep(input.from, input.amount, relay?.steps ?? []);
       return isNative(leg.from) ? { chainId: leg.from.chainId, units: GAS.relayNative, arrives: true } : { chainId: leg.from.chainId, units: GAS.relaySource, later: true };

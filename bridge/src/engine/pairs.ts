@@ -133,7 +133,16 @@ export function bridgeAction(id: BridgeActionId, stable?: "usdc" | "usdt"): Brid
 
 /** A leg of a route, in order. The runner executes them and the tracker draws them. */
 export type PlanLeg =
-  | { kind: "relay"; from: Token; to: Token; /** quoted again when it runs (it follows a bridge step) */ later: boolean }
+  | {
+      kind: "relay";
+      from: Token;
+      to: Token;
+      /** quoted again when it runs (it follows a bridge step) */ later: boolean;
+      /** The route's last leg, sent to someone else: Relay pays them directly. */
+      toRecipient?: boolean;
+    }
+  /** The last leg of a route sent to someone else, when the leg before can only pay the signer: one transfer. */
+  | { kind: "send"; token: Token }
   | { kind: "bridge"; action: BridgeAction }
   | { kind: "unwrap" }
   /** QIE → WQIE on QIE (WQIE's own deposit). */
@@ -191,7 +200,22 @@ export function laneOfPlan(legs: readonly PlanLeg[]): "bsc" | "eth" {
  * Every way one pair can go, best-known first: QIE leaves on either lane (ranked by what you keep), WQIE on a lane
  * chain burns straight in, and every other pair has one plan. Empty when no route exists.
  */
-export function plansFor(from: Token, to: Token): PlanLeg[][] {
+export function plansFor(from: Token, to: Token, recipient = false): PlanLeg[][] {
+  const all = plainPlans(from, to);
+  return recipient ? all.map((legs) => withRecipient(legs, to)) : all;
+}
+
+/**
+ * Pay someone else at the end (rule 1, symmetry: every pair can): a final Relay leg pays them directly; anything
+ * else that lands with the signer (QIE's bridge, a swap or wrap on QIE) is forwarded by one more transfer.
+ */
+export function withRecipient(legs: PlanLeg[], to: Token): PlanLeg[] {
+  const last = legs.at(-1);
+  if (last?.kind === "relay") return [...legs.slice(0, -1), { ...last, toRecipient: true }];
+  return [...legs, { kind: "send", token: to }];
+}
+
+function plainPlans(from: Token, to: Token): PlanLeg[][] {
   const wqieLane = laneWqieOf(from);
   if (wqieLane && isQieSide(to) && hasDexPool(to)) {
     const burn: PlanLeg = { kind: "bridge", action: bridgeAction(wqieLane === "bsc" ? "bsc-burn-wqie" : "eth-burn-wqie") };
@@ -212,8 +236,8 @@ export function plansFor(from: Token, to: Token): PlanLeg[][] {
 }
 
 /** The plan a transfer took (its record keeps the lane): resume rebuilds exactly those legs. */
-export function planVia(from: Token, to: Token, lane: string | null | undefined): PlanLeg[] | null {
-  const all = plansFor(from, to);
+export function planVia(from: Token, to: Token, lane: string | null | undefined, recipient = false): PlanLeg[] | null {
+  const all = plansFor(from, to, recipient);
   return all.find((legs) => laneOfPlan(legs) === lane) ?? all[0] ?? null;
 }
 

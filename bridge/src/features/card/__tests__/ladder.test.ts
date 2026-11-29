@@ -18,7 +18,7 @@ const base: LadderInput = {
   raw: 5_000_000n,
   balance: { state: "known", raw: 10_000_000n, text: "10" },
   chainName: "Base",
-  recipient: { status: "none", applies: true },
+  recipient: { status: "none" },
   route: route(),
   stale: false,
   fetching: false,
@@ -58,7 +58,7 @@ describe("the card's button ladder (one missing thing at a time, from the graph)
     const rung = ladder({ ...base, route: undefined, minimum: { amount: "0.42", usd: "$0.42" } });
     expect(rung).toMatchObject({ label: "Use 0.42 USDC", act: { kind: "amount", amount: "0.42" } });
   });
-  it("a recipient on a pair that can't pay someone else opens settings", () => {
-    expect(ladder({ ...base, recipient: { status: "ok", applies: false } })).toMatchObject({ act: { kind: "settings" }, tone: "fix" });
+  it("a recipient that doesn't check out opens settings", () => {
+    expect(ladder({ ...base, recipient: { status: "bad", reason: "That's the zero address" } })).toMatchObject({ act: { kind: "settings" }, tone: "fix", note: { tone: "error" } });
   });
 });

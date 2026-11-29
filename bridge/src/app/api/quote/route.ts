@@ -19,6 +19,7 @@ const body = z.object({
   to: token,
   amount: z.string().regex(/^\d{1,40}$/),
   user: z.string().refine((v) => isAddress(v)).optional(),
+  recipient: z.string().refine((v) => isAddress(v)).optional(),
   slippageBps: z.number().int().min(10).max(200).nullable().default(null),
 });
 
@@ -36,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!limited.ok) return json({ error: "Too many quotes, try again in a moment" }, { status: 429, headers: { "retry-after": String(limited.retryAfterSeconds) } });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "Bad quote request" }, { status: 400 });
-  const input = { ...parsed.data, user: parsed.data.user ? getAddress(parsed.data.user) : undefined };
+  const input = { ...parsed.data, user: parsed.data.user ? getAddress(parsed.data.user) : undefined, recipient: parsed.data.recipient ? getAddress(parsed.data.recipient) : undefined };
   try {
     return json(await quoteRoutes(input, AbortSignal.timeout(15_000), clientIp(request)));
   } catch (error) {

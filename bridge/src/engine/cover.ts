@@ -15,6 +15,8 @@ export function coverSteps(legs: readonly PlanLeg[], chainId: number): CoverStep
       if (i === 0 && leg.from.chainId === chainId && !isNative(leg.from)) out.push("source");
     } else if (leg.kind === "bridge") {
       if (leg.action.chainId === chainId && !isNative(leg.action.give)) out.push(chainId === QIE_CHAIN_ID ? "qie-bridge" : "lock");
+    } else if (leg.kind === "send") {
+      if (leg.token.chainId === chainId && !isNative(leg.token)) out.push("send");
     } else if (chainId === QIE_CHAIN_ID && !(leg.kind === "wrap" || (leg.kind === "dex" && isNative(leg.from)))) out.push(leg.kind);
   });
   return out;

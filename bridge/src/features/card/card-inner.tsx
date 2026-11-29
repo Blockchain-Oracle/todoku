@@ -192,7 +192,12 @@ export default function CardInner() {
   const settledRaw = useDebounced(raw, QUOTE_DEBOUNCE_MS);
   const direction = from && to ? directionOf(from, to) : null;
 
-  const quote = useRoutes(from && to && direction && settledRaw ? { from, to, amount: settledRaw, user: address, slippageBps: settings.slippageBps } : null);
+  const payee = settings.recipient.status === "ok" ? { address: settings.recipient.address, name: settings.recipient.name } : null;
+  // The lane engine sends to someone after it lands (no quote change); every other pair prices the send itself.
+  const laneQuote = to ? isLanePair(to, from) : false;
+  const quote = useRoutes(
+    from && to && direction && settledRaw ? { from, to, amount: settledRaw, user: address, recipient: !laneQuote ? (payee?.address ?? null) : null, slippageBps: settings.slippageBps } : null,
+  );
   const routes = useMemo(() => quote.data?.routes ?? [], [quote.data]);
   const unavailable = quote.data?.unavailable ?? [];
   const route = routes.find((r) => r.id === chosen && !r.conditions.some((c) => c.blocks)) ?? routes[0];
@@ -200,14 +205,15 @@ export default function CardInner() {
   const stale = settledRaw !== raw || quote.isPlaceholderData || (quote.isFetching && !quote.data);
 
   // The lane engine lands native QIE; WQIE is one wrap after it. Plans land their own token.
-  const lane = to ? isLanePair(to, from) : false;
+  const lane = laneQuote;
   const deliver = to && lane && !isNative(to) ? "wqie" : "qie";
-  const recipient = settings.recipient.status === "ok" ? { address: settings.recipient.address, name: settings.recipient.name } : null;
+  const recipient = payee;
   const extraSignatures = lane ? (deliver === "wqie" ? 1 : 0) + (recipient ? 1 : 0) : 0;
   const look: RowLook = {
     symbol: to?.symbol ?? "",
     extraSignatures,
-    amountOf: (r: Route) => (r.kind === "lane" && deliver === "wqie" ? Math.max(0, outOf(r) - RESERVE) : outOf(r)),
+    // The lane's last step on QIE (a wrap, a send to someone) keeps a little QIE for its fee: show what arrives (B7).
+    amountOf: (r: Route) => (r.kind === "lane" && (deliver === "wqie" || recipient) ? Math.max(0, outOf(r) - RESERVE) : outOf(r)),
   };
   const out = route ? look.amountOf(route) : 0;
   const minimum = unavailable
@@ -274,7 +280,8 @@ export default function CardInner() {
     raw,
     balance,
     chainName: fromChain?.name ?? "",
-    recipient: { status: settings.recipient.status === "self" ? "none" : settings.recipient.status, reason: settings.recipient.status === "bad" ? settings.recipient.reason : undefined, applies: lane },
+    // Every pair can pay someone else (a final Relay leg, or a send after what lands), so only the name's own state matters.
+    recipient: { status: settings.recipient.status === "self" ? "none" : settings.recipient.status, reason: settings.recipient.status === "bad" ? settings.recipient.reason : undefined },
     route,
     stale,
     fetching: quote.isFetching,
@@ -435,8 +442,8 @@ export default function CardInner() {
 
         <div className="rounded-[1.6rem] bg-secondary/70 p-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{recipient && lane ? "They get" : "You get"}</span>
-            {recipient && lane ? <span className="truncate font-mono text-xs text-muted-foreground">to {recipient.name ?? shortAddress(recipient.address)}</span> : null}
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{recipient ? "They get" : "You get"}</span>
+            {recipient ? <span className="truncate font-mono text-xs text-muted-foreground">to {recipient.name ?? shortAddress(recipient.address)}</span> : null}
           </div>
           <div className="mt-2 flex items-center gap-3">
             <div className={cn("min-w-0 flex-1 transition-opacity", route && stale && "opacity-55")} aria-live="polite">
@@ -520,14 +527,14 @@ export default function CardInner() {
           from={from}
           to={to}
           amountText={amount}
-          choice={{ deliver, amountOut: out, recipient: lane ? recipient : null, slippageLabel, extraSignatures }}
+          choice={{ deliver, amountOut: out, recipient, slippageLabel, extraSignatures }}
           requote={async () => {
             const { data } = await quote.refetch();
             return data?.routes.find((r) => r.id === route.id) ?? data?.routes[0];
           }}
           onConfirm={(fresh: Route) => {
             setReviewing(false);
-            if (fresh.kind === "plan") runner.startPlan(fresh, from, to, amount, raw, settings.slippageBps);
+            if (fresh.kind === "plan") runner.startPlan(fresh, from, to, amount, raw, settings.slippageBps, recipient);
             else runner.start(fresh, from, amount, raw, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
           }}
         />

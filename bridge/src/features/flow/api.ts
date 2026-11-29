@@ -97,7 +97,7 @@ export const api = {
       target?: { chainId: number; token: string; decimals: number };
     },
   ) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ leg, ...body }) }),
-  relayQuote: (body: { from: { chainId: number; address: string }; to: { chainId: number; address: string }; amount: string; user: string; slippageBps: number | null }) =>
+  relayQuote: (body: { from: { chainId: number; address: string }; to: { chainId: number; address: string }; amount: string; user: string; recipient?: string | null; slippageBps: number | null }) =>
     call<{ steps: import("@/engine/routers/types").RouterStep[]; requestId: string | null; amountOut?: string }>("/api/quote/relay", { method: "POST", body: JSON.stringify(body) }),
   qieName: (name: string) => call<{ address: string | null }>(`/api/qie-id?name=${encodeURIComponent(name)}`),
   /** A QIEDEX swap on QIE, built for the user's wallet (the approval first when one is needed). */

@@ -30,7 +30,7 @@ export interface LadderInput {
   raw: bigint | null;
   balance: { state: "loading" | "unread" | "known"; raw: bigint; text: string };
   chainName: string;
-  recipient: { status: "none" | "ok" | "checking" | "bad"; reason?: string; applies: boolean };
+  recipient: { status: "none" | "ok" | "checking" | "bad"; reason?: string };
   route: Route | undefined;
   /** The price on screen belongs to another input. */
   stale: boolean;
@@ -70,8 +70,6 @@ export function ladder(i: LadderInput): Rung {
   if (i.balance.state === "unread") return { label: `Can't read your ${i.from.symbol} right now`, disabled: true, tone: "idle", note: { tone: "info", text: COPY.balanceUnread(i.from.symbol, i.chainName) } };
   if (i.raw > i.balance.raw) return { label: `Not enough ${i.from.symbol}`, disabled: true, tone: "idle", note: { tone: "info", text: COPY.insufficient(i.balance.text, i.from.symbol, i.chainName) } };
 
-  if (i.recipient.status !== "none" && !i.recipient.applies)
-    return { label: "Recipient doesn't apply here", act: { kind: "settings", label: "Open settings" }, tone: "fix", note: { tone: "info", text: COPY.recipientPair } };
   if (i.recipient.status === "checking") return { label: "Checking the name…", disabled: true, tone: "idle" };
   if (i.recipient.status === "bad") return { label: "Check the recipient", act: { kind: "settings", label: "Open settings" }, tone: "fix", note: { tone: "error", text: i.recipient.reason ?? "" } };
 

@@ -13,6 +13,8 @@ const body = z.object({
   to: token,
   amount: z.string().regex(/^\d{1,40}$/),
   user: z.string().refine((v) => isAddress(v)),
+  /** The route's last leg, sent to someone else: Relay pays them (never the browser's choice of anyone else). */
+  recipient: z.string().refine((v) => isAddress(v)).nullable().optional(),
   slippageBps: z.number().int().min(10).max(200).nullable().default(null),
 });
 
@@ -34,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     const quote = await relayQuote(
       {
         user,
-        recipient: user,
+        recipient: b.recipient ? getAddress(b.recipient) : user,
         originChainId: b.from.chainId,
         originCurrency: b.from.address,
         destinationChainId: b.to.chainId,

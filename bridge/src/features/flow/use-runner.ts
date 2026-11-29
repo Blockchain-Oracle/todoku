@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { BaseError, erc20Abi, formatUnits, type Hash, parseAbi, parseEther, UserRejectedRequestError } from "viem";
+import { type Address, BaseError, erc20Abi, formatUnits, type Hash, parseAbi, parseEther, UserRejectedRequestError } from "viem";
 import { useConnection } from "wagmi";
 import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 
@@ -400,14 +400,14 @@ export function useRunner() {
   }, [address, connector, ensureChain, patch]);
 
   const startPlan = useCallback(
-    (route: Route, from: Token, to: Token, text: string, rawAmount: bigint, slippageBps: number | null) => {
-      // The legs this route was priced on (QIE can leave on either lane): never re-derived.
+    (route: Route, from: Token, to: Token, text: string, rawAmount: bigint, slippageBps: number | null, recipient: { address: string; name: string | null } | null = null) => {
+      // The legs this route was priced on (QIE can leave on either lane; a recipient adds who's paid): never re-derived.
       const legs = route.plan ?? planFor(from, to);
       if (!address || !legs) return;
       const id = newTransferId();
       ctx.current = null;
-      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps, gas: route.gas };
-      setMeta({ id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: text, qie: route.qieOut, deliver: "qie", recipient: null, recipientName: null });
+      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps, gas: route.gas, recipient: (recipient?.address as Address | undefined) ?? null };
+      setMeta({ id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: text, qie: route.qieOut, deliver: "qie", recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
       setTransfer(null);
       setSteps(planSteps(legs));
       void runPlanned();
@@ -421,11 +421,11 @@ export function useRunner() {
       if (!t.to) return;
       const from: Token = { chainId: t.from.chainId, address: t.from.token, symbol: t.from.symbol, name: t.from.symbol, decimals: t.from.decimals, logo: logoFor(t.from.chainId, t.from.token, t.from.symbol) };
       const to: Token = { chainId: t.to.chainId, address: t.to.token, symbol: t.to.symbol, name: t.to.symbol, decimals: t.to.decimals, logo: logoFor(t.to.chainId, t.to.token, t.to.symbol), wrapped: t.to.symbol === "WQIE" };
-      const legs = planVia(from, to, t.lane);
+      const legs = planVia(from, to, t.lane, Boolean(t.recipient));
       if (!legs) return;
       ctx.current = null;
-      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null, gas: null };
-      setMeta({ id: t.id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText(BigInt(t.from.amount), from), qie: BigInt(t.releasedQie ?? t.quotedQie), deliver: "qie", recipient: null, recipientName: null });
+      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null, gas: null, recipient: (t.recipient as Address | null) ?? null };
+      setMeta({ id: t.id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText(BigInt(t.from.amount), from), qie: BigInt(t.releasedQie ?? t.quotedQie), deliver: "qie", recipient: t.recipient ?? null, recipientName: null });
       setTransfer(t);
       setSteps(planSteps(legs));
       void runPlanned();

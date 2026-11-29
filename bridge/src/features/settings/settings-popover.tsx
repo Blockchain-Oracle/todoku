@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { type BridgeSettings, SLIPPAGE_OPTIONS, type Slippage } from "./use-settings";
 
 /** The card's gear (Hashi's settings popover): max slippage, and who gets the QIE. The gear lights up when changed. */
-/** `open`/`onOpenChange` let the card open it as a fix ("Recipient doesn't apply here" → Open settings). */
+/** `open`/`onOpenChange` let the card open it as a fix ("Check the recipient" → Open settings). */
 export function SettingsPopover({ settings, open, onOpenChange }: { settings: BridgeSettings; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const { recipient } = settings;
   return (
@@ -65,7 +65,7 @@ export function SettingsPopover({ settings, open, onOpenChange }: { settings: Br
               {recipient.status === "bad"
                 ? recipient.reason
                 : recipient.status === "ok"
-                  ? `${recipient.name ? `${recipient.name} · ` : ""}${shortAddress(recipient.address)} on QIE · one more signature on QIE`
+                  ? `${recipient.name ? `${recipient.name} · ` : ""}${shortAddress(recipient.address)} gets what lands, on any route`
                   : "Empty = your own wallet"}
             </p>
           </section>

@@ -58,7 +58,7 @@ export function rowStatus(state: ServerTransfer["state"]): RowStatus {
   return "pending";
 }
 
-const LEG_NAME: Record<string, string> = { relay: "Relay", bridge: "QIE Bridge", unwrap: "Unwrap", wrap: "Wrap", dex: "QIEDEX", "qusdc-mint": "QUSDC vault", "qusdc-redeem": "QUSDC vault" };
+const LEG_NAME: Record<string, string> = { relay: "Relay", bridge: "QIE Bridge", unwrap: "Unwrap", wrap: "Wrap", dex: "QIEDEX", "qusdc-mint": "QUSDC vault", "qusdc-redeem": "QUSDC vault", send: "Send" };
 
 export function transferRow(t: ServerTransfer): TransferRowView {
   const status = rowStatus(t.state);

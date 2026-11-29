@@ -19,6 +19,8 @@ export interface RoutesInput {
   to: Token;
   amount: bigint;
   user?: string;
+  /** Someone else gets what lands (non-lane pairs quote the send, or Relay pays them directly). */
+  recipient?: string | null;
   /** null = Auto (Relay sets it per route). */
   slippageBps: number | null;
 }
@@ -37,7 +39,7 @@ interface RoutesResponse {
  */
 export function useRoutes(input: RoutesInput | null) {
   return useQuery({
-    queryKey: ["routes", input?.from.chainId, input?.from.address.toLowerCase(), input?.to.chainId, input?.to.address.toLowerCase(), input?.amount.toString(), input?.user?.toLowerCase(), input?.slippageBps],
+    queryKey: ["routes", input?.from.chainId, input?.from.address.toLowerCase(), input?.to.chainId, input?.to.address.toLowerCase(), input?.amount.toString(), input?.user?.toLowerCase(), input?.recipient?.toLowerCase(), input?.slippageBps],
     enabled: Boolean(input && input.amount > 0n),
     placeholderData: keepPreviousData,
     staleTime: 10_000,
@@ -48,7 +50,7 @@ export function useRoutes(input: RoutesInput | null) {
         method: "POST",
         signal,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ from: pick(input!.from), to: pick(input!.to), amount: input!.amount.toString(), user: input!.user, slippageBps: input!.slippageBps }),
+        body: JSON.stringify({ from: pick(input!.from), to: pick(input!.to), amount: input!.amount.toString(), user: input!.user, recipient: input!.recipient ?? undefined, slippageBps: input!.slippageBps }),
       });
       const body = (await response.json()) as RoutesResponse & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Routes are unavailable right now");

@@ -33,6 +33,8 @@ export const COVER_UNITS = {
   unwrap: GAS.qie.unwrap,
   "qusdc-mint": GAS.qie["qusdc-mint"] + 46_000n,
   "qusdc-redeem": GAS.qie["qusdc-redeem"],
+  /** Forwarding what landed to someone else. */
+  send: GAS.qie.send,
 } as const;
 
 export type CoverStep = keyof typeof COVER_UNITS;

@@ -5,7 +5,7 @@
  */
 
 /** Legs that finish in their own single transaction on QIE: confirmed means landed. */
-export const ATOMIC_LEGS: ReadonlySet<string> = new Set(["unwrap", "wrap", "dex", "qusdc-mint", "qusdc-redeem"]);
+export const ATOMIC_LEGS: ReadonlySet<string> = new Set(["unwrap", "wrap", "dex", "qusdc-mint", "qusdc-redeem", "send"]);
 
 export type LegState = "pending" | "sent" | "landed";
 

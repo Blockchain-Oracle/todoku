@@ -62,6 +62,7 @@ export function planSteps(legs: PlanLeg[]): StepView[] {
     if (leg.kind === "dex")
       return [{ id: `${i}-sign`, label: `Swap ${leg.from.symbol} for ${leg.to.symbol}`, chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: isNative(leg.from) ? "QIEDEX, on QIE" : "QIEDEX, on QIE · two signatures" }];
     if (leg.kind === "qusdc-mint") return [{ id: `${i}-sign`, label: "Turn WUSDC into QUSDC", chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: "QIE's vault, 1:1 · two signatures" }];
+    if (leg.kind === "send") return [{ id: `${i}-sign`, label: `Send the ${leg.token.symbol} to the recipient`, chainId: leg.token.chainId, who: "you", state: "preview", note: `On ${chainName(leg.token.chainId)}` }];
     return [{ id: `${i}-sign`, label: "Turn QUSDC into WUSDC", chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: "QIE's vault, 1:1" }];
   });
 }
@@ -71,7 +72,7 @@ export function legRecords(legs: PlanLeg[]) {
   return legs.map((leg, i) => ({
     id: `leg-${i}`,
     kind: leg.kind,
-    chainId: leg.kind === "relay" ? leg.from.chainId : leg.kind === "bridge" ? leg.action.chainId : QIE_CHAIN_ID,
+    chainId: leg.kind === "relay" ? leg.from.chainId : leg.kind === "bridge" ? leg.action.chainId : leg.kind === "send" ? leg.token.chainId : QIE_CHAIN_ID,
     label: planSteps([leg])[0].label,
   }));
 }
@@ -124,6 +125,8 @@ export interface PlanRun {
   record: ServerTransfer | null;
   /** How the route said each chain's fee is paid (null when resumed: read again at each step). */
   gas: GasLine[] | null;
+  /** Someone else gets what lands (a final Relay leg pays them, or a final send leg forwards it). */
+  recipient: Address | null;
 }
 
 
@@ -154,6 +157,8 @@ function landsIn(leg: PlanLeg): Token {
       return QIE_SIDE[2];
     case "qusdc-redeem":
       return FAR.wusdc;
+    case "send":
+      return leg.token;
   }
 }
 
@@ -218,6 +223,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
       kind: "plan",
       to: { chainId: run.to.chainId, token: run.to.address, symbol: run.to.symbol, decimals: run.to.decimals },
       legs: legRecords(run.legs),
+      recipient: run.recipient,
     });
     h.setTransfer(record);
   };
@@ -251,6 +257,8 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
     const sign = `${i}-sign`;
     const land = `${i}-land`;
     const lands = landsIn(leg);
+    // Where this leg's arrival is measured: the recipient's address when this leg pays them, else the person's own.
+    const owner: Address = (leg.kind === "relay" && leg.toRecipient) || leg.kind === "send" ? (run.recipient ?? h.user) : h.user;
     const rec = record?.legs?.[i];
     const state = rec ? legState(rec) : "pending";
     if (state === "landed") {
@@ -278,7 +286,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             const keep = isNative(leg.from) ? (await readClient(leg.from.chainId).getGasPrice()) * 400_000n : 0n;
             const spend = lesser(carry, held > keep ? held - keep : 0n);
             if (spend <= 0n) throw new Error(`No ${leg.from.symbol} from this transfer is in your wallet on ${chainName(leg.from.chainId)}`);
-            const quote = await api.relayQuote({ from: leg.from, to: leg.to, amount: spend.toString(), user: h.user, slippageBps: h.slippageBps });
+            const quote = await api.relayQuote({ from: leg.from, to: leg.to, amount: spend.toString(), user: h.user, recipient: leg.toRecipient ? run.recipient : null, slippageBps: h.slippageBps });
             steps = quote.steps;
             requestId = quote.requestId;
             expect = quote.amountOut ? BigInt(quote.amountOut) : 1n;
@@ -289,7 +297,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             if (i === 0) await gasFor(leg.from.chainId, leg.from.address, sign);
             else await coverGas(leg.from.chainId, run.id, h, sign);
           }
-          before = await balanceOf(lands, h.user);
+          before = await balanceOf(lands, owner);
           h.patch(sign, { state: "active", startedAt: Date.now() });
           const signSteps = steps.filter((st) => st.sign);
           const txSteps = steps.filter((st) => st.tx);
@@ -315,6 +323,30 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             tx = hash;
           }
           if (!tx) throw new Error("Relay sent nothing to sign");
+        } else if (leg.kind === "send") {
+          // Forward what this transfer brought to the recipient (a native coin keeps this send's own fee back).
+          const t = leg.token;
+          if (!run.recipient) throw new Error("No recipient to send it to");
+          if (!isNative(t)) await gasFor(t.chainId, t.address, sign);
+          const held = await balanceOf(t, h.user);
+          const keep = !isNative(t) ? 0n : t.chainId === QIE_CHAIN_ID ? QIE_RESERVE : (await gasNeeded(t.chainId, GAS.qie.send)) * 2n;
+          const give = lesser(carry, held > keep ? held - keep : 0n);
+          if (give <= 0n) throw new Error(`No ${t.symbol} from this transfer is in your wallet on ${chainName(t.chainId)}`);
+          before = await balanceOf(t, run.recipient);
+          expect = give;
+          await h.ensureChain(t.chainId);
+          h.patch(sign, { state: "active", label: `Send ${amountText(give, t)} ${t.symbol} to the recipient`, startedAt: Date.now() });
+          const hash = isNative(t)
+            ? await sendTransaction(wagmiConfig, { to: run.recipient, value: give, chainId: t.chainId })
+            : await writeContract(wagmiConfig, { address: t.address as Address, abi: erc20Abi, functionName: "transfer", args: [run.recipient, give], chainId: t.chainId });
+          saveMemo(run.id, i, { tx: hash, before: before.toString(), expect: expect.toString(), requestId: null });
+          h.patch(sign, { state: "progress", tx: hash, startedAt: Date.now(), etaSeconds: 6 });
+          const receipt = await readClient(t.chainId).waitForTransactionReceipt({ hash });
+          if (receipt.status !== "success") {
+            dropMemo(run.id, i);
+            throw new Error(`The send didn't go through on ${chainName(t.chainId)}. The ${t.symbol} is still in your wallet.`);
+          }
+          tx = hash;
         } else if (leg.kind === "bridge") {
           const a = leg.action;
           const client = readClient(a.chainId);
@@ -402,8 +434,9 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
 
       // ---- Land ----
       if (ATOMIC_LEGS.has(leg.kind)) {
-        const now = await balanceOf(lands, h.user);
-        const arrived = before !== null && now > before ? now - before : lesser(expect, now);
+        const now = await balanceOf(lands, owner);
+        // A send lands what was sent (the recipient's other incoming funds aren't this transfer's).
+        const arrived = leg.kind === "send" ? expect : before !== null && now > before ? now - before : lesser(expect, now);
         carry = arrived;
         h.patch(sign, { note: `${amountText(arrived, lands)} ${lands.symbol} arrived` });
         await report(i, { tx, arrived: arrived.toString(), final: last, before: before?.toString(), expect: expect.toString(), target: target(lands) });
@@ -423,7 +456,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
         }
       }
       // Without a "before" (an old record), count no more than the leg was quoted to bring and the wallet holds.
-      const arrived = before !== null ? await waitArrival(lands, h.user, before, expect) : lesser(expect, await balanceOf(lands, h.user));
+      const arrived = before !== null ? await waitArrival(lands, owner, before, expect) : lesser(expect, await balanceOf(lands, owner));
       carry = arrived;
       h.patch(land, { state: "done", note: `${amountText(arrived, lands)} ${lands.symbol} arrived` });
       await report(i, { tx, arrived: arrived.toString(), final: last });

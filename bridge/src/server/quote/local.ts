@@ -3,9 +3,9 @@ import "server-only";
 import { type Address, formatUnits } from "viem";
 
 import { COPY } from "@/config/copy";
-import { GAS } from "@/config/gas";
+import { GAS, QIE_KEEP_WEI } from "@/config/gas";
 import { QIE_CHAIN_ID } from "@/config/qie";
-import { localBlock, type PlanLeg, planFor } from "@/engine/pairs";
+import { localBlock, type PlanLeg, planFor, withRecipient } from "@/engine/pairs";
 import { type Condition, type Leg, rankRoutes, type Route } from "@/engine/route";
 import { isNative, type Token } from "@/engine/tokens";
 import { prices } from "@/server/prices";
@@ -45,15 +45,17 @@ export async function dexQuote(from: Token, to: Token, amount: bigint, slippageB
 }
 
 const legView = (legs: PlanLeg[]): Leg[] =>
-  legs.map((l) => ({ kind: "router" as const, provider: l.kind === "dex" ? "QIEDEX" : "WQIE", fromChainId: QIE_CHAIN_ID, toChainId: QIE_CHAIN_ID }));
+  legs.filter((l) => l.kind !== "send").map((l) => ({ kind: "router" as const, provider: l.kind === "dex" ? "QIEDEX" : "WQIE", fromChainId: QIE_CHAIN_ID, toChainId: QIE_CHAIN_ID }));
 
 /** An ERC-20 approve before QIEDEX's router takes a token. */
 const APPROVE_GAS = 46_000n;
 
-export async function quoteLocal(input: { from: Token; to: Token; amount: bigint; user?: Address; slippageBps: number | null; ip: string | null }, signal: AbortSignal): Promise<QuoteResult> {
+export async function quoteLocal(input: { from: Token; to: Token; amount: bigint; user?: Address; recipient?: Address; slippageBps: number | null; ip: string | null }, signal: AbortSignal): Promise<QuoteResult> {
   const { from, to, amount } = input;
   const blocked = localBlock(from, to);
-  const legs = planFor(from, to);
+  const plain = planFor(from, to);
+  // Sent to someone else: one more transfer on QIE after the swap (rule 1: every pair can pay another address).
+  const legs = plain && input.recipient ? withRecipient(plain, to) : plain;
   if (blocked || !legs) {
     const unavailable: Unavailable[] = [{ id: "local", label: "on QIE", legs: [], reason: "no-route", copy: blocked ?? COPY.samePair, minAmount: null }];
     return { routes: [], unavailable, notices: [], quotedAt: Date.now() };
@@ -63,7 +65,8 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
   const leg = legs[0];
   // One step on QIE: native QIE in keeps its fee back; any other token needs a little QIE (held, or Todoku covers it).
   const units = GAS.qie[leg.kind === "dex" ? "dex" : leg.kind === "unwrap" ? "unwrap" : "wrap"] + (leg.kind === "dex" && !isNative(from) ? APPROVE_GAS : 0n);
-  const gas = await gasPlan([isNative(from) ? { chainId: QIE_CHAIN_ID, units, nativeIn: amount } : { chainId: QIE_CHAIN_ID, units, spends: from.address }], { user: input.user, ip: input.ip });
+  const sendUnits = input.recipient ? GAS.qie.send : 0n;
+  const gas = await gasPlan([isNative(from) ? { chainId: QIE_CHAIN_ID, units: units + sendUnits, nativeIn: amount } : { chainId: QIE_CHAIN_ID, units: units + sendUnits, spends: from.address }], { user: input.user, ip: input.ip });
   conditions.push(...gas.conditions);
 
   let out = amount;
@@ -96,6 +99,12 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     id = `local:${leg.kind}`;
   }
 
+  // A native coin forwarded to someone keeps that send's fee back: they get a little less (the card shows that).
+  if (input.recipient && isNative(to)) {
+    out = out > QIE_KEEP_WEI ? out - QIE_KEEP_WEI : 0n;
+    outMin = outMin > QIE_KEEP_WEI ? outMin - QIE_KEEP_WEI : 0n;
+  }
+
   const route: Route = {
     id,
     kind: "plan",
@@ -117,7 +126,7 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     totalImpactPct: impact,
     swapImpactPct: impact,
     etaSeconds: 6,
-    signatures: isNative(from) ? 1 : leg.kind === "unwrap" ? 1 : 2,
+    signatures: (isNative(from) ? 1 : leg.kind === "unwrap" ? 1 : 2) + (input.recipient ? 1 : 0),
     steps: [],
     requestId: null,
     gasTopup: null,
