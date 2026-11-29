@@ -56,7 +56,7 @@ function cardCsp() {
     "https://verify.walletconnect.com",
   ];
   // TON Connect's bridges, for a TON source (Tonkeeper, Telegram Wallet, MyTonWallet, Tonhub).
-  const tonConnect = ["https://bridge.tonapi.io", "https://walletbot.me", "https://tonconnectbridge.mytonwallet.org", "https://connect.tonhubapi.com"];
+  const tonConnect = ["https://bridge.tonapi.io", "https://walletbot.me", "https://tonconnectbridge.mytonwallet.org", "https://connect.tonhubapi.com", "https://config.ton.org"];
   return {
     connectDomains: [origin(), ...walletConnect, ...tonConnect],
     resourceDomains: [origin(), "https://assets.relay.link", "https://coin-images.coingecko.com", "https://static.tronscan.org", "https://upload.wikimedia.org"],

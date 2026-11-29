@@ -29,7 +29,8 @@ const accountOf = (wallet: Wallet): TonAccount => ({ raw: wallet.account.address
 function get(origin: string): TonConnect {
   if (connector) return connector;
   // The wallet fetches the manifest itself; it names Todoku Bridge's site, not the chat app's sandbox.
-  connector = new TonConnect({ manifestUrl: `${origin}/tonconnect-manifest.json` });
+  // No analytics from inside someone's chat (its collector isn't in the card's network list anyway).
+  connector = new TonConnect({ manifestUrl: `${origin}/tonconnect-manifest.json`, analytics: { mode: "off" } });
   connector.onStatusChange(
     (wallet) => {
       if (wallet) waiting?.(accountOf(wallet));
