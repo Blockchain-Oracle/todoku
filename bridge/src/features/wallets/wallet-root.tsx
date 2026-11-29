@@ -26,7 +26,7 @@ export const appKit = createAppKit({
   projectId,
   metadata: {
     name: "Todoku Bridge",
-    description: "Into QIE from any chain, back out to any token.",
+    description: "Bridge to QIE, and back.",
     url: typeof window === "undefined" ? clientEnv.NEXT_PUBLIC_APP_URL : window.location.origin,
     icons: [`${clientEnv.NEXT_PUBLIC_APP_URL}/icon.png`],
   },
