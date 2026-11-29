@@ -9,7 +9,8 @@ import { useBalance, useReadContract } from "wagmi";
 import { useConnection } from "@/hooks/use-connection";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatNaira, formatToken } from "@/lib/format";
-import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
+import { bridgeLink } from "@/lib/bridge";
+import { appChain, isTestnet, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
 import { pricesQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ export function useBalances() {
     qusdcNaira: ngn !== null ? qusdcAmount * ngn : null,
     totalNaira: ngn !== null && qieUsd !== null ? (qieAmount * qieUsd + qusdcAmount) * ngn : null,
     qieAmount,
+    qieUsd,
     isLoading: qie.isLoading || qusdc.isLoading,
     pricesLoading: prices.isLoading,
     refetch: () => Promise.all([qie.refetch(), qusdc.refetch()]),
@@ -65,7 +67,8 @@ export function BalanceCard() {
           Your balance
         </p>
         <Link
-          href="/app/get-qie"
+          href={isTestnet ? "/app/get-qie" : bridgeLink({ to: "QIE" })}
+          target={isTestnet ? undefined : "_blank"}
           className={cn(
             "relative inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
             low ? "bg-live text-white hover:bg-live/90" : "bg-ink-foreground/10 hover:bg-ink-foreground/15",

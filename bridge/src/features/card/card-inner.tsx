@@ -58,6 +58,18 @@ function parseAmount(value: string, decimals: number): bigint | null {
   }
 }
 
+/** `/?to=qie&usd=5` (Todoku's "Not enough QIE", its balance card, Get QIE): what to get and how many dollars of it. */
+function readPrefill(): { to: Token | null; usd: string | null } {
+  if (typeof window === "undefined") return { to: null, usd: null };
+  const params = new URLSearchParams(window.location.search);
+  const want = params.get("to")?.toLowerCase();
+  const usd = Number(params.get("usd"));
+  return {
+    to: QIE_SIDE.find((t) => t.symbol.toLowerCase() === want) ?? null,
+    usd: Number.isFinite(usd) && usd > 0 ? usd.toFixed(2).replace(/\.00$/, "") : null,
+  };
+}
+
 /** The button stays short; the full reason goes on the line under the card (never cut off). */
 type ButtonState = { label: string; action?: () => void; disabled?: boolean; note?: { tone: "info" | "warn" | "error"; text: string } };
 
@@ -97,11 +109,14 @@ export default function CardInner() {
   const settings = useBridgeSettings(address);
   const runner = useRunner();
   const activity = useActivity(address);
+  const [prefill] = useState(readPrefill);
   const [from, setFrom] = useState<Token | null>(null);
-  const [to, setTo] = useState<Token | null>(QIE_NATIVE);
+  const [to, setTo] = useState<Token | null>(prefill.to ?? QIE_NATIVE);
   /** What the user typed, in the token or in dollars (MetaMask's switch under the amount). */
-  const [typed, setTyped] = useState("");
-  const [usdMode, setUsdMode] = useState(false);
+  const [typed, setTyped] = useState(prefill.usd ?? "");
+  const [usdMode, setUsdMode] = useState(prefill.usd !== null);
+  /** A prefilled dollar amount still waiting for a token to send. */
+  const [prefilled, setPrefilled] = useState(prefill.usd !== null);
   const [unitSwap, setUnitSwap] = useState<{ token: string; usd: string } | null>(null);
   const [maxSet, setMaxSet] = useState(false);
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
@@ -119,6 +134,16 @@ export default function CardInner() {
     [runner],
   );
 
+  // The prefill is read once; drop it from the address bar so a reload starts clean.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("to") && !params.has("usd")) return;
+    params.delete("to");
+    params.delete("usd");
+    const rest = params.toString();
+    window.history.replaceState(null, "", rest ? `/?${rest}` : "/");
+  }, []);
+
   // /?t=<id> (from Activity or a tracker page): continue that transfer in the card.
   useEffect(() => {
     if (!address || runner.phase !== "idle") return;
@@ -132,6 +157,18 @@ export default function CardInner() {
   }, [address, runner.phase, resumeTransfer]);
 
   const holding = useMemo(() => (from ? holdings.find((h) => tokenKey(h.token) === tokenKey(from)) : undefined), [from, holdings]);
+  // A prefilled dollar amount starts from the holding that covers it best (off QIE), so one tap reaches Review.
+  // Set during render (React's "adjust state when props change" pattern), once the balances are in.
+  if (prefilled && !loading && holdings.length) {
+    setPrefilled(false);
+    if (!from) {
+      const need = Number(typed) || 0;
+      const offQie = holdings.filter((h) => h.token.chainId !== QIE_CHAIN_ID && (h.usd ?? 0) > 0);
+      const best = offQie.find((h) => (h.usd ?? 0) >= need * 1.05) ?? offQie[0];
+      if (best) setFrom(best.token);
+    }
+  }
+
   const fromChain = from ? findChain(from.chainId) : undefined;
   const livePrice = useTokenPrice(from);
   const usdEach = livePrice ?? (holding && holding.usd !== null && holding.amount > 0 ? holding.usd / holding.amount : null);

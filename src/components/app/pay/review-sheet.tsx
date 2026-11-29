@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { type Hex, erc20Abi } from "viem";
+import { type Hex, erc20Abi, formatUnits } from "viem";
 import { useReadContract } from "wagmi";
 
 import { storedRef, storedShop } from "@/components/ref-capture";
@@ -21,7 +21,8 @@ import { useNow } from "@/hooks/use-now";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { QUOTE_EXPIRED_COPY } from "@/hooks/use-tx-flow";
 import { formatLocal, formatNaira, formatToken } from "@/lib/format";
-import { appChain, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
+import { bridgeLink, shortfallUsd } from "@/lib/bridge";
+import { appChain, isTestnet, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
 import type { PlanView } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { radioKeys } from "@/lib/radio-keys";
@@ -320,6 +321,13 @@ function ReviewBody({
   const have = asset === "QIE" ? balances.qieWei : balances.qusdcMicro;
   const short = q !== undefined && !balances.isLoading && have < need;
   const noGas = asset === "QUSDC" && !balances.isLoading && balances.qieWei === 0n;
+  // Mainnet: bring the gap in through Todoku Bridge, prefilled in dollars. Testnet: the faucets on Get QIE.
+  const gapUsd =
+    asset === "QIE"
+      ? shortfallUsd(Number(formatUnits(need - have > 0n ? need - have : 0n, 18)), balances.qieUsd)
+      : shortfallUsd(Number(formatUnits(need - have > 0n ? need - have : 0n, 6)), 1);
+  const getMore = isTestnet ? "/app/get-qie" : bridgeLink({ to: asset === "QIE" ? "QIE" : "QUSDC", usd: gapUsd });
+  const getGas = isTestnet ? "/app/get-qie" : bridgeLink({ to: "QIE", usd: 1 });
   const face = q?.amountLocal ?? request.amountLocal ?? plan?.amount ?? 0;
   const discount = q?.agent?.discountLocal ?? 0;
   const naira = Math.round((face - discount) * 100) / 100;
@@ -536,8 +544,8 @@ function ReviewBody({
               <p>
                 You have {asset === "QIE" ? formatToken(have, 18) : formatToken(have, 6)}; this needs{" "}
                 {asset === "QIE" ? formatToken(need, 18, 3) : formatToken(need, 6, 4)}.{" "}
-                <Link href="/app/get-qie" className="font-semibold underline underline-offset-4">
-                  Get {qieSymbol}
+                <Link href={getMore} target={isTestnet ? undefined : "_blank"} className="font-semibold underline underline-offset-4">
+                  {isTestnet ? `Get ${qieSymbol}` : `Bridge ${asset === "QIE" ? qieSymbol : qusdcSymbol} in`}
                 </Link>
               </p>
             </Notice>
@@ -545,8 +553,8 @@ function ReviewBody({
             <Notice tone="warning" icon={Fuel} title={`You need a little ${qieSymbol} for the network fee`}>
               <p>
                 Paying in {qusdcSymbol} still costs a tiny network fee in {qieSymbol}.{" "}
-                <Link href="/app/get-qie" className="font-semibold underline underline-offset-4">
-                  Get {qieSymbol}
+                <Link href={getGas} target={isTestnet ? undefined : "_blank"} className="font-semibold underline underline-offset-4">
+                  {isTestnet ? `Get ${qieSymbol}` : `Bridge ${qieSymbol} in`}
                 </Link>
               </p>
             </Notice>

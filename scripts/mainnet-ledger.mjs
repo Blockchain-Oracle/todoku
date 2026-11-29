@@ -15,7 +15,9 @@ const TRACKED = [
   { address: "0x3A39BE2C629F37b069BB2fD2602F9D3f4b040336", label: "Operator (staging)", kind: "wallet", env: "staging" },
   { address: "0xD2Ab8637423196a0769851417c08352294BF60a9", label: "Rewards (cashback and invites)", kind: "wallet", env: "production" },
   { address: "0xb4d9538C9A2E6d67a6dE5602EB0E107563bFe704", label: "Treasury (revenue)", kind: "wallet", env: "production" },
+  { address: "0xdA5e9DD839F057E3AA68c0B15dACC681Be32B8c1", label: "Todoku Bridge fee cover", kind: "wallet", env: "bridge" },
 ];
+const DRIP = "0xda5e9dd839f057e3aa68c0b15dacc681be32b8c1";
 
 /** Transactions outside the tracked addresses that belong in the story (how the first QIE arrived). */
 const EXTRA = [
@@ -103,8 +105,14 @@ function describe(tx, transfers) {
     const amount = fmtQie(qie(tx.value));
     if (from === tracked.get("0xd2ab8637423196a0769851417c08352294bf60a9")?.address.toLowerCase())
       return { kind: "Reward", what: `Cashback or invite reward paid: ${amount} to ${nameOf(tx.to?.hash)}` };
+    if (from === DRIP) return { kind: "Bridge", what: `Todoku Bridge covered a network fee on QIE: ${amount} to ${nameOf(tx.to?.hash)}` };
     if (to && tracked.has(to)) {
-      const purpose = tracked.get(to).label.startsWith("Rewards") ? "as its cashback and invite float" : "for network fees";
+      const label = tracked.get(to).label;
+      const purpose = label.startsWith("Rewards")
+        ? "as its cashback and invite float"
+        : to === DRIP
+          ? "so the bridge can cover the next step's network fee for people who arrive with none"
+          : "for network fees";
       return { kind: "Funding", what: `${amount} sent to ${nameOf(tx.to.hash)} ${purpose}` };
     }
     return { kind: "Transfer", what: `${amount} from ${nameOf(tx.from.hash)} to ${nameOf(tx.to?.hash)}` };
@@ -134,7 +142,7 @@ for (const t of TRACKED) {
 }
 
 const counts = rows.reduce((acc, r) => ((acc[r.kind] = (acc[r.kind] ?? 0) + 1), acc), {});
-const kindOrder = ["Payment", "Release", "Refund", "Reclaim", "Drop", "Reward", "Rate", "Deploy", "Funding", "Admin", "Escrow", "Transfer", "Other"];
+const kindOrder = ["Payment", "Release", "Refund", "Reclaim", "Drop", "Reward", "Bridge", "Rate", "Deploy", "Funding", "Admin", "Escrow", "Transfer", "Other"];
 const now = new Date().toISOString().replace("T", " ").slice(0, 16);
 const short = (h) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 
@@ -162,7 +170,7 @@ ${balances
   .map((b) => `| ${b.label} | [\`${b.address}\`](${EXPLORER}/address/${b.address}) | ${b.balance.toLocaleString("en-US", { maximumFractionDigits: 4 })} |`)
   .join("\n")}
 
-The operators sign releases, refunds, drop claims and rate updates; they never hold customer money. Customer money only ever sits in an escrow, and the escrow can only send it to the treasury after delivery, back to the payer, or back to a drop's funder.
+The operators sign releases, refunds, drop claims and rate updates; they never hold customer money. The bridge's fee cover only ever sends a small network fee to someone who just bridged in (on QIE, BNB Chain or Ethereum); it never holds a transfer. Customer money only ever sits in an escrow, and the escrow can only send it to the treasury after delivery, back to the payer, or back to a drop's funder.
 
 ## Summary
 

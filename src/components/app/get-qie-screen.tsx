@@ -14,6 +14,7 @@ import { useConnection } from "@/hooks/use-connection";
 import { useCopy } from "@/hooks/use-copy";
 import { useNow } from "@/hooks/use-now";
 import { stepLabel, useTxFlow } from "@/hooks/use-tx-flow";
+import { bridgeLink } from "@/lib/bridge";
 import { formatToken } from "@/lib/format";
 import { appChain, isTestnet, qieSymbol, qusdcAddress, qusdcSymbol } from "@/lib/network";
 
@@ -21,8 +22,8 @@ import { useBalances } from "./balances";
 import { useConnectSheet } from "./connect-sheet";
 
 /**
- * C20 "Get QIE". Testnet: QIE's own faucet for test QIE, and Todoku's test QUSDC faucet. Mainnet: buy on an
- * exchange from QIE's own list, bridge WQIE in from BNB Chain or Ethereum, or swap QUSDC for QIE here through QIEDEX.
+ * C20 "Get QIE". Testnet: QIE's own faucet for test QIE, and Todoku's test QUSDC faucet. Mainnet: Todoku Bridge
+ * first (any token on any chain), then an exchange from QIE's own list, QIE Bridge with WQIE, or QUSDC → QIE on QIEDEX.
  */
 
 const FAUCET_ABI = parseAbi([
@@ -242,6 +243,14 @@ function MainnetOptions({ address }: { address: `0x${string}` }) {
 
   return (
     <>
+      <OptionCard logo="/logos/todoku-bridge.png" title="Todoku Bridge" body="Any token on any chain, in as QIE. No sign-in, no fee from Todoku.">
+        <Button asChild className="w-full">
+          <a href={bridgeLink({ to: "QIE" })} target="_blank" rel="noreferrer">
+            Open Todoku Bridge <ExternalLink className="size-4" />
+          </a>
+        </Button>
+      </OptionCard>
+
       <OptionCard
         logo="/logos/qie-mark.png"
         title="Buy QIE on an exchange"
@@ -265,7 +274,7 @@ function MainnetOptions({ address }: { address: `0x${string}` }) {
 
       <OptionCard
         logo="/logos/qie-mark.png"
-        title="Bridge WQIE from BNB Chain or Ethereum"
+        title="Or QIE Bridge, with WQIE"
         body="No account needed. Buy WQIE on PancakeSwap or Uniswap, then on QIE Bridge pick WQIE as the asset and QIE Mainnet as the destination: it arrives as QIE. Bridging BNB or ETH itself gives wrapped tokens that can't pay fees on QIE."
       >
         <ul className="space-y-2">
