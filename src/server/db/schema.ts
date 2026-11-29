@@ -159,6 +159,12 @@ export const orders = pgTable(
     /** A drop claim's claimer: the payer is the drop's funder (the pot), the claimer is who it's for. */
     claimer: text("claimer"),
     payLinkId: text("pay_link_id"),
+    /**
+     * The person the order belongs to when the payer is not their own wallet: a bill paid by sending QIE to its
+     * inbox (the payer is the inbox contract; the owner is the refund address). History, secrets and rewards follow
+     * `owner ?? payer`.
+     */
+    owner: text("owner"),
 
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -175,6 +181,7 @@ export const orders = pgTable(
     index("orders_drop_idx").on(t.dropId, t.createdAt),
     index("orders_claimer_idx").on(t.claimer, t.createdAt),
     index("orders_pay_link_idx").on(t.payLinkId),
+    index("orders_owner_idx").on(t.owner, t.createdAt),
   ],
 );
 
@@ -584,6 +591,36 @@ export const payLinks = pgTable(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   },
   (t) => [index("pay_links_requester_idx").on(t.requester, t.createdAt)],
+);
+
+// ── Pay by sending QIE (S4) ──────────────────────────────────────────────────────────────────
+
+/**
+ * A bill's own address (`PayInbox`, contracts/src/PayInbox.sol): a person sends plain QIE there from any wallet or an
+ * exchange; the worker pays the order into the escrow as soon as enough has arrived, or sends it all to `refundTo`.
+ * The order row is a normal quote with `payer` = this address and a 30-minute hold.
+ */
+export const payInboxes = pgTable(
+  "pay_inboxes",
+  {
+    orderId: uuid("order_id").primaryKey(),
+    /** The inbox address (lowercase), derived from the factory, the order key and the refund address. */
+    address: text("address").notNull(),
+    factory: text("factory").notNull(),
+    /** = orders.chain_order_id: the one escrow order this inbox may pay. */
+    orderKey: text("order_key").notNull(),
+    refundTo: text("refund_to").notNull(),
+    /** awaiting → paid | partial → paid | refunding → refunded | expired (nothing arrived). */
+    status: text("status").notNull().default("awaiting"),
+    /** Last balance the watcher saw (wei), so the page can say "received 0.7 of 1.0". */
+    receivedWei: text("received_wei").notNull().default("0"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    payTxHash: text("pay_tx_hash"),
+    sweepTxHash: text("sweep_tx_hash"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("pay_inboxes_address_uidx").on(t.address), index("pay_inboxes_status_idx").on(t.status, t.expiresAt)],
 );
 
 // ── Telegram ─────────────────────────────────────────────────────────────────────────────────

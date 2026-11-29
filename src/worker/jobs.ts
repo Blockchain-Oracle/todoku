@@ -5,6 +5,8 @@ import { publishFeedIfDue } from "@/server/rates/feed";
 import { accrueMissedRewards, payoutRewards } from "@/server/rewards";
 import { requery, vend } from "@/server/delivery";
 import { tendDrops } from "@/server/drops";
+import { tendInboxes } from "@/server/inbox";
+import { INBOX } from "@/config/constants";
 import { purgeExpired } from "@/server/oauth/grants";
 import { notifyOps, notifyOrder, sendDueReminders } from "@/server/telegram/notices";
 import {
@@ -87,6 +89,18 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     }),
   );
 
+  // Bill addresses (S4): looked at twice a minute, since a person is waiting on the page for their QIE to be seen.
+  await boss.work(
+    QUEUES.inboxes,
+    logged(QUEUES.inboxes, async () => {
+      const first = await tendInboxes();
+      await new Promise((r) => setTimeout(r, INBOX.watchEverySeconds * 1000));
+      const second = await tendInboxes();
+      const total = { paid: first.paid + second.paid, partial: first.partial + second.partial, refunded: first.refunded + second.refunded, swept: first.swept + second.swept };
+      return total.paid || total.partial || total.refunded || total.swept ? total : null;
+    }),
+  );
+
   // Telegram: no-ops without a bot token.
   await boss.work<TelegramNotifyJob>(
     QUEUES.telegramNotify,
@@ -111,6 +125,7 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
     QUEUES.solvency,
     QUEUES.rewards,
     QUEUES.drops,
+    QUEUES.inboxes,
     QUEUES.telegramReminders,
   ]) {
     await boss.schedule(name, EVERY_MINUTE);

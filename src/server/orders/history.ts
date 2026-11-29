@@ -93,7 +93,8 @@ function whereFor(wallet: string, filter: HistoryFilter, kind?: string) {
   return and(
     // Your own payments, and drop claims made for you. A drop's claims belong on its own page, not in its
     // funder's history, even though the funder's pot paid for them.
-    or(and(eq(orders.payer, me), ne(orders.surface, "drop")), eq(orders.claimer, me)),
+    // A bill paid by sending QIE to its own address belongs to its owner (the refund address), not the inbox.
+    or(and(eq(orders.payer, me), ne(orders.surface, "drop")), eq(orders.claimer, me), eq(orders.owner, me)),
     inArray(orders.status, filter === "all" ? VISIBLE : GROUPS[filter]),
     kind ? eq(orders.kind, kind) : undefined,
   );

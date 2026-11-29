@@ -78,6 +78,8 @@ const serverSchema = z.object({
   // Telegram (add-on 7).
   TELEGRAM_BOT_TOKEN: optionalSecret,
   TELEGRAM_OPS_CHAT_ID: z.string().optional(),
+  /** PayInboxFactory for this deployment's escrow (pay a bill by sending QIE to its own address, S4). */
+  PAY_INBOX_FACTORY: address.optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

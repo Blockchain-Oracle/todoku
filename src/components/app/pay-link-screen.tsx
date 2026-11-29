@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BadgeCheck, Clock3, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { serviceById } from "@/config/services";
@@ -17,6 +18,7 @@ import type { PayLinkView } from "@/server/pay-links";
 
 import { OperatorLogo } from "./pay/operator-logo";
 import { ReviewSheet } from "./pay/review-sheet";
+import { SendQie } from "./pay/send-qie";
 import { useReview } from "./pay/use-review";
 
 /**
@@ -38,6 +40,8 @@ export function PayLinkScreen({ initial }: { initial: PayLinkView }) {
   const { title, subtitle } = payLinkLines(view);
   const amount = formatNaira(view.amountLocal);
   const asker = view.requesterName ?? (view.requester ? shortAddress(view.requester) : null);
+  // No wallet in this browser (a phone camera opened the link): send QIE to the bill's own address instead.
+  const [sending, setSending] = useState(false);
 
   return (
     <div className="space-y-4 pb-6 pt-2">
@@ -84,14 +88,25 @@ export function PayLinkScreen({ initial }: { initial: PayLinkView }) {
         <p className="rounded-[22px] bg-muted px-4 py-3 text-center text-sm text-muted-foreground">
           {view.cancelled ? "The person who asked cancelled this link. Nothing to pay." : "This link has expired. Ask for a new one."}
         </p>
+      ) : service && sending ? (
+        <SendQie bill={{ payLink: view.id }} onBack={() => setSending(false)} />
       ) : service ? (
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={() => review.open({ service, amountLocal: view.amountLocal, payLink: { id: view.id }, who: { title, subtitle } })}
-        >
-          Pay {amount}
-        </Button>
+        <div className="space-y-1">
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => review.open({ service, amountLocal: view.amountLocal, payLink: { id: view.id }, who: { title, subtitle } })}
+          >
+            Pay {amount}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setSending(true)}
+            className="min-h-11 w-full text-center text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            Send QIE from any wallet or an exchange
+          </button>
+        </div>
       ) : null}
 
       <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
