@@ -4,6 +4,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 const CONTRACTS = [
   { name: "TodokuEscrow", file: "TodokuEscrow.sol", exportName: "todokuEscrowAbi", out: "escrow.ts" },
   { name: "FiatRateFeed", file: "FiatRateFeed.sol", exportName: "fiatRateFeedAbi", out: "fiat-rate-feed.ts" },
+  { name: "PayInbox", file: "PayInbox.sol", exportName: "payInboxAbi", out: "pay-inbox.ts" },
+  { name: "PayInboxFactory", file: "PayInbox.sol", exportName: "payInboxFactoryAbi", out: "pay-inbox-factory.ts" },
 ];
 
 for (const c of CONTRACTS) {
