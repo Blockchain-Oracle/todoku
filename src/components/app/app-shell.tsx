@@ -5,11 +5,13 @@ import {
   ArrowDownLeft,
   BookOpen,
   Check,
+  ChevronsUpDown,
   Copy,
   Gift,
   Home,
   LayoutGrid,
   ListOrdered,
+  Loader2,
   LogOut,
   Moon,
   Send,
@@ -27,7 +29,6 @@ import { useTheme } from "next-themes";
 import { type ReactNode, Suspense, createContext, useContext, useEffect, useState } from "react";
 
 import { Wordmark } from "@/components/site/wordmark";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,19 +39,21 @@ import {
 import { useConnection } from "@/hooks/use-connection";
 import { useTestMode } from "@/hooks/use-test-mode";
 import { useWalletSession } from "@/hooks/use-wallet-session";
+import { formatNaira } from "@/lib/format";
 import { isTestnet } from "@/lib/network";
 import { cn } from "@/lib/utils";
 
-import { ConnectSheetProvider, useConnectSheet } from "./connect-sheet";
-import { AddressAvatar, IdentityBadges, IdentityName } from "./identity";
+import { ConnectSheetProvider } from "./connect-sheet";
+import { AddressAvatar, IdentityName } from "./identity";
 import { ReceiveSheet } from "./receive-sheet";
 import { ResponsiveSheet } from "./responsive-sheet";
+import { SignInPage } from "./sign-in-page";
 import { trialQuery, walletQuery } from "./wallet-queries";
 
 /**
- * The app frame (S2, NEAR Business's shape in Payday Paper): a sidebar on desktop with every place, the "Get started"
- * checklist and the account at its foot; on phones a top bar and a dock under the thumb, with "More" opening every
- * other place. Places come from jobs (context/product-fidelity/product.md): nothing is reachable only by URL.
+ * The app frame, in NEAR Business's shape: an ink frame holding the sidebar (your account and balance on top, the
+ * places, "Get started", Settings) and the page on a light panel. Phones get a top bar and a dock. Signed out, the app
+ * shows the sign-in page instead of the page asked for, and opens that page once you're in.
  */
 
 interface Place {
@@ -81,6 +84,7 @@ function activeHref(pathname: string | null): string | null {
   if (match) return match.href;
   if (pathname.startsWith("/app/ask")) return "/app/drops";
   if (pathname.startsWith("/app/get-qie")) return "/app/wallet";
+  if (pathname.startsWith("/app/try")) return "/app";
   return null;
 }
 
@@ -96,9 +100,9 @@ function isFocused(pathname: string) {
   );
 }
 
-/** Public share pages (`/p`, `/r`, `/a`, `/d`) show public facts only: no app frame (rule 9). */
+/** Public pages (pay links, receipts, storefronts, gift claims, the shops list): open to anyone, no app frame. */
 function isPublic(pathname: string) {
-  return /^\/(p|r|a|d)\//.test(pathname) || pathname === "/shops";
+  return /^\/(p|r|a|d)\//.test(pathname) || pathname === "/shops" || pathname.startsWith("/oauth/");
 }
 
 const ShellContext = createContext<{ openReceive: () => void } | null>(null);
@@ -113,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ConnectSheetProvider>
       <ShellContext.Provider value={{ openReceive: () => setReceive(true) }}>
-        <Suspense fallback={<Frame pathname={null}>{children}</Frame>}>
+        <Suspense fallback={<Loading />}>
           <PathFrame>{children}</PathFrame>
         </Suspense>
         <ReceiveSheet open={receive} onOpenChange={setReceive} />
@@ -126,7 +130,18 @@ function PathFrame({ children }: { children: ReactNode }) {
   return <Frame pathname={usePathname()}>{children}</Frame>;
 }
 
+function Loading() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-ink text-ink-foreground">
+      <Loader2 className="size-5 animate-spin opacity-60" />
+    </div>
+  );
+}
+
 function Frame({ pathname, children }: { pathname: string | null; children: ReactNode }) {
+  const session = useWalletSession();
+  const { status } = useConnection();
+
   if (pathname && isPublic(pathname)) {
     return (
       <div className="flex min-h-dvh flex-col">
@@ -144,24 +159,32 @@ function Frame({ pathname, children }: { pathname: string | null; children: Reac
       </div>
     );
   }
+
+  // Signed out: the sign-in page, then the page that was asked for (NEAR's flow). A wallet that's connected and
+  // being signed in, or a session still loading, is a moment, not a question.
+  if (session.loading || status === "reconnecting" || status === "connecting") return <Loading />;
+  if (!session.signedIn) return <SignInPage />;
+
   const active = activeHref(pathname);
   const focused = pathname ? isFocused(pathname) : false;
   return (
-    <div className="min-h-dvh lg:flex lg:gap-4 lg:p-4">
+    <div className="min-h-dvh lg:flex lg:bg-ink lg:p-2.5">
       <Sidebar active={active} />
-      <TopBar />
-      {/* Pages sit in a readable column; a page whose root carries data-wide (Home, the shop) uses the full width. */}
-      <main
-        id="main"
-        tabIndex={-1}
-        className={cn(
-          "mx-auto w-full max-w-5xl flex-1 px-4 pt-3 outline-none sm:px-6 lg:px-8 lg:pt-6 print:p-0",
-          focused ? "pb-8" : "pb-32 lg:pb-12",
-          "[:where(&>:not([data-wide]))]:mx-auto [:where(&>:not([data-wide]))]:max-w-2xl",
-        )}
-      >
-        {children}
-      </main>
+      <div className="flex min-h-dvh flex-1 flex-col bg-background lg:min-h-[calc(100dvh-1.25rem)] lg:rounded-[26px]">
+        <TopBar />
+        {/* Pages sit in a readable column; a page whose root carries data-wide (Home, Wallet, the shop) uses the full width. */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cn(
+            "mx-auto w-full max-w-6xl flex-1 px-4 pt-3 outline-none sm:px-6 lg:px-10 lg:pt-8 print:p-0",
+            focused ? "pb-8" : "pb-32 lg:pb-12",
+            "[:where(&>:not([data-wide]))]:mx-auto [:where(&>:not([data-wide]))]:max-w-2xl",
+          )}
+        >
+          {children}
+        </main>
+      </div>
       {focused ? null : <Dock active={active} />}
     </div>
   );
@@ -173,25 +196,21 @@ const PILL = { type: "spring", stiffness: 500, damping: 36 } as const;
 
 function Sidebar({ active }: { active: string | null }) {
   return (
-    <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-[248px] shrink-0 flex-col gap-4 rounded-[28px] bg-card p-4 shadow-[0_24px_48px_-32px_rgb(22_22_23/0.35)] ring-1 ring-border lg:flex print:hidden">
-      <div className="flex items-center gap-2 px-1 pt-1">
-        <Link href="/app" aria-label="Todoku home">
-          <Wordmark />
-        </Link>
-        <span className="ml-auto">
-          <ModeChip />
-        </span>
-      </div>
-      <nav aria-label="Places" className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
+    <aside className="sticky top-2.5 hidden h-[calc(100dvh-1.25rem)] w-[260px] shrink-0 flex-col gap-3 py-1 pl-1 pr-3 text-ink-foreground lg:flex print:hidden">
+      <AccountCard />
+      <nav aria-label="Places" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pt-2">
         {PLACES.map((place) => (
           <RailLink key={place.href} place={place} active={active === place.href} />
         ))}
       </nav>
       <GetStarted />
-      <div className="border-t border-border pt-3">
+      <div className="space-y-0.5">
         <RailLink place={SETTINGS} active={active === SETTINGS.href} />
-        <div className="mt-2">
-          <Account placement="rail" />
+        <div className="flex items-center justify-between px-3 pt-2">
+          <Link href="/" aria-label="Todoku" className="opacity-80 hover:opacity-100">
+            <Wordmark className="text-lg" />
+          </Link>
+          <ModeChip />
         </div>
       </div>
     </aside>
@@ -205,14 +224,38 @@ function RailLink({ place, active }: { place: Place; active: boolean }) {
       href={place.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex h-11 shrink-0 items-center gap-3 rounded-2xl px-3 text-[15px] transition-colors",
-        active ? "font-semibold text-foreground" : "font-medium text-muted-foreground hover:bg-wash hover:text-foreground",
+        "relative flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors",
+        active ? "font-semibold text-ink-foreground" : "font-medium text-ink-foreground/65 hover:bg-white/5 hover:text-ink-foreground",
       )}
     >
-      {active ? <motion.span layoutId="rail-pill" transition={PILL} className="absolute inset-0 rounded-2xl bg-wash" /> : null}
+      {active ? <motion.span layoutId="rail-pill" transition={PILL} className="absolute inset-0 rounded-xl bg-white/10" /> : null}
       <Icon className="relative size-[18px]" />
       <span className="relative">{place.label}</span>
     </Link>
+  );
+}
+
+/** The top of the sidebar (NEAR's treasury card): who you are, what you hold, and the account menu. */
+function AccountCard() {
+  const { address } = useConnection();
+  const wallet = useQuery({ ...walletQuery(address), enabled: Boolean(address) });
+  if (!address) return null;
+  const total = wallet.data?.totalNgn;
+  return (
+    <AccountMenu side="bottom" align="start">
+      <button type="button" className="w-full rounded-2xl bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10">
+        <span className="flex items-center gap-3">
+          <AddressAvatar address={address} className="size-10" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">
+              <IdentityName address={address} className="truncate" />
+            </span>
+            <span className="amount block text-sm text-ink-foreground/65">{total != null ? formatNaira(total) : "—"}</span>
+          </span>
+          <ChevronsUpDown className="size-4 opacity-60" />
+        </span>
+      </button>
+    </AccountMenu>
   );
 }
 
@@ -240,40 +283,45 @@ function GetStarted() {
   const hasQie = (wallet.data?.tokens ?? []).some((t) => t.use === "pays" && t.balance !== null && BigInt(t.balance) > 0n);
   const steps = [
     { label: "Create your account", done: session.signedIn, href: null as string | null },
-    { label: "Your first bill, on us", done: Boolean(trial.data?.used), href: "/app/try" },
+    { label: "Your first bill, on us", done: Boolean(trial.data?.used) || !trial.data?.open, href: "/app/try" },
     { label: "Add QIE to your wallet", done: hasQie, href: "/app/wallet" },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   if (dismissed || doneCount === steps.length) return null;
   return (
-    <section className="rounded-3xl bg-wash p-4">
+    <section className="rounded-2xl bg-white/[0.06] p-4">
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold">Get started</p>
-        <button
-          type="button"
-          aria-label="Hide Get started"
-          onClick={() => {
-            setDismissed(true);
-            try {
-              localStorage.setItem(GET_STARTED_KEY, "1");
-            } catch {
-              // Not remembered this time.
-            }
-          }}
-          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-background"
-        >
-          <X className="size-3.5" />
-        </button>
+        <span className="flex items-center gap-1">
+          <span className="font-mono text-[11px] text-ink-foreground/60">
+            {doneCount}/{steps.length}
+          </span>
+          <button
+            type="button"
+            aria-label="Hide Get started"
+            onClick={() => {
+              setDismissed(true);
+              try {
+                localStorage.setItem(GET_STARTED_KEY, "1");
+              } catch {
+                // Not remembered this time.
+              }
+            }}
+            className="grid size-6 place-items-center rounded-full text-ink-foreground/60 hover:bg-white/10"
+          >
+            <X className="size-3.5" />
+          </button>
+        </span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background">
-        <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full bg-live transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
       </div>
-      <ul className="mt-3 space-y-1.5">
+      <ul className="mt-3 space-y-2">
         {steps.map((step) => {
           const body = (
-            <span className={cn("flex items-center gap-2 text-sm", step.done ? "text-muted-foreground line-through" : "font-medium")}>
-              <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border", step.done ? "border-transparent bg-success" : "border-border bg-background")}>
-                {step.done ? <Check className="size-3 text-success-foreground" /> : null}
+            <span className={cn("flex items-center gap-2.5 text-sm", step.done ? "text-ink-foreground/45 line-through" : "font-medium")}>
+              <span className={cn("grid size-4 shrink-0 place-items-center rounded-full", step.done ? "bg-live" : "ring-1 ring-white/30")}>
+                {step.done ? <Check className="size-3 text-white" /> : null}
               </span>
               {step.label}
             </span>
@@ -288,15 +336,22 @@ function GetStarted() {
 // ── Phone top bar and dock ───────────────────────────────────────────────────────────────────────
 
 function TopBar() {
+  const { address } = useConnection();
   return (
     <header className="sticky top-0 z-30 flex items-center gap-2 bg-background/85 px-4 pb-2 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur-md lg:hidden print:hidden">
       <Link href="/app" aria-label="Todoku home">
         <Wordmark />
       </Link>
       <ModeChip />
-      <div className="ml-auto">
-        <Account placement="bar" />
-      </div>
+      {address ? (
+        <div className="ml-auto">
+          <AccountMenu side="bottom" align="end">
+            <button type="button" aria-label="Account" className="rounded-full ring-1 ring-border">
+              <AddressAvatar address={address} className="size-9" />
+            </button>
+          </AccountMenu>
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -310,7 +365,7 @@ function Dock({ active }: { active: string | null }) {
         aria-label="Places"
         className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden print:hidden"
       >
-        <div className="flex h-[62px] items-center gap-1 rounded-full bg-foreground px-2 text-background shadow-[0_18px_40px_-18px_rgb(22_22_23/0.6)]">
+        <div className="flex h-[62px] items-center gap-1 rounded-full bg-ink px-2 text-ink-foreground shadow-[0_18px_40px_-18px_rgb(22_22_23/0.6)]">
           {DOCK.map((place) => (
             <DockLink key={place.href} place={place} active={active === place.href} />
           ))}
@@ -318,7 +373,7 @@ function Dock({ active }: { active: string | null }) {
             type="button"
             onClick={() => setMore(true)}
             aria-label="More places"
-            className={cn("relative grid h-12 w-14 place-items-center rounded-full", inMore ? "bg-background text-foreground" : "text-background/70")}
+            className={cn("relative grid h-12 w-14 place-items-center rounded-full", inMore ? "bg-ink-foreground text-ink" : "text-ink-foreground/65")}
           >
             <LayoutGrid className="size-5" />
           </button>
@@ -334,7 +389,7 @@ function Dock({ active }: { active: string | null }) {
                 href={place.href}
                 onClick={() => setMore(false)}
                 aria-current={active === place.href ? "page" : undefined}
-                className={cn("flex h-24 flex-col justify-between rounded-3xl p-4 text-[15px] font-semibold", active === place.href ? "bg-foreground text-background" : "bg-wash")}
+                className={cn("flex h-24 flex-col justify-between rounded-3xl p-4 text-[15px] font-semibold", active === place.href ? "bg-ink text-ink-foreground" : "bg-wash")}
               >
                 <Icon className="size-5" />
                 {place.label}
@@ -360,8 +415,8 @@ function DockLink({ place, active }: { place: Place; active: boolean }) {
       aria-current={active ? "page" : undefined}
       className="relative grid h-12 min-w-14 place-items-center rounded-full px-3"
     >
-      {active ? <motion.span layoutId="dock-pill" transition={PILL} className="absolute inset-0 rounded-full bg-background" /> : null}
-      <span className={cn("relative flex items-center gap-1.5 text-sm font-semibold", active ? "text-foreground" : "text-background/70")}>
+      {active ? <motion.span layoutId="dock-pill" transition={PILL} className="absolute inset-0 rounded-full bg-ink-foreground" /> : null}
+      <span className={cn("relative flex items-center gap-1.5 text-sm font-semibold", active ? "text-ink" : "text-ink-foreground/65")}>
         <Icon className="size-5" />
         {active ? place.label.split(" ")[0] : null}
       </span>
@@ -369,45 +424,19 @@ function DockLink({ place, active }: { place: Place; active: boolean }) {
   );
 }
 
-// ── The account: signed in, or Sign in ───────────────────────────────────────────────────────────
+// ── The account menu ─────────────────────────────────────────────────────────────────────────────
 
-function Account({ placement }: { placement: "rail" | "bar" }) {
-  const { address, status } = useConnection();
-  const { open } = useConnectSheet();
+function AccountMenu({ children, side, align }: { children: ReactNode; side: "top" | "bottom"; align: "start" | "end" }) {
+  const { address } = useConnection();
   const session = useWalletSession();
   const { openReceive } = useShell();
   const { resolvedTheme, setTheme } = useTheme();
   const [copied, setCopied] = useState(false);
-
-  if (status !== "connected" || !address) {
-    return (
-      <Button size="sm" className={placement === "rail" ? "w-full" : undefined} onClick={() => open()}>
-        Sign in
-      </Button>
-    );
-  }
+  if (!address) return null;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label="Account"
-          className={cn(
-            "flex items-center gap-2.5 rounded-2xl text-left transition-colors hover:bg-wash",
-            placement === "rail" ? "w-full p-2" : "rounded-full border border-border bg-card py-1 pl-1 pr-3",
-          )}
-        >
-          <AddressAvatar address={address} className={placement === "rail" ? "size-9" : "size-7"} />
-          <span className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-1 truncate text-sm font-semibold">
-              <IdentityName address={address} className="truncate" />
-              <IdentityBadges address={address} />
-            </span>
-            {placement === "rail" ? <span className="truncate text-xs text-muted-foreground">{session.signedIn ? "Signed in" : "Signing in…"}</span> : null}
-          </span>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={placement === "rail" ? "start" : "end"} side={placement === "rail" ? "top" : "bottom"} className="min-w-56 rounded-2xl p-1.5">
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align={align} side={side} className="min-w-60 rounded-2xl p-1.5">
         <DropdownMenuItem onSelect={() => openReceive()} className="h-11 rounded-xl">
           <ArrowDownLeft className="size-4" /> Receive QIE
         </DropdownMenuItem>

@@ -53,12 +53,12 @@ export function WalletScreen() {
 
   return (
     <div className="space-y-5 pb-4" data-wide>
-      <section className="rounded-[30px] bg-foreground p-6 text-background">
-        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-background/60">Total on QIE</p>
+      <section className="rounded-[28px] bg-ink p-6 text-ink-foreground">
+        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-foreground/60">Total on QIE</p>
         <p className="amount mt-2 font-display text-5xl font-semibold tracking-[-0.05em]">
           {data?.totalNgn != null ? formatNaira(data.totalNgn) : wallet.isPending ? "…" : "—"}
         </p>
-        <p className="amount mt-1 text-sm text-background/60">{data?.totalUsd != null ? `≈ $${data.totalUsd.toFixed(2)}` : " "}</p>
+        <p className="amount mt-1 text-sm text-ink-foreground/60">{data?.totalUsd != null ? `≈ $${data.totalUsd.toFixed(2)}` : " "}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button variant="secondary" onClick={openReceive}>
             <ArrowDownLeft className="size-4" /> Receive

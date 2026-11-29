@@ -85,6 +85,8 @@ function SessionSync() {
   const syncing = useRef<string | null>(null);
 
   useEffect(() => {
+    // Local screenshots run as a fixed address (use-connection.ts): leave that session alone.
+    if (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEV_AS_ADDRESS) return;
     if (!ready || session.isPending) return;
     const signedInAs = session.data?.address?.toLowerCase() ?? null;
     if (authenticated && identityToken && address) {

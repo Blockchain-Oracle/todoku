@@ -72,7 +72,7 @@ export function ConnectSheetProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function SignInOptions({ onWallet }: { onWallet: () => void }) {
+export function SignInOptions({ onWallet }: { onWallet: () => void }) {
   const { wallets } = useWallets();
   const { createWallet } = useCreateWallet();
   const { signupWithPasskey, state: signupState } = useSignupWithPasskey();

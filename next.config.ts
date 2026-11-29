@@ -9,6 +9,8 @@ const APP_ORIGIN = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:
 const ON_MCP_HOST = [{ type: "host" as const, value: "mcp\\..+" }];
 
 const nextConfig: NextConfig = {
+  // The floating dev badge covers the app's own navigation in local screenshots.
+  devIndicators: false,
   // Self-hosted on Coolify: a standalone server bundle for the `web` Docker target.
   output: "standalone",
   // Never write AGENTS.md (agent guidance lives outside the repo).

@@ -81,14 +81,14 @@ export function TrialCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section className="space-y-3 rounded-[28px] bg-foreground p-5 text-background">
+    <section className="space-y-3 rounded-[28px] bg-ink p-5 text-ink-foreground">
       <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-background text-foreground">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink-foreground text-ink">
           <Gift className="size-5" />
         </span>
         <div className="min-w-0">
           <p className="font-display text-xl font-semibold tracking-[-0.03em]">Your first bill is on us</p>
-          <p className="text-sm text-background/70">
+          <p className="text-sm text-ink-foreground/70">
             {amount} of airtime to {where}, paid into the escrow on QIE for you. No QIE needed.
           </p>
         </div>
@@ -102,7 +102,7 @@ export function TrialCard({ compact = false }: { compact?: boolean }) {
       >
         {session.signedIn ? `Send my free ${amount}` : "Create an account, get it free"} <ArrowRight className="size-4" />
       </Button>
-      {error ? <FormError className="text-background">{error}</FormError> : null}
+      {error ? <FormError className="text-ink-foreground">{error}</FormError> : null}
     </section>
   );
 }
