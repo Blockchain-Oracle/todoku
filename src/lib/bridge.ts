@@ -8,7 +8,7 @@ export function bridgeLink({ to = "QIE", usd }: { to?: "QIE" | "QUSDC"; usd?: nu
   const params = new URLSearchParams({ to: to.toLowerCase() });
   // Cents, rounded up: the bridge's own fees come out of what you send.
   if (usd !== undefined && Number.isFinite(usd) && usd > 0) params.set("usd", (Math.ceil(usd * 100) / 100).toFixed(2));
-  return `${BRIDGE_URL}/?${params}`;
+  return `${BRIDGE_URL}/app?${params}`;
 }
 
 /** What to bridge for a shortfall: the gap plus 10 % for the price moving, never under $1 (the routers' floor). */

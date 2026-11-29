@@ -46,7 +46,7 @@ async function Ledger({ searchParams }: { searchParams: Promise<Search> }) {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-card p-5 ring-1 ring-border">
           <p className="text-muted-foreground">{ledger.live ? "No transfers yet. Be the first across." : "The list is off for a moment. Try again shortly."}</p>
           <Button asChild className="h-11 rounded-full px-5">
-            <Link href="/">Bridge to QIE</Link>
+            <Link href="/app">Bridge to QIE</Link>
           </Button>
         </div>
       )}

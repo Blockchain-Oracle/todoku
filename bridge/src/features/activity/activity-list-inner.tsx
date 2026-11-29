@@ -162,7 +162,7 @@ export default function ActivityListInner() {
       <div className="flex flex-col items-center gap-4 rounded-[28px] border-2 border-dashed border-border px-6 py-12 text-center">
         <p className="text-muted-foreground">No transfers from this wallet yet.</p>
         <Button asChild className="h-12 rounded-full px-6">
-          <Link href="/">Bridge to QIE</Link>
+          <Link href="/app">Bridge to QIE</Link>
         </Button>
       </div>
     );
@@ -186,7 +186,7 @@ export default function ActivityListInner() {
                 action={
                   canContinue(t) ? (
                     <Button asChild className="h-11 w-full rounded-full">
-                      <Link href={`/?t=${t.id}`}>Continue</Link>
+                      <Link href={`/app?t=${t.id}`}>Continue</Link>
                     </Button>
                   ) : undefined
                 }

@@ -141,7 +141,7 @@ export default function CardInner() {
     params.delete("to");
     params.delete("usd");
     const rest = params.toString();
-    window.history.replaceState(null, "", rest ? `/?${rest}` : "/");
+    window.history.replaceState(null, "", rest ? `/app?${rest}` : "/app");
   }, []);
 
   // /?t=<id> (from Activity or a tracker page): continue that transfer in the card.
@@ -149,7 +149,7 @@ export default function CardInner() {
     if (!address || runner.phase !== "idle") return;
     const id = new URLSearchParams(window.location.search).get("t");
     if (!id) return;
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", "/app");
     void api
       .get(id)
       .then((t) => (t.user.toLowerCase() === address.toLowerCase() ? resumeTransfer(t) : undefined))

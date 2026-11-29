@@ -1,4 +1,4 @@
-import { Compass } from "lucide-react";
+import { ArrowLeftRight, Compass } from "lucide-react";
 import Link from "next/link";
 
 import { clientEnv } from "@/config/env";
@@ -8,7 +8,7 @@ import { WalletChip } from "@/features/wallets/wallet-chip";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark } from "./wordmark";
 
-/** The bridge's top bar: the mark on the left; Activity, Explorer, the way back to Todoku and the wallet on the right. */
+/** The app's top bar: the mark (back to the landing) on the left; Bridge, Activity, Explorer, Todoku and the wallet on the right. */
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -17,6 +17,10 @@ export function SiteHeader() {
           <Wordmark className="max-sm:text-[1.2rem]" />
         </Link>
         <div className="flex items-center gap-0.5 sm:gap-2">
+          <Link href="/app" aria-label="Bridge" className="hit-44 inline-flex items-center rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground sm:px-3">
+            <ArrowLeftRight aria-hidden className="size-[18px] sm:hidden" />
+            <span className="max-sm:hidden">Bridge</span>
+          </Link>
           <ActivityLink />
           <Link href="/explorer" aria-label="Explorer" className="hit-44 inline-flex items-center rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground sm:px-3">
             <Compass aria-hidden className="size-[18px] sm:hidden" />

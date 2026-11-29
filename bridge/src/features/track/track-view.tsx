@@ -59,7 +59,7 @@ export function TrackView({ id }: { id: string }) {
           <div className="flex flex-col gap-4 rounded-[28px] bg-card p-5 ring-1 ring-border sm:p-6">
             <StepList steps={stepsFromTransfer(t, mine)} signer={mine ? "you sign" : "sender signs"} />
             {mine && canContinue(t) ? (
-              <a href={`/?t=${t.id}`} className="inline-flex h-14 items-center justify-center rounded-[22px] bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90">
+              <a href={`/app?t=${t.id}`} className="inline-flex h-14 items-center justify-center rounded-[22px] bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90">
                 Continue
               </a>
             ) : null}
