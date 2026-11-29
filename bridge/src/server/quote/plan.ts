@@ -15,9 +15,10 @@ import { publicClient } from "@/server/chain/clients";
 import { laneSnapshot, laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 
+import { signaturesFor } from "./approvals";
 import { gasPlan, type SignStep, sizeOf, sourceStep, wantsPermit } from "./gas";
 import type { QuoteResult, Unavailable } from "./index";
-import { dexQuote, quoteLocal } from "./local";
+import { dexBands, dexQuote, quoteLocal } from "./local";
 import { relayQuote, RouterError } from "./relay";
 import { roomyMinimum } from "./minimum";
 
@@ -141,8 +142,18 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
         destinationChainId: to.chainId,
         destinationCurrency: to.address,
         amount: amount.toString(),
-        // USDC/USDT on Ethereum need ETH for the approve and lock: Relay brings a little with the fill.
-        topupGasUsd6: bridge.approve && from.chainId !== bridge.chainId && to.chainId === bridge.chainId ? 1_500_000 : null,
+        // USDC/USDT on Ethereum need ETH for the approve and lock, and a WQIE burn needs the lane chain's coin: Relay
+        // brings a little with the fill (Relay accepted $0.02 on BNB Chain, 2026-11-29).
+        topupGasUsd6:
+          from.chainId !== bridge.chainId && to.chainId === bridge.chainId
+            ? bridge.approve
+              ? 1_500_000
+              : bridge.id === "bsc-burn-wqie"
+                ? 30_000
+                : bridge.id === "eth-burn-wqie"
+                  ? 200_000
+                  : null
+            : null,
         slippageBps: input.slippageBps,
         lane: laneOf(to.chainId),
         usePermit: first && usePermit,
@@ -159,10 +170,18 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
       out = afterFee(bridgeIn, bridge.feeBps);
       outMin = afterFee(relay.amountOutMin > keep ? relay.amountOutMin - keep : 0n, bridge.feeBps);
     } else {
-      // The bridge step first: what the user hands in, less the bridge's fee. Native QIE handed to the bridge keeps its
-      // gas back, also when an unwrap made it (WQIE out): the lock can't leave the wallet empty.
+      // The bridge step first (after any steps on QIE): what reaches it, less the bridge's fee. Native QIE handed to the
+      // bridge keeps its gas back, also when an unwrap or a swap made it: the lock can't leave the wallet empty.
+      let reaching = input.amount;
+      for (const pre of legs.slice(0, legs.findIndex((l) => l.kind === "bridge"))) {
+        if (pre.kind !== "dex") continue; // unwrap and the QUSDC vault are 1:1
+        const q = await dexQuote(pre.from, pre.to, reaching, input.slippageBps ?? 100, signal);
+        if ("error" in q) return { routes: [], unavailable: [{ id: `plan:${bridge.id}`, label: `via ${viaName}`, legs: legView(legs), reason: "no-route", copy: COPY.dexCantFill(q.error), minAmount: null }], notices: [], quotedAt: Date.now() };
+        conditions.push(...dexBands(q.priceImpactPct, input));
+        reaching = BigInt(q.amountOut);
+      }
       const keep = isNative(bridge.give) ? await nativeReserve(bridge.chainId, bridge.gas) : 0n;
-      bridgeIn = input.amount > keep ? input.amount - keep : 0n;
+      bridgeIn = reaching > keep ? reaching - keep : 0n;
       const far = afterFee(bridgeIn, bridge.feeBps);
       if (relayLeg) {
         const farKeep = isNative(relayLeg.from) ? await nativeReserve(relayLeg.from.chainId, 150_000n) : 0n;
@@ -193,13 +212,14 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
   // arrives keeps its own swap fee back.
   const core = legs.filter((l) => l.kind !== "send");
   const tail = core.at(-1);
-  if (tail?.kind === "dex" && legs[0].kind === "bridge") {
+  if (tail?.kind === "dex" && bridge.get.chainId === QIE_CHAIN_ID && isNative(bridge.get)) {
     const keep = QIE_KEEP_WEI;
     const into = out > keep ? out - keep : 0n;
     const q = await dexQuote(tail.from, tail.to, into, input.slippageBps ?? 100, signal);
     if ("error" in q) return { routes: [], unavailable: [{ id: `plan:${bridge.id}`, label: `via ${viaName}`, legs: legView(legs), reason: "no-route", copy: COPY.dexCantFill(q.error), minAmount: null }], notices: [], quotedAt: Date.now() };
     out = BigInt(q.amountOut);
     outMin = BigInt(q.minAmountOut);
+    conditions.push(...dexBands(q.priceImpactPct, input));
   }
   conditions.push(...(await laneLimits(bridge, bridgeIn, input)));
   // Forwarded to someone else at the end: a native coin keeps that send's own fee back, so they get a little less.
@@ -232,7 +252,8 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
   const outPrice = priceOf(input.to) ?? priceOf(bridge.give);
   const usdIn = relay?.usdIn ?? (inPrice === null ? null : Number(formatUnits(input.amount, input.from.decimals)) * inPrice);
   const usdOut = relay && legs.at(-1)?.kind === "relay" ? relay.usdOut : outPrice === null ? null : Number(formatUnits(out, input.to.decimals)) * outPrice;
-  const signatures = legs.reduce((n, l) => n + (l.kind === "relay" ? (relay?.steps.length ?? 2) : l.kind === "bridge" ? (l.action.approve ? 2 : 1) : 1), 0);
+  // Exact: an approve counts only when the allowance is short (USDT on Ethereum may need a reset first).
+  const signatures = await signaturesFor(legs, legs.map((l) => (l.kind === "bridge" || l.kind === "qusdc-mint" ? bridgeIn : input.amount)), relay, input.user);
   const feeUsd = usdIn !== null && bridge.feeBps ? (usdIn * bridge.feeBps) / 10_000 : 0;
 
   const route: Route = {

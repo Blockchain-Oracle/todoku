@@ -6,11 +6,12 @@ import { COPY } from "@/config/copy";
 import { GAS, QIE_KEEP_WEI } from "@/config/gas";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { localBlock, type PlanLeg, planFor, withRecipient } from "@/engine/pairs";
-import { type Condition, type Leg, rankRoutes, type Route } from "@/engine/route";
+import { type Condition, type Leg, POOL, rankRoutes, type Route, sizeFix } from "@/engine/route";
 import { isNative, type Token } from "@/engine/tokens";
 import { prices } from "@/server/prices";
 
-import { gasPlan } from "./gas";
+import { signaturesFor } from "./approvals";
+import { gasPlan, sizeOf } from "./gas";
 import type { QuoteResult, Unavailable } from "./index";
 
 /**
@@ -46,6 +47,16 @@ export async function dexQuote(from: Token, to: Token, amount: bigint, slippageB
 
 const legView = (legs: PlanLeg[]): Leg[] =>
   legs.filter((l) => l.kind !== "send").map((l) => ({ kind: "router" as const, provider: l.kind === "dex" ? "QIEDEX" : "WQIE", fromChainId: QIE_CHAIN_ID, toChainId: QIE_CHAIN_ID }));
+
+/**
+ * QIEDEX's size bands (fidelity D12): above 1% of price impact the route warns; above 5% it refuses with the largest
+ * amount that fits (impact grows about in step with size on these pools). The 1:1 stable bridge stays beside it.
+ */
+export function dexBands(impactPct: number, input: { from: Token; amount: bigint }): Condition[] {
+  if (impactPct > POOL.refusePct) return [{ id: "too-large", copy: COPY.dexTooLarge(impactPct.toFixed(1)), blocks: true, fix: sizeFix(sizeOf(input.from, input.amount), POOL.refusePct / impactPct) }];
+  if (impactPct > POOL.warnPct) return [{ id: "thin-pool", copy: COPY.thinPool(impactPct.toFixed(1)), blocks: false }];
+  return [];
+}
 
 /** An ERC-20 approve before QIEDEX's router takes a token. */
 const APPROVE_GAS = 46_000n;
@@ -89,7 +100,7 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     usdOut = q.tokenOut.priceUsd !== undefined ? Number(formatUnits(out, to.decimals)) * q.tokenOut.priceUsd : null;
     impact = q.totalCostPct;
     poolCostUsd = usdIn !== null ? (usdIn * q.totalCostPct) / 100 : 0;
-    if (q.totalCostPct > 5) conditions.push({ id: q.totalCostPct > 15 ? "too-large" : "thin-pool", copy: COPY.thinPool(q.totalCostPct.toFixed(1)), blocks: q.totalCostPct > 15 });
+    conditions.push(...dexBands(q.priceImpactPct, { from, amount }));
     id = "local:qiedex";
   } else {
     const key = "coingecko:qie";
@@ -126,7 +137,7 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     totalImpactPct: impact,
     swapImpactPct: impact,
     etaSeconds: 6,
-    signatures: (isNative(from) ? 1 : leg.kind === "unwrap" ? 1 : 2) + (input.recipient ? 1 : 0),
+    signatures: await signaturesFor(legs, legs.map(() => amount), null, input.user),
     steps: [],
     requestId: null,
     gasTopup: null,

@@ -225,6 +225,19 @@ function plainPlans(from: Token, to: Token): PlanLeg[][] {
   }
   const first = planFor(from, to);
   if (!first) return [];
+  const dir = directionOf(from, to);
+  // QIE's dollars and bridged stables also go through QIE's lane and a QIEDEX swap: faster, no Ethereum gas, but the
+  // pool's price moves with size. Priced beside the 1:1 stable bridge; the one that keeps more wins (revamp A4).
+  const viaLane = (t: Token) => isQieSide(t) && hasDexPool(t) && !isNative(t) && t.address.toLowerCase() !== QIE_CONTRACTS.wqie.toLowerCase();
+  if (dir === "in" && viaLane(to) && !laneWqieOf(from)) {
+    return [first, [{ kind: "relay", from, to: FAR.bscWqie, later: false }, { kind: "bridge", action: bridgeAction("bsc-burn-wqie") }, { kind: "dex", from: QIE_SIDE[0], to }]];
+  }
+  if (dir === "out" && viaLane(from)) {
+    const lock = bridgeAction("qie-lock-bsc");
+    const viaQie: PlanLeg[] = [{ kind: "dex", from, to: QIE_SIDE[0] }, { kind: "bridge", action: lock }];
+    if (!same(lock.get, to)) viaQie.push({ kind: "relay", from: lock.get, to, later: true });
+    return [first, viaQie];
+  }
   // QIE (or WQIE, unwrapped first) can also leave on the Ethereum lane: WQIE on Ethereum, then Relay if needed.
   if (directionOf(from, to) === "out" && (isNative(from) || from.address.toLowerCase() === QIE_CONTRACTS.wqie.toLowerCase())) {
     const action = bridgeAction("qie-lock-eth");

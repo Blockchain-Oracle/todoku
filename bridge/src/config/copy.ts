@@ -20,6 +20,7 @@ export const COPY = {
   balanceUnread: (sym: string, chain: string) => `${chain} didn't answer with your ${sym} balance. It retries on its own every 30 seconds.`,
   noPool: (sym: string) => `No QIEDEX pool for ${sym} yet`,
   dexCantFill: (why: string) => `QIEDEX can't fill this right now: ${why}`,
+  dexTooLarge: (pct: string) => `Too large for QIEDEX's pool: about ${pct}% would go to price`,
   samePair: "Pick two different tokens",
   minimumWhy: "Relay's fees and the gas for the next step come out of it.",
   pickerEmpty: (q: string) => `No token matches “${q}”. Todoku moves tokens on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche and QIE.`,
