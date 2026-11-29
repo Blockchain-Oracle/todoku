@@ -56,7 +56,16 @@ function welcomeConfigured(): boolean {
 /** One free bill's worth plus its gas, rounded up: ₦100 is about 0.42 QIE today. */
 const ONE_TRIAL_WEI = 10n ** 18n;
 const FUNDED_TTL_MS = 60_000;
+/**
+ * When free bills are paid from the operator's own wallet (WELCOME_KEY set to the operator key), that wallet keeps
+ * this much for what only it does: releases, refunds and bill-address payments. Free bills stop before it.
+ */
+const OPERATOR_RESERVE_WEI = 2n * 10n ** 18n;
 let funded: { at: number; ok: boolean } | null = null;
+
+function reserveWei(): bigint {
+  return laneAddress("welcome") === laneAddress("operator") ? OPERATOR_RESERVE_WEI : 0n;
+}
 
 /**
  * Whether the welcome wallet can pay for a free bill right now (read at most once a minute). The app only offers
@@ -66,7 +75,7 @@ async function welcomeFunded(): Promise<boolean> {
   if (funded && Date.now() - funded.at < FUNDED_TTL_MS) return funded.ok;
   try {
     const balance = await publicClient().getBalance({ address: laneAddress("welcome") });
-    funded = { at: Date.now(), ok: balance >= ONE_TRIAL_WEI + TRIAL.lowFloatWei / 20n };
+    funded = { at: Date.now(), ok: balance >= ONE_TRIAL_WEI + TRIAL.lowFloatWei / 20n + reserveWei() };
   } catch {
     // The RPC didn't answer: keep the last answer, or say open (startTrial checks the balance again anyway).
     funded = { at: Date.now(), ok: funded?.ok ?? true };
@@ -140,7 +149,7 @@ export async function startTrial(input: { owner: Address; ip: string | null; dev
   // Enough in the welcome wallet? If not, refuse cleanly and tell ops (the order just expires unpaid).
   const value = BigInt(quote.maxQieWei ?? "0");
   const balance = await publicClient().getBalance({ address: welcome });
-  if (balance < value + TRIAL.lowFloatWei / 20n) {
+  if (balance < value + TRIAL.lowFloatWei / 20n + reserveWei()) {
     await enqueueTelegramOps({ kind: "float_low", detail: `Welcome wallet ${welcome} is too low for free bills (${Number(balance) / 1e18} QIE)` }).catch(() => undefined);
     throw new TrialError("paused", "Free bills are paused for a moment");
   }

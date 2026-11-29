@@ -299,11 +299,10 @@ function SidebarCard() {
       done: session.signedIn,
       href: null as string | null,
     },
-    {
-      label: "Your first bill, on us",
-      done: Boolean(trial.data?.used) || !trial.data?.open,
-      href: "/app/try",
-    },
+    // The free bill is a step only while it's on offer (or already taken); a closed offer isn't "done".
+    ...(trial.data?.open || trial.data?.used
+      ? [{ label: "Your first bill, on us", done: Boolean(trial.data?.used), href: "/app/try" as string | null }]
+      : []),
     { label: "Add QIE to your wallet", done: hasQie, href: "/app/wallet" },
   ];
   const doneCount = steps.filter((s) => s.done).length;
