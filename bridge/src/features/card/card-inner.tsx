@@ -15,6 +15,7 @@ import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
 import { isNative, QIE_FAMILY, type Token, tokenKey } from "@/engine/tokens";
 import { useEvmHoldings } from "@/features/balances/use-holdings";
+import { ReviewSheet } from "@/features/flow/review-sheet";
 import { TokenPicker } from "@/features/picker/token-picker";
 import { RouteList, RouteSummary } from "@/features/routes/route-row";
 import { useRoutes } from "@/features/routes/use-routes";
@@ -40,7 +41,7 @@ function parseAmount(value: string, decimals: number): bigint | null {
 type ButtonState = { label: string; action?: () => void; disabled?: boolean };
 
 /** The bridge card: what you send (any token you hold) and what lands (native QIE on QIE, gas included). */
-export default function CardInner({ onReview }: { onReview?: (routeId: string) => void }) {
+export default function CardInner() {
   const { address } = useConnection();
   const { open } = useAppKit();
   const tokens = usePopularTokens();
@@ -51,6 +52,7 @@ export default function CardInner({ onReview }: { onReview?: (routeId: string) =
   const [picking, setPicking] = useState(false);
   const [showRoutes, setShowRoutes] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
 
   const holding = useMemo(() => (from ? holdings.find((h) => tokenKey(h.token) === tokenKey(from)) : undefined), [from, holdings]);
   const raw = from ? parseAmount(amount, from.decimals) : null;
@@ -79,7 +81,7 @@ export default function CardInner({ onReview }: { onReview?: (routeId: string) =
     const blocked = route.conditions.find((c) => c.blocks);
     if (blocked) return { label: blocked.copy, disabled: true };
     if (stale) return { label: "Updating price…", disabled: true };
-    return { label: "Review", action: () => onReview?.(route.id) };
+    return { label: "Review", action: () => setReviewing(true) };
   })();
   const warning = route?.conditions.find((c) => !c.blocks);
 
@@ -160,6 +162,20 @@ export default function CardInner({ onReview }: { onReview?: (routeId: string) =
         {button.label}
       </Button>
       {loading ? <p className="px-2 pt-2 text-center font-mono text-xs text-muted-foreground">Reading your balances…</p> : null}
+      {route && from && raw ? (
+        <ReviewSheet
+          open={reviewing}
+          onOpenChange={setReviewing}
+          route={route}
+          from={from}
+          amountText={amount}
+          rawAmount={raw}
+          requote={async () => {
+            const { data } = await quote.refetch();
+            return data?.routes.find((r) => r.id === route.id) ?? data?.routes[0];
+          }}
+        />
+      ) : null}
       <TokenPicker
         open={picking}
         onOpenChange={setPicking}

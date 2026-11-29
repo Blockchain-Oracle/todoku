@@ -1,0 +1,37 @@
+import { connection } from "next/server";
+import { isHash } from "viem";
+import { z } from "zod";
+
+import type { LaneId } from "@/engine/routers/types";
+import { verifyBurn } from "@/server/transfers/chain-reads";
+import { getTransfer, patchTransfer, publicTransfer } from "@/server/transfers/store";
+import { advanceOne } from "@/server/transfers/watcher";
+import { clientIp, rateLimit } from "@/server/rate-limit";
+
+/** GET /api/transfers/<id> → the transfer, advanced from the chain first (no wallet needed: /t/<id>). */
+export async function GET(_request: Request, ctx: RouteContext<"/api/transfers/[id]">): Promise<Response> {
+  await connection();
+  const { id } = await ctx.params;
+  await advanceOne(id);
+  const row = await getTransfer(id);
+  if (!row) return Response.json({ error: "No such transfer" }, { status: 404 });
+  return Response.json(publicTransfer(row), { headers: { "cache-control": "no-store" } });
+}
+
+const patchBody = z.object({ burnTx: z.string().refine((v) => isHash(v)) });
+
+/** PATCH /api/transfers/<id> { burnTx } → recorded only once the chain shows this user's burn on the lane. */
+export async function PATCH(request: Request, ctx: RouteContext<"/api/transfers/[id]">): Promise<Response> {
+  await connection();
+  if (!rateLimit(`transfers:${clientIp(request)}`, 20, 60_000).ok) return Response.json({ error: "Slow down a little" }, { status: 429 });
+  const { id } = await ctx.params;
+  const row = await getTransfer(id);
+  if (!row) return Response.json({ error: "No such transfer" }, { status: 404 });
+  const parsed = patchBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Bad burn" }, { status: 400 });
+  const burn = await verifyBurn(row.lane as LaneId, parsed.data.burnTx as `0x${string}`, row.userAddress as `0x${string}`);
+  if (!burn) return Response.json({ error: "That burn isn't confirmed on chain yet" }, { status: 422 });
+  await patchTransfer(id, { state: "burned", burnTx: parsed.data.burnTx, burnAmount: burn.amount.toString(), burnedAt: new Date() });
+  const next = await getTransfer(id);
+  return Response.json(next ? publicTransfer(next) : null);
+}

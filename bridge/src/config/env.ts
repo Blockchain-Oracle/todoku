@@ -19,6 +19,8 @@ const serverSchema = z.object({
   /** Send-only ops alerts through Todoku's bot (no second poller). */
   TELEGRAM_BOT_TOKEN: optionalSecret,
   TELEGRAM_OPS_CHAT_ID: z.string().optional(),
+  /** Fee cover off on these chains (comma-separated chain ids): the kill switch. */
+  DRIP_DISABLED_CHAINS: z.string().optional(),
   /** Ops-only overrides for walking refusals on mainnet (JSON, e.g. {"ethLaneLeftQie":10}). */
   OPS_OVERRIDE: z.string().optional(),
 });

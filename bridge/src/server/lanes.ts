@@ -44,8 +44,8 @@ async function readLimits(): Promise<z.infer<typeof limitsSchema> | null> {
   return limitsSchema.parse(await response.json());
 }
 
-export async function laneState(): Promise<LaneState> {
-  if (cache && Date.now() - cache.at < LANE_TTL_MS) return cache.value;
+export async function laneState(fresh = false): Promise<LaneState> {
+  if (!fresh && cache && Date.now() - cache.at < LANE_TTL_MS) return cache.value;
   const bscClient = publicClient(BSC_CHAIN_ID);
   const qie = publicClient(QIE_CHAIN_ID);
   const [paused, fee, bscReserve, ethReserve, limits] = await Promise.all([

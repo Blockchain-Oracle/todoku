@@ -13,6 +13,8 @@ await build({
   // class esbuild renamed to dodge a clash, and every Telegram request then fails).
   keepNames: true,
   platform: "node",
+  // `server-only` throws outside React's server build; under this condition it resolves to its empty module.
+  conditions: ["react-server"],
   target: "node22",
   format: "esm",
   sourcemap: true,

@@ -1,0 +1,60 @@
+import { connection } from "next/server";
+import { getAddress, isAddress, isHash } from "viem";
+import { z } from "zod";
+
+import { verifySourceTx } from "@/server/transfers/chain-reads";
+import { getTransfer, insertTransfer, listForAddress, listRecent, publicTransfer } from "@/server/transfers/store";
+import { clientIp, rateLimit } from "@/server/rate-limit";
+
+const createBody = z.object({
+  id: z.string().regex(/^t_[a-z0-9]{12,32}$/),
+  user: z.string().refine(isAddress),
+  from: z.object({ chainId: z.number().int(), token: z.string().max(64), symbol: z.string().max(24), decimals: z.number().int().min(0).max(36), amount: z.string().regex(/^\d{1,40}$/), usd: z.number().nullable() }),
+  router: z.enum(["relay", "lifi"]),
+  lane: z.enum(["bsc", "eth"]),
+  requestId: z.string().max(100).nullable(),
+  quotedQie: z.string().regex(/^\d{1,40}$/),
+  minQie: z.string().regex(/^\d{1,40}$/),
+  sourceTx: z.string().refine((v) => isHash(v)),
+});
+
+/**
+ * POST /api/transfers → record a transfer once its first transaction exists. The server checks that transaction
+ * on-chain (sent by this user) before saving; everything after is derived from the chain by the watcher.
+ */
+export async function POST(request: Request): Promise<Response> {
+  await connection();
+  if (!rateLimit(`transfers:${clientIp(request)}`, 20, 60_000).ok) return Response.json({ error: "Slow down a little" }, { status: 429 });
+  const parsed = createBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Bad transfer" }, { status: 400 });
+  const b = parsed.data;
+  const user = getAddress(b.user);
+  if (!(await verifySourceTx(b.from.chainId, b.sourceTx as `0x${string}`, user))) return Response.json({ error: "That transaction isn't yours or isn't on chain yet" }, { status: 422 });
+  await insertTransfer({
+    id: b.id,
+    userAddress: user.toLowerCase(),
+    fromChainId: b.from.chainId,
+    fromToken: b.from.token,
+    fromSymbol: b.from.symbol,
+    fromDecimals: b.from.decimals,
+    fromAmount: b.from.amount,
+    fromUsd: b.from.usd === null ? null : String(b.from.usd),
+    router: b.router,
+    lane: b.lane,
+    requestId: b.requestId,
+    quotedQie: b.quotedQie,
+    minQie: b.minQie,
+    sourceTx: b.sourceTx,
+  });
+  const row = await getTransfer(b.id);
+  return Response.json(row ? publicTransfer(row) : null, { status: 201 });
+}
+
+/** GET /api/transfers?address=0x… → that wallet's transfers; without an address, the latest for the explorer. */
+export async function GET(request: Request): Promise<Response> {
+  await connection();
+  const address = new URL(request.url).searchParams.get("address");
+  if (address && !isAddress(address)) return Response.json({ error: "Bad address" }, { status: 400 });
+  const rows = address ? await listForAddress(address) : await listRecent();
+  return Response.json({ transfers: rows.map(publicTransfer) });
+}
