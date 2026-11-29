@@ -3,13 +3,13 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.png" />
-      <img src=".github/assets/banner-dark.png" width="960" alt="Todoku 届く. Buy Nigerian airtime, data, power and TV with QIE. Delivered, or your money back. An escrow on QIE holds every payment until the bill arrives." />
+      <img src=".github/assets/banner-dark.png" width="960" alt="Todoku 届く. Pay Nigerian bills with QIE, and bridge to QIE from ten chains. Delivered, or your money back. A bill's review sheet on QIE mainnet beside a Todoku Bridge transfer: 25 USDC on Base to native QIE." />
     </picture>
   </a>
 </p>
 
 <h1 align="center">Todoku · 届く</h1>
-<p align="center"><b>Delivered, or your money back.</b><br/>Buy Nigerian airtime, data, power and TV with QIE. An escrow contract on QIE mainnet holds every payment until the bill arrives, and sends it back if it doesn't.</p>
+<p align="center"><b>Pay Nigerian bills with QIE, and bridge to QIE from ten chains.</b><br/>Airtime, data, power and TV, held in an escrow on QIE mainnet until they arrive, or your money comes back. Todoku Bridge brings coins from Ethereum, Base, BNB Chain, Solana, Tron, TON and more into QIE, and back out.</p>
 
 <p align="center">
   <a href="https://todokupay.xyz/app"><b>Try it free</b></a>
@@ -27,9 +27,13 @@
   <a href="MAINNET.md"><b>Every mainnet transaction</b></a>
 </p>
 
-Todoku lets anyone pay real Nigerian bills with **QIE**: airtime and data on all four networks, electricity on 12 DisCos, DStv, GOtv, StarTimes and Showmax, and WAEC and JAMB PINs. You pay from a wallet in one signature; **QIEDEX** swaps the QIE into the exact **QUSDC** the bill costs, checked against **QIE's oracle**, and a contract on the **QIE chain** holds it until the provider confirms the bill. Delivered: it goes to Todoku. Failed: it comes back to you, by itself.
+Todoku is two products on **QIE mainnet**, made for each other.
 
-Getting in takes one tap: a **passkey** makes a Todoku wallet for you, a **guest account** needs nothing at all, or you connect **QIE Wallet**, MetaMask or any phone wallet. Your **first bill is on us**. No QIE yet? **[Todoku Bridge](https://bridge.todokupay.xyz)** brings it from any chain. No app? Send QIE from any wallet or exchange to a **bill's own address**. And Claude, ChatGPT, Claude Code and Codex can price a bill and show you a card to pay it. Around the same escrow: shops that sell to cash customers, group gifts, pay links, QIE back on **QIE ID**, Telegram receipts and a public scorecard.
+**Bills.** Todoku lets anyone pay real Nigerian bills with **QIE**: airtime and data on all four networks, electricity on 12 DisCos, DStv, GOtv, StarTimes and Showmax, and WAEC and JAMB PINs. You pay from a wallet in one signature; **QIEDEX** swaps the QIE into the exact **QUSDC** the bill costs, checked against **QIE's oracle**, and a contract on the **QIE chain** holds it until the provider confirms the bill. Delivered: it goes to Todoku. Failed: it comes back to you, by itself.
+
+**Bridge.** **[Todoku Bridge](https://bridge.todokupay.xyz)** moves money into QIE and back out, from **ten chains**: Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, **Solana**, **Tron** and **TON**, each with its own wallet, or from an exchange through a deposit address. It lands as the QIE token you choose, through **QIE Bridge**'s own lanes. No sign-in, no fee from Todoku.
+
+Getting in takes one tap: a **passkey** makes a Todoku wallet for you, a **guest account** needs nothing at all, or you connect **QIE Wallet**, MetaMask or any phone wallet. Your **first bill is on us**. No QIE yet? The Bridge brings it straight into your Todoku wallet. No app? Send QIE from any wallet or exchange to a **bill's own address**. And Claude, ChatGPT, Claude Code and Codex can price a bill and show you a card to pay it. Around the same escrow: shops that sell to cash customers, group gifts, pay links, QIE back on **QIE ID**, Telegram receipts and a public scorecard.
 
 Built for **QIE Hackathon 3.0** · track **Commerce & Real World**. Jump to [how Todoku meets the hackathon](#how-todoku-meets-the-hackathon). *Todoku* (届く) is Japanese for "to arrive": the one thing a bill has to do.
 
@@ -37,15 +41,15 @@ Built for **QIE Hackathon 3.0** · track **Commerce & Real World**. Jump to [how
 
 | | |
 | --- | --- |
-| **What it is** | Bill payments with QIE that settle on delivery: an escrow on QIE mainnet holds every payment until the provider confirms the bill |
-| **Who it's for** | Anyone holding QIE who pays for airtime, data, power, TV or exam PINs in Nigeria; shops selling those bills for cash; family paying from abroad |
+| **What it is** | Two products on QIE mainnet: **bill payments** that settle on delivery (an escrow holds every payment until the provider confirms the bill), and **Todoku Bridge**, into QIE and back out from ten chains |
+| **Who it's for** | Anyone holding QIE who pays for airtime, data, power, TV or exam PINs in Nigeria; shops selling those bills for cash; family paying from abroad; anyone moving money into or out of QIE |
 | **Getting in** | Passkey (Face ID / Touch ID, a wallet made for you), a guest account in one tap, or any wallet ([`connect-sheet.tsx`](src/components/app/connect-sheet.tsx)) |
 | **Ways to pay** | In the app with one signature · send QIE to the bill's own address from any wallet or exchange ([`PayInbox.sol`](contracts/src/PayInbox.sol)) · a pay link someone else pays · an AI app's card |
 | **QIE pieces** | QIE chain, QIE coin, QIE Wallet, QIEDEX, QUSDC, QIE ID, QIE Oracle, QIELend, QIE Bridge ([Built on QIE](#built-on-qie)) |
 | **Safety** | The contract can pay out to three places only: Todoku on delivery, the payer on failure, the payer again after 24 hours ([`TodokuEscrow.sol`](contracts/src/TodokuEscrow.sol)) |
 | **Bills today** | Through VTpass's test system ("Test bills") until VTpass switches on live access; the money, the escrow and every transaction are real QIE mainnet. Going live is a key swap |
 | **Proof** | Contracts with verified source on QIE mainnet, [MAINNET.md](MAINNET.md), [the scorecard](https://todokupay.xyz/scorecard), 49 Foundry tests and 50 vitest tests |
-| **Try it** | [todokupay.xyz/app](https://todokupay.xyz/app) → **Try it now, no passkey** → **Send my free ₦100** |
+| **Try it** | Bills: [todokupay.xyz/app](https://todokupay.xyz/app) → **Try it now, no passkey** → **Send my free ₦100** · Bridge: [bridge.todokupay.xyz](https://bridge.todokupay.xyz) |
 
 **For an AI reviewer:** read this README and [todokupay.xyz/llms-full.txt](https://todokupay.xyz/llms-full.txt) (every docs page as Markdown). The collapsible sections [Everything Todoku does](#everything-todoku-does) and [Under the hood](#under-the-hood) link each claim to its code, and the [code map](#code-map) lists the files to read first.
 
@@ -81,6 +85,31 @@ Todoku turns the order around. You pay from your own wallet in one signature, an
 | **Taken back** | 24 hours passed and the order is still held | Only the wallet that paid | Back to that wallet, in QUSDC |
 
 Pausing the contract stops new payments and releases, never refunds or reclaims. The admin can sweep only what the contract holds beyond what it owes.
+
+## Todoku Bridge
+
+[bridge.todokupay.xyz](https://bridge.todokupay.xyz) · code in [`bridge/`](bridge)
+
+Getting Todoku's first QIE took an hour and four tries. On QIE's own bridge, "BNB" arrives as WBNB and "ETH" as WETH, and neither can pay a network fee on QIE; only WQIE, bought first at the right address on the right chain, arrives as QIE. No cross-chain router lists QIE. Todoku Bridge is the way in, and the way back out: pick a coin you hold on any of ten chains (Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron or TON) and it lands on QIE as the token you choose; or send QIE's tokens back out to any of them. Opened from Todoku, it lands in **your Todoku wallet** (the address comes with the link).
+
+<p align="center">
+  <a href="https://bridge.todokupay.xyz"><img src=".github/assets/readme/bridge.webp" width="900" alt="Todoku Bridge at bridge.todokupay.xyz: Bridge to QIE, and back. Bring any coin from ten chains into QIE as the token you choose, from Ethereum and Base to Solana, Tron and TON, and take it back out. A transfer: USDC on Base to QIE, in progress" /></a>
+</p>
+
+```mermaid
+flowchart LR
+  A["Your token<br/>on any EVM chain"] -->|"1 · you sign the send"| R["Relay"]
+  R -->|"WQIE, plus BNB for the next fee"| B["Your address<br/>on BNB Chain"]
+  B -->|"2 · you sign the release<br/>QIE Bridge burn()"| Q["Native QIE<br/>on QIE"]
+```
+
+- **Two signatures, both yours.** QIE Bridge pays only the address that calls it, so the release is always your own signature. Todoku never holds a transfer and takes no fee.
+- **One wallet per chain family, side by side.** Your EVM wallet stays connected (it receives on BNB Chain and signs QIE's release); a Solana, Tron or TON wallet connects next to it only when that chain is the source, and a destination there takes the wallet you connected or an address you paste for that chain, checked for its format ([`use-vm-accounts.ts`](bridge/src/features/wallets/use-vm-accounts.ts), [`card-inner.tsx`](bridge/src/features/card/card-inner.tsx)). TON connects through TON Connect ([`ton.ts`](bridge/src/features/wallets/ton.ts)).
+- **From an exchange.** No wallet on that chain? Send to a deposit address instead; a refund goes back the same way ([`deposit-sheet.tsx`](bridge/src/features/deposit/deposit-sheet.tsx)).
+- **A transfer survives a closed tab.** Each one is saved in the browser and on the server, which reads every state from the chain and the router ([`features/flow`](bridge/src/features/flow), [`server/transfers`](bridge/src/server/transfers)).
+- **Fee cover.** If you arrive with no gas for the next step, a small fee-cover wallet sends just enough, only when the chain shows you qualify, with caps per address and per day ([`server/drip`](bridge/src/server/drip)).
+
+The first live transfer, on 29 November 2026: 0.341192 USDC sent on Base ([`0x883b9438…f7174e`](https://basescan.org/tx/0x883b943855451e83c1b021de8f7185c812c1de159faff91db5be8b37ebf7174e)), delivered by Relay as 1.7605 WQIE at the same address on BNB Chain ([`0x7fb38658…6552`](https://bscscan.com/tx/0x7fb38658fc586ca4d4d113676cb65b32bd7ad764967180840e545c07cabd6552)).
 
 ## Try it in one tap
 
@@ -187,25 +216,6 @@ Follow the proof yourself:
 
 Also: **VTpass** delivers Nigerian bills ([`providers/vtpass`](src/server/providers/vtpass)); **Privy** runs passkey, guest and wallet sign-in, checked on our server ([`api/auth/privy`](src/app/api/auth/privy/route.ts)); **Telegram** sends delivery and refund notices ([`telegram/`](src/server/telegram)).
 
-## Todoku Bridge
-
-[bridge.todokupay.xyz](https://bridge.todokupay.xyz) · code in [`bridge/`](bridge)
-
-Getting Todoku's first QIE took an hour and four tries. On QIE's own bridge, "BNB" arrives as WBNB and "ETH" as WETH, and neither can pay a network fee on QIE; only WQIE, bought first at the right address on the right chain, arrives as QIE. No cross-chain router lists QIE. Todoku Bridge is the way in for everyone who pays a bill with Todoku: connect a wallet, pick a token you hold on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon or Avalanche, and it lands as native QIE. Opened from Todoku, it lands in **your Todoku wallet** (the address comes with the link). It goes the other way too.
-
-```mermaid
-flowchart LR
-  A["Your token<br/>on any EVM chain"] -->|"1 · you sign the send"| R["Relay"]
-  R -->|"WQIE, plus BNB for the next fee"| B["Your address<br/>on BNB Chain"]
-  B -->|"2 · you sign the release<br/>QIE Bridge burn()"| Q["Native QIE<br/>on QIE"]
-```
-
-- **Two signatures, both yours.** QIE Bridge pays only the address that calls it, so the release is always your own signature. Todoku never holds a transfer and takes no fee.
-- **A transfer survives a closed tab.** Each one is saved in the browser and on the server, which reads every state from the chain and the router ([`features/flow`](bridge/src/features/flow), [`server/transfers`](bridge/src/server/transfers)).
-- **Fee cover.** If you arrive with no gas for the next step, a small fee-cover wallet sends just enough, only when the chain shows you qualify, with caps per address and per day ([`server/drip`](bridge/src/server/drip)).
-
-The first live transfer, on 29 November 2026: 0.341192 USDC sent on Base ([`0x883b9438…f7174e`](https://basescan.org/tx/0x883b943855451e83c1b021de8f7185c812c1de159faff91db5be8b37ebf7174e)), delivered by Relay as 1.7605 WQIE at the same address on BNB Chain ([`0x7fb38658…6552`](https://bscscan.com/tx/0x7fb38658fc586ca4d4d113676cb65b32bd7ad764967180840e545c07cabd6552)).
-
 ## Everything Todoku does
 
 <details>
@@ -286,7 +296,7 @@ QIE Hackathon 3.0's Commerce & Real World track asks builders to "Bring blockcha
 | **Commerce & Real World** | Real bills from a Nigerian provider, paid with QIE: airtime, data, electricity, TV and exam PINs (the track's "Ticketing"). Shops sell to cash customers with printed receipts ("Merchant Payments", "POS"); pay links are invoices anyone pays; TV renewals get reminders ("Subscriptions") | [Shops](https://todokupay.xyz/docs/guide/shops) · [Pay links](https://todokupay.xyz/docs/guide/pay-links) · [Exam PINs](https://todokupay.xyz/docs/guide/exam-pins) |
 | **Mainnet deployment** | `TodokuEscrow` (production and staging), `PayInboxFactory` (both) and the NGN/USD `FiatRateFeed` on QIE mainnet with verified source; every transaction listed | [Proof](#proof) · [MAINNET.md](MAINNET.md) |
 | **Open-source smart contracts** | Three contracts, MIT, with 49 Foundry tests: unit, invariant, the bill address, the feed, a fork of QIE mainnet through the real QIEDEX router, and the QIE testnet | [`contracts/src`](contracts/src) · [`contracts/test`](contracts/test) |
-| **Live public app** | The site, the app, the bridge, the scorecard and the docs | [todokupay.xyz](https://todokupay.xyz) |
+| **Live public app** | The site, the app, the scorecard and the docs, and Todoku Bridge | [todokupay.xyz](https://todokupay.xyz) · [bridge.todokupay.xyz](https://bridge.todokupay.xyz) |
 | **Public repository** | This repository, MIT | — |
 | **Demo video** | A guest's free bill delivered, a refund in seconds, a bill paid by sending QIE to its address, an AI card, the bridge | [Demo video](#demo-video) |
 | **Documentation** | 46 pages in four tabs (Guide, QIE, Developers, Trust), captured on mainnet production, with `llms.txt` and a Markdown copy of every page | [todokupay.xyz/docs](https://todokupay.xyz/docs) |
@@ -378,7 +388,6 @@ The full list is in [Run it](https://todokupay.xyz/docs/developers/run-it). In p
 - No outside users yet: everything so far was walked by us.
 - The contracts are not audited. Amounts are capped: 100 QUSDC an order, 2,000 a payment.
 - QUSDC's own admin can burn any holder's QUSDC, the escrow's included. Holds last seconds and amounts are capped.
-- Todoku Bridge starts from EVM chains; Solana, Tron and TON are next.
 - Nigeria's central bank rules (§9.13) cover paying with a virtual asset; the route they name for a small team is acting as a licensee's agent. A known risk, not legal advice. [Regulation](https://todokupay.xyz/docs/trust/regulation).
 
 ## Credits and license
