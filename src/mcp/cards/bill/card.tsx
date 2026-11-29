@@ -242,10 +242,11 @@ const weiToQie = (wei: string) => Number(BigInt(wei || "0")) / 1e18;
 
 const logoFile = (url: string | null | undefined) => (url ? url.split("/").pop() ?? null : null);
 
+/** The app's own words for a pay link's time (pay-link-screen.tsx). */
 function hoursLeft(iso: string | null): string {
   if (!iso) return "Open";
-  const hours = Math.round((new Date(iso).getTime() - Date.now()) / 3_600_000);
-  return hours >= 1 ? `${hours} h left` : "Under an hour left";
+  const hours = Math.max(0, (new Date(iso).getTime() - Date.now()) / 3_600_000);
+  return hours >= 24 ? `${Math.floor(hours / 24)} d left` : hours >= 1 ? `${Math.floor(hours)} h left` : "Closes soon";
 }
 
 function eyebrow(c: BillCard): string {
@@ -288,7 +289,10 @@ function TitleRow({ c, editable }: { c: BillCard; editable: boolean }) {
   const name = b?.name ?? c.service.name;
   const typed = draft?.recipient ?? "";
   const title = typed ? (preview?.holder ?? typed) : (c.title ?? c.holder ?? c.recipient);
-  const subtitle = typed ? name : (c.subtitle ?? name);
+  // A different biller picked while editing: say it the app's way ("Airtel airtime"); otherwise the bill's own lines.
+  const changed = Boolean(b && draft && draft.serviceId !== c.service.id);
+  const what = `${name} ${(KIND[c.service.kind] ?? "").toLowerCase()}`.trim();
+  const subtitle = changed || typed ? what : (c.subtitle ?? what);
   const verified = typed ? Boolean(preview?.holder) : Boolean(c.holder);
   const logo = <OperatorLogo name={name} logo={b ? logoFile(b.logoUrl) : (c.logo ?? logoFile(c.service.logoUrl))} className="size-12" />;
   const words = (
