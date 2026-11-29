@@ -23,6 +23,8 @@ export interface RelayQuoteInput {
   topupGasUsd6: number | null;
   slippageBps: number | null;
   lane: LaneId;
+  /** Gasless USDC (EIP-3009): the person signs a message and Relay pays the origin gas (config/gas.ts GASLESS_USDC). */
+  usePermit?: boolean;
 }
 
 export class RouterError extends Error {
@@ -59,6 +61,7 @@ export async function relayQuote(input: RelayQuoteInput, signal: AbortSignal): P
   };
   // Auto (null): Relay sets the slippage per route; otherwise the user's own ceiling.
   if (input.slippageBps !== null) body.slippageTolerance = String(input.slippageBps);
+  if (input.usePermit) body.usePermit = true;
   if (input.topupGasUsd6) {
     body.topupGas = true;
     body.topupGasAmount = String(input.topupGasUsd6);
@@ -78,4 +81,28 @@ export async function relayQuote(input: RelayQuoteInput, signal: AbortSignal): P
     throw new RouterError(message, response.status, code, code === "AMOUNT_TOO_LOW" || /too (low|small)/i.test(message) ? parseMinimum(message) : null);
   }
   return parseRelayQuote(json, input.lane);
+}
+
+/** Relay's permit endpoints, the only places a signature step may post to (quote/v3 uses /execute/permits/v2). */
+export const PERMIT_ENDPOINT = /^\/execute\/permits(\/v2)?$/;
+
+/**
+ * Hand a signed gasless-USDC message to Relay (POST the step's own endpoint, signature as a query parameter:
+ * docs.relay.link "Executing signature steps"). Its answer may carry transaction steps to send next.
+ */
+export async function relayPostSignature(endpoint: string, body: Record<string, unknown>, signature: string, signal: AbortSignal): Promise<unknown> {
+  if (!PERMIT_ENDPOINT.test(endpoint)) throw new RouterError("Not a Relay permit endpoint", 400);
+  const key = serverEnv().RELAY_API_KEY;
+  const url = new URL(endpoint, BASE);
+  url.searchParams.set("signature", signature);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(key ? { "x-api-key": key } : {}) },
+    body: JSON.stringify(body),
+    signal,
+    cache: "no-store",
+  });
+  const json: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new RouterError((json as { message?: string } | null)?.message ?? `Relay answered ${response.status}`, response.status);
+  return json;
 }

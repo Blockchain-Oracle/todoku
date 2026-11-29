@@ -1,6 +1,6 @@
 "use client";
 
-import { createStore, del, entries, get, set } from "idb-keyval";
+import { createStore, get, set } from "idb-keyval";
 
 import type { ServerTransfer } from "./api";
 
@@ -73,16 +73,6 @@ export async function saveLocal(t: LocalTransfer): Promise<void> {
 
 export async function getLocal(id: string): Promise<LocalTransfer | undefined> {
   return store ? get<LocalTransfer>(KEY(id), store).catch(() => undefined) : undefined;
-}
-
-export async function listLocal(): Promise<LocalTransfer[]> {
-  if (!store) return [];
-  const all = await entries<string, LocalTransfer>(store).catch(() => []);
-  return all.map(([, v]) => v).sort((a, b) => b.createdAt - a.createdAt);
-}
-
-export async function dropLocal(id: string): Promise<void> {
-  if (store) await del(KEY(id), store).catch(() => undefined);
 }
 
 export function newTransferId(): string {

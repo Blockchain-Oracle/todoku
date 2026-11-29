@@ -1,14 +1,14 @@
 import { formatUnits } from "viem";
 
 import { QIE_CHAIN_ID } from "@/config/qie";
-import { findChain, txUrl } from "@/engine/chains";
+import { findChain } from "@/engine/chains";
 import { logoFor } from "@/engine/pairs";
 import { LANE_INFO } from "@/engine/route";
 import { legState } from "@/engine/legs";
 import type { ServerTransfer } from "@/features/flow/api";
 
 /**
- * One transfer as a row: the same words, amounts, status and links wherever it shows (the explorer, Activity, /t/<id>),
+ * One transfer as a row: the same words, amounts and status wherever it shows (the explorer, Activity, /t/<id>),
  * computed once from the server's record (rule 3). Pure: the server and the browser both call it.
  */
 
@@ -42,7 +42,6 @@ export interface TransferRowView {
   from: RowSide;
   to: RowSide;
   route: string;
-  links: { label: string; href: string }[];
 }
 
 function amountText(raw: string | null | undefined, decimals: number): string | null {
@@ -70,25 +69,13 @@ export function transferRow(t: ServerTransfer): TransferRowView {
   const toToken = t.to?.token ?? "0x0000000000000000000000000000000000000000";
   const direction: "in" | "out" = t.from.chainId === QIE_CHAIN_ID && toChainId !== QIE_CHAIN_ID ? "out" : "in";
 
-  const links: { label: string; href: string }[] = [];
-  const push = (label: string, chainId: number, hash: string | null | undefined) => {
-    if (hash && !links.some((l) => l.href === txUrl(chainId, hash))) links.push({ label, href: txUrl(chainId, hash) });
-  };
   let route: string;
   if (plan) {
     const legs = t.legs ?? [];
     route = legs.map((l) => LEG_NAME[l.kind] ?? l.kind).join(" → ");
-    for (const l of legs) push(l.kind === "relay" ? "Relay" : (findChain(l.chainId)?.name ?? "Tx"), l.chainId, l.tx);
   } else {
     const lane = LANE_INFO[t.lane];
     route = `Relay → QIE Bridge · ${lane?.name ?? t.lane}`;
-    push(findChain(t.from.chainId)?.name ?? "Sent", t.from.chainId, t.tx.source);
-    if (lane) {
-      push("Relay", lane.chainId, t.tx.fill);
-      push(t.tx.refund ? "Refund" : lane.name, t.tx.refund ? t.from.chainId : lane.chainId, t.tx.refund ?? t.tx.burn);
-    }
-    push("QIE", QIE_CHAIN_ID, t.tx.release);
-    push("QIE", QIE_CHAIN_ID, t.tx.finish);
   }
 
   const toAmount = amountText(t.releasedQie ?? (status === "pending" ? t.quotedQie : null), toDecimals);
@@ -116,6 +103,5 @@ export function transferRow(t: ServerTransfer): TransferRowView {
       wrapped: toSymbol === "WQIE",
     },
     route,
-    links,
   };
 }

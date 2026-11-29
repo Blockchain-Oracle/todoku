@@ -1,11 +1,14 @@
 "use client";
 
-import { type Address, erc20Abi, formatUnits, type Hash, parseAbi, parseEther } from "viem";
+import { type Address, erc20Abi, formatUnits, type Hash, parseAbi } from "viem";
 import { sendTransaction, writeContract } from "wagmi/actions";
 
 import { QUOTE } from "@/config/constants";
+import { COPY } from "@/config/copy";
+import { GAS, QIE_KEEP_WEI } from "@/config/gas";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
-import { chainById, findChain } from "@/engine/chains";
+import { findChain } from "@/engine/chains";
+import type { GasLine } from "@/engine/graph";
 import { qieBridgeV1Abi } from "@/engine/lanes";
 import { type BridgeAction, ETH_USDT, FAR, type PlanLeg, QIE_SIDE, qusdcBridgeAbi, qusdVaultAbi, stableBridgeAbi, WUSDC_QIE } from "@/engine/pairs";
 import type { RouterStep } from "@/engine/routers/types";
@@ -17,6 +20,10 @@ import { formatAmount } from "@/lib/format";
 import { ATOMIC_LEGS, legState } from "@/engine/legs";
 
 import { api, type ServerTransfer } from "./api";
+import { coverSteps } from "@/engine/cover";
+
+import { coverNeed, ensureGas, gasNeeded } from "./gas";
+import { permitDeposit, signAndPost } from "./relay-steps";
 import type { StepView } from "./use-runner";
 
 /**
@@ -26,7 +33,7 @@ import type { StepView } from "./use-runner";
  */
 
 const POLL_MS = 4_000;
-const QIE_RESERVE = parseEther("0.01");
+const QIE_RESERVE = QIE_KEEP_WEI;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const wqieAbi = parseAbi(["function withdraw(uint256 amount)", "function deposit() payable"]);
 const VAULT = QIE_CONTRACTS.qusdVault;
@@ -115,7 +122,10 @@ export interface PlanRun {
   minOut: bigint;
   /** Resuming: the server's record (legs already done are skipped). */
   record: ServerTransfer | null;
+  /** How the route said each chain's fee is paid (null when resumed: read again at each step). */
+  gas: GasLine[] | null;
 }
+
 
 /** Throws with the step it stopped at in `step` (for the "failed" badge and Try again). */
 export class PlanError extends Error {
@@ -217,6 +227,24 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
     h.setTransfer(record);
   };
 
+  /**
+   * Gas right before a step that spends a token (never a native input: that one keeps its fee back). Proved by the
+   * token the step spends; Todoku's fee cover sends the chain's coin when the person holds too little.
+   */
+  const gasFor = async (chainId: number, token: string, sign: string) => {
+    const steps = coverSteps(run.legs, chainId);
+    if (!steps.length) return;
+    const need = await coverNeed(chainId, steps);
+    const got = await ensureGas({
+      chainId,
+      user: h.user,
+      need,
+      ask: () => api.cover({ steps, chainId, user: h.user, token }),
+      onCover: () => h.patch(sign, { state: "progress", note: COPY.gasCover, startedAt: Date.now(), etaSeconds: 15 }),
+    });
+    if (got === "covered") h.patch(sign, { note: undefined });
+  };
+
   for (let i = 0; i < run.legs.length; i++) {
     const leg = run.legs[i];
     const last = i === run.legs.length - 1;
@@ -254,12 +282,29 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             steps = quote.steps;
             requestId = quote.requestId;
             expect = quote.amountOut ? BigInt(quote.amountOut) : 1n;
-            // Gas for the swap on the far chain: what the user holds, or the fee cover (proved by the bridge leg).
-            if (!isNative(leg.from)) await coverGas(leg.from.chainId, run.id, h, sign);
+          }
+          if (!isNative(leg.from) && steps.some((st) => st.tx)) {
+            // A first leg spends what the person holds (the fee cover is proved by that holding); a later leg spends
+            // what the bridge leg brought (proved by that leg). A gasless permit needs neither.
+            if (i === 0) await gasFor(leg.from.chainId, leg.from.address, sign);
+            else await coverGas(leg.from.chainId, run.id, h, sign);
           }
           before = await balanceOf(lands, h.user);
           h.patch(sign, { state: "active", startedAt: Date.now() });
+          const signSteps = steps.filter((st) => st.sign);
           const txSteps = steps.filter((st) => st.tx);
+          for (const st of signSteps) {
+            // Gasless USDC: one message, Relay moves the USDC and pays the gas.
+            await h.ensureChain(st.chainId);
+            h.patch(sign, { state: "active", note: COPY.gasless, startedAt: Date.now() });
+            txSteps.push(...(await signAndPost(st, h.user)));
+            if (!requestId) throw new Error("Relay gave this leg no request to follow");
+            h.patch(sign, { state: "progress", note: "Relay is moving it", startedAt: Date.now() });
+            if (!txSteps.length) {
+              tx = await permitDeposit(requestId);
+              saveMemo(run.id, i, { tx, before: before.toString(), expect: expect.toString(), requestId });
+            }
+          }
           for (const [n, st] of txSteps.entries()) {
             h.patch(sign, { state: "active", note: txSteps.length > 1 ? `Signature ${n + 1} of ${txSteps.length}` : undefined, startedAt: Date.now() });
             await h.ensureChain(st.chainId);
@@ -269,7 +314,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             await readClient(st.chainId).waitForTransactionReceipt({ hash });
             tx = hash;
           }
-          if (!tx) throw new Error("Relay sent no transaction to sign");
+          if (!tx) throw new Error("Relay sent nothing to sign");
         } else if (leg.kind === "bridge") {
           const a = leg.action;
           const client = readClient(a.chainId);
@@ -283,6 +328,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             give = lesser(give, await balanceOf(a.give, h.user));
           }
           if (give <= 0n) throw new Error(`No ${a.give.symbol} from this transfer is in your wallet on ${chainName(a.chainId)}`);
+          if (!isNative(a.give)) await gasFor(a.chainId, a.give.address, sign);
           before = await balanceOf(lands, h.user);
           expect = give - (give * BigInt(a.feeBps)) / 10_000n;
           await h.ensureChain(a.chainId);
@@ -293,7 +339,10 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
           await client.waitForTransactionReceipt({ hash });
           tx = hash;
         } else {
-          // One transaction on QIE: a QIEDEX swap, a wrap, an unwrap, or QUSDC in or out of QIE's vault.
+          // One transaction on QIE: a QIEDEX swap, a wrap, an unwrap, or QUSDC in or out of QIE's vault. Any token in
+          // needs a little QIE for the fee (bug B6: a QUSDC mint with no QIE used to strand the WUSDC).
+          const spends = leg.kind === "dex" ? leg.from : leg.kind === "unwrap" ? QIE_SIDE[1] : leg.kind === "qusdc-mint" ? FAR.wusdc : leg.kind === "qusdc-redeem" ? QIE_SIDE[2] : null;
+          if (spends && !isNative(spends)) await gasFor(QIE_CHAIN_ID, spends.address, sign);
           await h.ensureChain(QIE_CHAIN_ID);
           const qie = readClient(QIE_CHAIN_ID);
           h.patch(sign, { state: "active", startedAt: Date.now() });
@@ -301,7 +350,9 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
           let hash: Hash;
           if (leg.kind === "dex") {
             const held = await balanceOf(leg.from, h.user);
-            const give = isNative(leg.from) ? lesser(carry, held > QIE_RESERVE ? held - QIE_RESERVE : 0n) : lesser(carry, held);
+            // Native QIE in keeps only this swap's own fee (the quote checked amount + fee fits), so what lands is shown.
+            const keep = isNative(leg.from) ? await gasNeeded(QIE_CHAIN_ID, GAS.qie.dex) : 0n;
+            const give = lesser(carry, held > keep ? held - keep : 0n);
             if (give <= 0n) throw new Error(`No ${leg.from.symbol} to swap in your wallet on QIE`);
             const build = await api.dexSwap({ tokenIn: leg.from.address, tokenOut: leg.to.address, amount: give.toString(), user: h.user, slippageBps: h.slippageBps ?? 100 });
             expect = BigInt(build.minAmountOut ?? "1");
@@ -318,7 +369,8 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             hash = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "withdraw", args: [give], chainId: QIE_CHAIN_ID });
           } else if (leg.kind === "wrap") {
             const held = await balanceOf(QIE_SIDE[0], h.user);
-            const give = lesser(carry, held > QIE_RESERVE ? held - QIE_RESERVE : 0n);
+            const keep = await gasNeeded(QIE_CHAIN_ID, GAS.qie.wrap);
+            const give = lesser(carry, held > keep ? held - keep : 0n);
             if (give <= 0n) throw new Error("Not enough QIE to wrap after keeping a little for gas");
             expect = give;
             hash = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "deposit", value: give, chainId: QIE_CHAIN_ID });
@@ -427,16 +479,11 @@ async function bridgeCall(a: BridgeAction, amount: bigint, user: Address, note: 
 
 /** Gas for a token swap on the far chain: the user's own, or the fee cover once the bridge leg has landed. */
 async function coverGas(chainId: number, transferId: string, h: PlanHooks, step: string): Promise<void> {
-  const client = readClient(chainId);
-  const need = (await client.getGasPrice()) * 200_000n;
-  let balance = await client.getBalance({ address: h.user });
-  if (balance >= need) return;
-  h.patch(step, { state: "progress", note: `Todoku covers the gas on ${chainName(chainId)}`, startedAt: Date.now(), etaSeconds: 15 });
-  await api.drip(transferId);
-  const until = Date.now() + 120_000;
-  while (balance < need && Date.now() < until) {
-    await sleep(3_000);
-    balance = await client.getBalance({ address: h.user });
-  }
-  if (balance < need) throw new Error(`Needs a little ${chainById(chainId).native.symbol} on ${chainName(chainId)} for the swap's gas`);
+  await ensureGas({
+    chainId,
+    user: h.user,
+    need: await gasNeeded(chainId, GAS.relaySource),
+    ask: () => api.drip(transferId),
+    onCover: () => h.patch(step, { state: "progress", note: COPY.gasCover, startedAt: Date.now(), etaSeconds: 15 }),
+  });
 }

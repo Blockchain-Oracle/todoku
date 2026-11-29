@@ -29,9 +29,25 @@ export async function verifyUserTx(chainId: number, hash: Hash, user: Address): 
 }
 
 /** The source deposit exists and was sent by the user. */
+/**
+ * The person's own deposit: they sent it, or (gasless USDC) Relay's solver sent it and its receipt moves the person's
+ * own tokens out of their wallet (a Transfer log from them). Either way the money that left was theirs.
+ */
 export async function verifySourceTx(chainId: number, hash: Hash, user: Address): Promise<boolean> {
-  const tx = await publicClient(chainId).getTransaction({ hash }).catch(() => null);
-  return Boolean(tx && tx.from.toLowerCase() === user.toLowerCase());
+  const client = publicClient(chainId);
+  const tx = await client.getTransaction({ hash }).catch(() => null);
+  if (!tx) return false;
+  if (tx.from.toLowerCase() === user.toLowerCase()) return true;
+  const receipt = await client.getTransactionReceipt({ hash }).catch(() => null);
+  if (!receipt || receipt.status !== "success") return false;
+  return receipt.logs.some((log) => {
+    try {
+      const ev = decodeEventLog({ abi: erc20Abi, data: log.data, topics: log.topics });
+      return ev.eventName === "Transfer" && ev.args.from.toLowerCase() === user.toLowerCase();
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** WQIE that a fill transaction delivered to the user (sum of its Transfer logs to them), and its block. */

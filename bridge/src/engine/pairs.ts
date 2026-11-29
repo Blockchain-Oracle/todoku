@@ -1,5 +1,6 @@
 import { parseAbi } from "viem";
 
+import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 
 import { BSC_CHAIN_ID, BSC_LANE, ETH_LANE, ETHEREUM_CHAIN_ID } from "./lanes";
@@ -160,7 +161,7 @@ export const hasDexPool = (t: Pick<Token, "address">) => DEX_TOKENS.has(t.addres
 export function localBlock(from: Token, to: Token): string | null {
   if (!isQieSide(from) || !isQieSide(to)) return null;
   const stuck = [from, to].find((t) => !DEX_TOKENS.has(t.address.toLowerCase()));
-  return stuck ? `No QIEDEX pool for ${stuck.symbol} yet. Send it home instead.` : null;
+  return stuck ? COPY.noPool(stuck.symbol) : null;
 }
 
 const same = (a: Pick<Token, "chainId" | "address">, b: Pick<Token, "chainId" | "address">) => tokenKey(a) === tokenKey(b);

@@ -1,14 +1,16 @@
 import "server-only";
 
-import { type Address, formatUnits, parseEther } from "viem";
+import { type Address, formatUnits } from "viem";
 
+import { COPY } from "@/config/copy";
+import { GAS } from "@/config/gas";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { localBlock, type PlanLeg, planFor } from "@/engine/pairs";
 import { type Condition, type Leg, rankRoutes, type Route } from "@/engine/route";
 import { isNative, type Token } from "@/engine/tokens";
-import { publicClient } from "@/server/chain/clients";
 import { prices } from "@/server/prices";
 
+import { gasPlan } from "./gas";
 import type { QuoteResult, Unavailable } from "./index";
 
 /**
@@ -45,22 +47,25 @@ async function dexQuote(from: Token, to: Token, amount: bigint, slippageBps: num
 const legView = (legs: PlanLeg[]): Leg[] =>
   legs.map((l) => ({ kind: "router" as const, provider: l.kind === "dex" ? "QIEDEX" : "WQIE", fromChainId: QIE_CHAIN_ID, toChainId: QIE_CHAIN_ID }));
 
-export async function quoteLocal(input: { from: Token; to: Token; amount: bigint; user?: Address; slippageBps: number | null }, signal: AbortSignal): Promise<QuoteResult> {
+/** An ERC-20 approve before QIEDEX's router takes a token. */
+const APPROVE_GAS = 46_000n;
+
+export async function quoteLocal(input: { from: Token; to: Token; amount: bigint; user?: Address; slippageBps: number | null; ip: string | null }, signal: AbortSignal): Promise<QuoteResult> {
   const { from, to, amount } = input;
   const blocked = localBlock(from, to);
   const legs = planFor(from, to);
   if (blocked || !legs) {
-    const unavailable: Unavailable[] = [{ id: "local", label: "on QIE", legs: [], reason: "no-route", copy: blocked ?? "Pick two different tokens", minAmount: null }];
-    return { routes: [], unavailable, notices: [blocked ?? "Pick two different tokens"], quotedAt: Date.now() };
+    const unavailable: Unavailable[] = [{ id: "local", label: "on QIE", legs: [], reason: "no-route", copy: blocked ?? COPY.samePair, minAmount: null }];
+    return { routes: [], unavailable, notices: [], quotedAt: Date.now() };
   }
 
   const conditions: Condition[] = [];
-  if (input.user && !isNative(from)) {
-    const qie = await publicClient(QIE_CHAIN_ID).getBalance({ address: input.user }).catch(() => null);
-    if (qie !== null && qie < parseEther("0.001")) conditions.push({ id: "qie-gas", copy: "You need a little QIE on QIE for this step's gas (0.001 QIE is plenty)", blocks: true });
-  }
-
   const leg = legs[0];
+  // One step on QIE: native QIE in keeps its fee back; any other token needs a little QIE (held, or Todoku covers it).
+  const units = GAS.qie[leg.kind === "dex" ? "dex" : leg.kind === "unwrap" ? "unwrap" : "wrap"] + (leg.kind === "dex" && !isNative(from) ? APPROVE_GAS : 0n);
+  const gas = await gasPlan([isNative(from) ? { chainId: QIE_CHAIN_ID, units, nativeIn: amount } : { chainId: QIE_CHAIN_ID, units, spends: from.address }], { user: input.user, ip: input.ip });
+  conditions.push(...gas.conditions);
+
   let out = amount;
   let outMin = amount;
   let usdIn: number | null = null;
@@ -72,8 +77,8 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
   if (leg.kind === "dex") {
     const q = await dexQuote(from, to, amount, input.slippageBps ?? SLIPPAGE_BPS, signal);
     if ("error" in q) {
-      const copy = /liquidity|route/i.test(q.error) ? `QIEDEX can't fill this right now: ${q.error}` : q.error;
-      return { routes: [], unavailable: [{ id: "local:qiedex", label: "on QIEDEX", legs: legView(legs), reason: "no-route", copy, minAmount: null }], notices: [copy], quotedAt: Date.now() };
+      const copy = /liquidity|route/i.test(q.error) ? COPY.dexCantFill(q.error) : q.error;
+      return { routes: [], unavailable: [{ id: "local:qiedex", label: "on QIEDEX", legs: legView(legs), reason: "no-route", copy, minAmount: null }], notices: [], quotedAt: Date.now() };
     }
     out = BigInt(q.amountOut);
     outMin = BigInt(q.minAmountOut);
@@ -81,7 +86,7 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     usdOut = q.tokenOut.priceUsd !== undefined ? Number(formatUnits(out, to.decimals)) * q.tokenOut.priceUsd : null;
     impact = q.totalCostPct;
     poolCostUsd = usdIn !== null ? (usdIn * q.totalCostPct) / 100 : 0;
-    if (q.totalCostPct > 5) conditions.push({ id: "thin-pool", copy: `QIEDEX's pool is thin for this size: ${q.totalCostPct.toFixed(1)}% goes to the pool`, blocks: q.totalCostPct > 15 });
+    if (q.totalCostPct > 5) conditions.push({ id: q.totalCostPct > 15 ? "too-large" : "thin-pool", copy: COPY.thinPool(q.totalCostPct.toFixed(1)), blocks: q.totalCostPct > 15 });
     id = "local:qiedex";
   } else {
     const key = "coingecko:qie";
@@ -106,7 +111,7 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     usdOut,
     costs: [
       ...(leg.kind === "dex" ? [{ label: "QIEDEX pool (0.3% fee and price impact)", usd: poolCostUsd }] : []),
-      { label: "Network fee on QIE", usd: 0 },
+      { label: "Network fee on QIE", usd: gas.lines[0]?.usd ?? 0 },
       { label: "Todoku fee", usd: 0 },
     ],
     totalImpactPct: impact,
@@ -117,6 +122,7 @@ export async function quoteLocal(input: { from: Token; to: Token; amount: bigint
     requestId: null,
     gasTopup: null,
     conditions,
+    gas: gas.lines,
     tags: [],
   };
   return { routes: rankRoutes([route]), unavailable: [], notices: [], quotedAt: Date.now() };

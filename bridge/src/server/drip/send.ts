@@ -6,7 +6,7 @@ import { formatEther } from "viem";
 import { DRIP } from "@/config/drip";
 import { chainById } from "@/engine/chains";
 import { publicClient } from "@/server/chain/clients";
-import { dripAccount, sendNative } from "@/server/chain/signer";
+import { dripAccount, sendNative, transferGas } from "@/server/chain/signer";
 import { db } from "@/server/db/client";
 import { drips } from "@/server/db/schema";
 
@@ -17,7 +17,8 @@ export async function runDrip(dripId: number): Promise<void> {
   const client = publicClient(row.chainId);
   const balance = await client.getBalance({ address: dripAccount().address });
   const amount = BigInt(row.amountWei);
-  if (balance < amount + 21_000n * (await client.getGasPrice())) {
+  const gas = await transferGas(row.chainId, dripAccount().address, row.toAddress as `0x${string}`, amount);
+  if (balance < amount + gas * (await client.getGasPrice())) {
     await db().update(drips).set({ status: "refused" }).where(eq(drips.id, dripId));
     console.warn(`[drip] fee-cover wallet is empty on ${chainById(row.chainId).name}`);
     return;

@@ -8,8 +8,10 @@ import { useConnection } from "wagmi";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { TokenLogo } from "@/components/ui/token-logo";
+import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
+import type { GasLine } from "@/engine/graph";
 import { LANE_INFO, type Route } from "@/engine/route";
 import { QIE_FAMILY, type Token } from "@/engine/tokens";
 import { duration, RouteLegs } from "@/features/routes/route-row";
@@ -57,6 +59,17 @@ export interface ReviewChoice {
  * The read-back before anything moves (fidelity rule 11). Start re-quotes; a price more than 1% worse waits for
  * "Accept". Once started, the card itself tracks the transfer, so this closes and nothing is lost if it's dismissed.
  */
+/** How one chain's network fee is paid, in the read-back's words ("Base · Paid by Todoku", "QIE · $0.0001 · 0.0006 QIE"). */
+function gasWords(g: GasLine): string {
+  if (g.how === "gasless") return COPY.gasless;
+  if (g.how === "relay") return COPY.gasRelay;
+  if (g.how === "cover") return COPY.gasCover;
+  const native = Number(formatUnits(BigInt(g.need), 18));
+  const amount = `${formatAmount(native)} ${g.symbol}`;
+  const usd = g.usd !== null ? `${formatUsd(g.usd) || "<$0.01"} · ` : "";
+  return g.how === "keeps" ? `${usd}${amount}, kept from your ${g.symbol}` : `${usd}${amount}`;
+}
+
 /** What happens if a step can't go through, said for this route's own legs (never "Relay" where Relay isn't used). */
 function ifItStops(route: Route, from: Token): string {
   const chain = (id: number) => findChain(id)?.name ?? "";
@@ -146,6 +159,11 @@ export function ReviewSheet({
           <Row label="Signatures">
             {route.signatures + choice.extraSignatures} in {connector?.name ?? "your wallet"}
           </Row>
+          {route.gas.map((g) => (
+            <Row key={g.chainId} label={`Gas on ${findChain(g.chainId)?.name ?? ""}`}>
+              <span className={g.how === "gasless" || g.how === "cover" ? "font-medium text-foreground" : undefined}>{gasWords(g)}</span>
+            </Row>
+          ))}
           <Row label="At least">
             {formatAmount(Number(formatUnits(route.qieOutMin, plan ? to.decimals : 18)))} {plan ? to.symbol : "QIE"} · {choice.slippageLabel} slippage
           </Row>

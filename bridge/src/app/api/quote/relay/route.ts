@@ -3,6 +3,7 @@ import { getAddress, isAddress } from "viem";
 import { z } from "zod";
 
 import { ETHEREUM_CHAIN_ID } from "@/engine/lanes";
+import { wantsPermit } from "@/server/quote/gas";
 import { relayQuote, RouterError } from "@/server/quote/relay";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
@@ -42,6 +43,8 @@ export async function POST(request: Request): Promise<Response> {
         topupGasUsd6: null,
         slippageBps: b.slippageBps,
         lane: b.from.chainId === ETHEREUM_CHAIN_ID ? "eth" : "bsc",
+        // A first leg priced again (a retry) stays gasless when the person still lacks the source chain's coin.
+        usePermit: await wantsPermit({ chainId: b.from.chainId, address: b.from.address, symbol: "", name: "", decimals: 6 }, user).catch(() => false),
       },
       AbortSignal.timeout(15_000),
     );

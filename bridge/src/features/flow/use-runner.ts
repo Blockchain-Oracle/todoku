@@ -8,19 +8,22 @@ import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 import { QUOTE } from "@/config/constants";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
-import { chainById, findChain } from "@/engine/chains";
+import { findChain } from "@/engine/chains";
 import { BSC_LANE, ETH_LANE, qieBridgeV1Abi } from "@/engine/lanes";
 import { LANE_INFO, type Route } from "@/engine/route";
 import type { Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
+import type { CoverStep } from "@/config/gas";
 import { wagmiConfig } from "@/features/wallets/config";
 import { formatAmount, shortAddress } from "@/lib/format";
 
 import { logoFor, planFor } from "@/engine/pairs";
 
 import { api, type ServerTransfer } from "./api";
+import { coverNeed, ensureGas, gasNeeded } from "./gas";
 import { type LocalTransfer, newTransferId, saveLocal } from "./local-store";
 import { amountText, PlanError, type PlanRun, planSteps, runPlan } from "./plan-exec";
+import { permitDeposit, relaySeen, signAndPost } from "./relay-steps";
 
 /**
  * The step runner (fidelity flows §3.1): source signatures → Relay's fill → fee cover if needed → the user's release
@@ -64,7 +67,6 @@ export interface TransferMeta {
 }
 
 const POLL_MS = 3_000;
-const COVER_TIMEOUT_MS = 120_000;
 /** Native QIE kept back for the gas of the last step on QIE (QIE gas is ~1 gwei: a wrap costs ~0.00005 QIE). */
 export const QIE_GAS_RESERVE = parseEther("0.01");
 const wqieAbi = parseAbi(["function deposit() payable", "function transfer(address to, uint256 amount) returns (bool)"]);
@@ -94,6 +96,7 @@ function sourceLabel(id: string, symbol: string, chainId: number, amount: string
   const chain = findChain(chainId)?.name ?? "";
   if (id.startsWith("approve")) return `Allow ${symbol} on ${chain}`;
   if (id.startsWith("deposit")) return `Send ${amount} ${symbol} on ${chain}`;
+  if (id.startsWith("authorize")) return `Sign to send ${amount} ${symbol} · no gas`;
   return `Sign on ${chain}`;
 }
 
@@ -117,7 +120,9 @@ function laterSteps(lane: "bsc" | "eth", fillEta: number, meta: Pick<TransferMet
 
 export function initialSteps(route: Route, from: Token, amount: string, meta: Pick<TransferMeta, "deliver" | "recipient" | "recipientName">): StepView[] {
   const lane = LANE_INFO[route.lane];
+  const source = route.gas.find((g) => g.chainId === from.chainId);
   return [
+    ...(source?.how === "cover" ? [{ id: "gas-source", label: COPY.gasCoverStep(source.symbol), chainId: from.chainId, who: "wait" as const, state: "preview" as StepState, etaSeconds: 15 }] : []),
     ...route.steps.map((s) => ({
       id: s.id,
       label: sourceLabel(s.id, from.symbol, s.chainId, amount),
@@ -128,14 +133,6 @@ export function initialSteps(route: Route, from: Token, amount: string, meta: Pi
     })),
     ...laterSteps(route.lane, Math.max(5, route.etaSeconds - lane.medianSeconds), meta),
   ];
-}
-
-/** Relay's own view of a request (keyless, CORS-open): which deposit it saw, and whether it filled. */
-async function relaySeen(requestId: string): Promise<{ inTx?: string; filled: boolean; refunded: boolean }> {
-  const response = await fetch(`https://api.relay.link/intents/status/v3?requestId=${requestId}`, { cache: "no-store" }).catch(() => null);
-  if (!response?.ok) return { filled: false, refunded: false };
-  const s = (await response.json()) as { status?: string; inTxHashes?: string[]; txHashes?: string[] };
-  return { inTx: s.inTxHashes?.[0], filled: s.status === "success" && Boolean(s.txHashes?.[0]), refunded: s.status === "refund" };
 }
 
 /**
@@ -223,23 +220,52 @@ export function useRunner() {
       // never sent from an expired quote (a Try again minutes later): start again for a fresh price instead.
       if (route && !local.sourceTx && Date.now() - c.quotedAt > QUOTE.freshMs) throw new Error(COPY.quoteExpired);
       if (route && !local.sourceTx) {
+        // Gas on the source chain first, when the route says Todoku covers it (read again now: it may have arrived).
+        const source = route.gas.find((g) => g.chainId === local.fromChainId);
+        if (source?.how === "cover") {
+          currentStep = "gas-source";
+          // One cover a day per chain: when the release is on this same chain, it pays for that too.
+          const steps: CoverStep[] = lane.chainId === local.fromChainId ? ["source", "burn"] : ["source"];
+          const got = await ensureGas({
+            chainId: local.fromChainId,
+            user: address,
+            need: await coverNeed(local.fromChainId, steps),
+            ask: () => api.cover({ steps, chainId: local.fromChainId, user: address, token: local.fromToken }),
+            onCover: () => patch("gas-source", { state: "progress", startedAt: Date.now() }),
+          });
+          patch("gas-source", got === "held" ? { state: "skipped", note: "You have it" } : { state: "done" });
+        }
         for (const step of route.steps) {
-          if (local.doneSteps.includes(step.id) || !step.tx) continue;
+          if (local.doneSteps.includes(step.id)) continue;
           currentStep = step.id;
           patch(step.id, { state: "active", startedAt: Date.now() });
           await ensureChain(step.chainId);
-          const hash = await sendTransaction(wagmiConfig, { to: step.tx.to, data: step.tx.data, value: BigInt(step.tx.value || "0"), chainId: step.chainId });
-          patch(step.id, { state: "progress", tx: hash, startedAt: Date.now() });
-          const isDeposit = step.id.startsWith("deposit") || step === route.steps.at(-1);
-          if (isDeposit) {
-            local.sourceTx = hash;
+          if (step.sign) {
+            // Gasless USDC: sign a message, Relay moves the USDC and pays the gas; its deposit is the source tx.
+            const extra = await signAndPost(step, address);
+            for (const next of extra) {
+              const hash = await sendTransaction(wagmiConfig, { to: next.tx!.to, data: next.tx!.data, value: BigInt(next.tx!.value || "0"), chainId: next.chainId });
+              await readClient(next.chainId).waitForTransactionReceipt({ hash });
+            }
+            patch(step.id, { state: "progress", note: "Relay is moving it", startedAt: Date.now() });
+            if (!local.requestId) throw new Error("Relay gave this route no request to follow");
+            local.sourceTx = await permitDeposit(local.requestId);
             await saveLocal({ ...local, state: "started" });
-            const landed = await waitDeposit(step.chainId, hash, local.requestId);
-            local.sourceTx = landed;
-            patch(step.id, { tx: landed });
-          } else {
-            await readClient(step.chainId).waitForTransactionReceipt({ hash });
-          }
+            patch(step.id, { tx: local.sourceTx, note: undefined });
+          } else if (step.tx) {
+            const hash = await sendTransaction(wagmiConfig, { to: step.tx.to, data: step.tx.data, value: BigInt(step.tx.value || "0"), chainId: step.chainId });
+            patch(step.id, { state: "progress", tx: hash, startedAt: Date.now() });
+            const isDeposit = step.id.startsWith("deposit") || step === route.steps.at(-1);
+            if (isDeposit) {
+              local.sourceTx = hash;
+              await saveLocal({ ...local, state: "started" });
+              const landed = await waitDeposit(step.chainId, hash, local.requestId);
+              local.sourceTx = landed;
+              patch(step.id, { tx: landed });
+            } else {
+              await readClient(step.chainId).waitForTransactionReceipt({ hash });
+            }
+          } else continue;
           local.doneSteps.push(step.id);
           await saveLocal(local);
           patch(step.id, { state: "done" });
@@ -264,20 +290,14 @@ export function useRunner() {
         // 3. Gas for the release: the router's top-up, the user's own, or the fee cover.
         currentStep = "cover";
         const client = readClient(lane.chainId);
-        const need = ((await client.getGasPrice()) * lane.burnGas * 6n) / 5n;
-        let balance = await client.getBalance({ address });
-        if (balance >= need) patch("cover", { state: "skipped", note: route?.gasTopup ? "Came with Relay" : "You have it" });
-        else {
-          patch("cover", { state: "progress", note: "Todoku covers it", startedAt: Date.now() });
-          await api.drip(local.id).catch((e: Error) => patch("cover", { note: e.message }));
-          const until = Date.now() + COVER_TIMEOUT_MS;
-          while (balance < need && Date.now() < until) {
-            await sleep(POLL_MS);
-            balance = await client.getBalance({ address });
-          }
-          if (balance < need) throw new Error(COPY.noSourceGas(formatAmount(Number(formatUnits(need, 18))), chainById(lane.chainId).native.symbol, lane.name));
-          patch("cover", { state: "done", note: undefined });
-        }
+        const got = await ensureGas({
+          chainId: lane.chainId,
+          user: address,
+          need: await gasNeeded(lane.chainId, lane.burnGas),
+          ask: () => api.drip(local.id),
+          onCover: () => patch("cover", { state: "progress", note: COPY.gasCover, startedAt: Date.now() }),
+        });
+        patch("cover", got === "held" ? { state: "skipped", note: route?.gasTopup ? COPY.gasRelay : "You have it" } : { state: "done", note: undefined });
 
         // 4. The release: burn exactly what this transfer brought, checked against a fresh balance and a fresh lane.
         currentStep = "burn";
@@ -385,7 +405,7 @@ export function useRunner() {
       if (!address || !legs) return;
       const id = newTransferId();
       ctx.current = null;
-      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps };
+      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps, gas: route.gas };
       setMeta({ id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: text, qie: route.qieOut, deliver: "qie", recipient: null, recipientName: null });
       setTransfer(null);
       setSteps(planSteps(legs));
@@ -403,7 +423,7 @@ export function useRunner() {
       const legs = planFor(from, to);
       if (!legs) return;
       ctx.current = null;
-      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null };
+      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null, gas: null };
       setMeta({ id: t.id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText(BigInt(t.from.amount), from), qie: BigInt(t.releasedQie ?? t.quotedQie), deliver: "qie", recipient: null, recipientName: null });
       setTransfer(t);
       setSteps(planSteps(legs));

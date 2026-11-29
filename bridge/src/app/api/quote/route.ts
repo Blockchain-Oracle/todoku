@@ -38,7 +38,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return json({ error: "Bad quote request" }, { status: 400 });
   const input = { ...parsed.data, user: parsed.data.user ? getAddress(parsed.data.user) : undefined };
   try {
-    return json(await quoteRoutes(input, AbortSignal.timeout(15_000)));
+    return json(await quoteRoutes(input, AbortSignal.timeout(15_000), clientIp(request)));
   } catch (error) {
     console.error("[api/quote]", error);
     return json({ error: "Routes are unavailable right now" }, { status: 502 });

@@ -20,16 +20,31 @@ const txData = z.object({
   gas: z.union([z.string(), z.number()]).transform(String).optional(),
 });
 const check = z.object({ endpoint: z.string(), method: z.string() }).nullish();
+/** A signature item (gasless USDC, `usePermit`): an EIP-712 message and where to post the signature. */
+const signData = z.object({
+  sign: z.object({
+    signatureKind: z.literal("eip712"),
+    domain: z.record(z.string(), z.unknown()),
+    types: z.record(z.string(), z.array(z.object({ name: z.string(), type: z.string() }))),
+    primaryType: z.string(),
+    value: z.record(z.string(), z.unknown()),
+  }),
+  post: z.object({ endpoint: z.string(), method: z.string(), body: z.record(z.string(), z.unknown()) }),
+});
+const itemData = z.union([signData, txData]);
 const stepSchema = z.object({
   id: z.string(),
   kind: z.enum(["transaction", "signature"]),
   requestId: z.string().nullish(),
   // keyless /quote
-  items: z.array(z.object({ data: txData.nullish(), check })).optional(),
+  items: z.array(z.object({ data: itemData.nullish(), check })).optional(),
   // /quote/v3
-  data: txData.nullish(),
+  data: itemData.nullish(),
   check,
 });
+
+type ItemData = z.infer<typeof itemData>;
+const isSign = (d: ItemData | null | undefined): d is z.infer<typeof signData> => Boolean(d && "sign" in d);
 
 export const relayQuoteSchema = z.object({
   steps: z.array(stepSchema),
@@ -51,13 +66,22 @@ export function parseRelayQuote(json: unknown, lane: LaneId): RouterQuote {
   const q = relayQuoteSchema.parse(json);
   const steps: RouterStep[] = q.steps.flatMap((s) => {
     const parts = s.items?.length ? s.items.map((i) => ({ data: i.data, check: i.check })) : [{ data: s.data, check: s.check }];
-    return parts.map((p, i) => ({
-      id: parts.length > 1 ? `${s.id}-${i}` : s.id,
-      kind: s.kind,
-      chainId: p.data?.chainId ?? 0,
-      tx: p.data ? { to: p.data.to as `0x${string}`, data: p.data.data as `0x${string}`, value: p.data.value, gas: p.data.gas } : undefined,
-      check: p.check ?? undefined,
-    }));
+    return parts.map((p, i): RouterStep => {
+      const id = parts.length > 1 ? `${s.id}-${i}` : s.id;
+      if (isSign(p.data)) {
+        const { sign, post } = p.data;
+        const chainId = Number(sign.domain.chainId ?? 0);
+        return { id, kind: "signature", chainId, sign: { domain: sign.domain, types: sign.types, primaryType: sign.primaryType, value: sign.value, post }, check: p.check ?? undefined };
+      }
+      const d = p.data;
+      return {
+        id,
+        kind: s.kind,
+        chainId: d?.chainId ?? 0,
+        tx: d ? { to: d.to as `0x${string}`, data: d.data as `0x${string}`, value: d.value, gas: d.gas } : undefined,
+        check: p.check ?? undefined,
+      };
+    });
   });
   const out = q.details.currencyOut;
   const topup = q.details.currencyGasTopup;

@@ -1,17 +1,20 @@
 import "server-only";
 
-import { type Address, erc20Abi, formatUnits, parseEther } from "viem";
+import { type Address, erc20Abi, formatUnits } from "viem";
 
+import { COPY } from "@/config/copy";
+import { GAS, QIE_KEEP_WEI } from "@/config/gas";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { chainById, findChain } from "@/engine/chains";
 import { ETHEREUM_CHAIN_ID } from "@/engine/lanes";
 import { type BridgeAction, type PlanLeg, planFor } from "@/engine/pairs";
-import { type Condition, type Leg, rankRoutes, type Route } from "@/engine/route";
+import { type Condition, type Leg, rankRoutes, type Route, sizeFix } from "@/engine/route";
 import type { RouterQuote } from "@/engine/routers/types";
 import { isNative, type Token } from "@/engine/tokens";
 import { publicClient } from "@/server/chain/clients";
 import { prices } from "@/server/prices";
 
+import { gasPlan, type SignStep, sizeOf, sourceStep, wantsPermit } from "./gas";
 import type { QuoteResult, Unavailable } from "./index";
 import { quoteLocal } from "./local";
 import { relayQuote, RouterError } from "./relay";
@@ -24,9 +27,6 @@ import { roomyMinimum } from "./minimum";
  * price and again when it runs.
  */
 
-/** Native QIE kept back for gas on QIE (QIE gas is ~1 gwei). */
-const QIE_GAS_RESERVE = parseEther("0.01");
-
 const laneOf = (chainId: number) => (chainId === ETHEREUM_CHAIN_ID ? "eth" : "bsc") as "eth" | "bsc";
 
 function priceKey(t: Token): string | null {
@@ -38,7 +38,7 @@ function priceKey(t: Token): string | null {
 
 /** Gas a native coin keeps back for the user's own next call on that chain (twice today's price, at least 1 gwei). */
 async function nativeReserve(chainId: number, gas: bigint): Promise<bigint> {
-  if (chainId === QIE_CHAIN_ID) return QIE_GAS_RESERVE;
+  if (chainId === QIE_CHAIN_ID) return QIE_KEEP_WEI;
   const price = await publicClient(chainId).getGasPrice();
   return gas * (price > 1_000_000_000n ? price : 1_000_000_000n) * 2n;
 }
@@ -71,13 +71,17 @@ export interface PlanInput {
   user?: Address;
   placeholder: Address;
   slippageBps: number | null;
+  ip: string | null;
 }
+
+/** An ERC-20 approve before the bridge's own call (the stable routes). */
+const APPROVE_GAS = 46_000n;
 
 export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<QuoteResult> {
   // Both sides on QIE: a wrap, an unwrap or a QIEDEX swap (no bridge step).
   if (input.from.chainId === QIE_CHAIN_ID && input.to.chainId === QIE_CHAIN_ID) return quoteLocal(input, signal);
   const legs = planFor(input.from, input.to);
-  if (!legs) return { routes: [], unavailable: [], notices: ["No route between these two tokens"], quotedAt: Date.now() };
+  if (!legs) return { routes: [], unavailable: [], notices: [COPY.noPair], quotedAt: Date.now() };
   const bridge = legs.find((l): l is Extract<PlanLeg, { kind: "bridge" }> => l.kind === "bridge")!.action;
   const relayLeg = legs.find((l): l is Extract<PlanLeg, { kind: "relay" }> => l.kind === "relay");
   const user = input.user ?? input.placeholder;
@@ -89,8 +93,10 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
   let out: bigint;
   let outMin: bigint;
   let bridgeIn: bigint; // what reaches the bridge step
+  // Gasless USDC for a first Relay leg when the person lacks the source chain's coin.
+  const usePermit = legs[0].kind === "relay" ? await wantsPermit(input.from, input.user).catch(() => false) : false;
 
-  const relayCall = async (from: Token, to: Token, amount: bigint) =>
+  const relayCall = async (from: Token, to: Token, amount: bigint, first: boolean) =>
     relayQuote(
       {
         user,
@@ -104,6 +110,7 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
         topupGasUsd6: bridge.approve && from.chainId !== bridge.chainId && to.chainId === bridge.chainId ? 1_500_000 : null,
         slippageBps: input.slippageBps,
         lane: laneOf(to.chainId),
+        usePermit: first && usePermit,
       },
       signal,
     );
@@ -111,19 +118,20 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
   try {
     if (legs[0].kind === "relay") {
       // In: Relay brings BNB / ETH / USDC / USDT to the user's own address, then the user locks it in QIE's bridge.
-      relay = await relayCall(input.from, bridge.give, input.amount);
+      relay = await relayCall(input.from, bridge.give, input.amount, true);
       const keep = isNative(bridge.give) ? await nativeReserve(bridge.chainId, bridge.gas) : 0n;
       bridgeIn = relay.amountOut > keep ? relay.amountOut - keep : 0n;
       out = afterFee(bridgeIn, bridge.feeBps);
       outMin = afterFee(relay.amountOutMin > keep ? relay.amountOutMin - keep : 0n, bridge.feeBps);
     } else {
-      // The bridge step first: what the user hands in (a native keeps its gas back), less the bridge's fee.
-      const keep = isNative(input.from) ? await nativeReserve(input.from.chainId, bridge.gas) : 0n;
+      // The bridge step first: what the user hands in, less the bridge's fee. Native QIE handed to the bridge keeps its
+      // gas back, also when an unwrap made it (WQIE out): the lock can't leave the wallet empty.
+      const keep = isNative(bridge.give) ? await nativeReserve(bridge.chainId, bridge.gas) : 0n;
       bridgeIn = input.amount > keep ? input.amount - keep : 0n;
       const far = afterFee(bridgeIn, bridge.feeBps);
       if (relayLeg) {
         const farKeep = isNative(relayLeg.from) ? await nativeReserve(relayLeg.from.chainId, 150_000n) : 0n;
-        relay = await relayCall(relayLeg.from, relayLeg.to, far > farKeep ? far - farKeep : 0n);
+        relay = await relayCall(relayLeg.from, relayLeg.to, far > farKeep ? far - farKeep : 0n, false);
         out = relay.amountOut;
         outMin = relay.amountOutMin;
       } else {
@@ -136,12 +144,12 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
       // A minimum on the far side of a bridge step is in that token; the bridge is 1:1 less its fee.
       const scale = legs[0].kind === "relay" ? 1 : 1 / (1 - bridge.feeBps / 10_000);
       const min = roomyMinimum(String(Number(error.minAmount) * scale));
-      unavailable.push({ id: `plan:${bridge.id}`, label: `via ${viaName}`, legs: legView(legs), reason: "too-small", copy: `Needs at least ${min}`, minAmount: min });
+      unavailable.push({ id: `plan:${bridge.id}`, label: `via ${viaName}`, legs: legView(legs), reason: "too-small", copy: COPY.belowMinShort(min), minAmount: min });
       return { routes: [], unavailable, notices: [], quotedAt: Date.now() };
     }
     if (error instanceof RouterError && error.status < 500) {
       unavailable.push({ id: `plan:${bridge.id}`, label: `via ${viaName}`, legs: legView(legs), reason: "no-route", copy: error.message, minAmount: null });
-      return { routes: [], unavailable, notices: [error.message], quotedAt: Date.now() };
+      return { routes: [], unavailable, notices: [], quotedAt: Date.now() };
     }
     throw error;
   }
@@ -150,13 +158,13 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
   const reserve = await farReserve(bridge).catch(() => null);
   const farOut = afterFee(bridgeIn, bridge.feeBps);
   if (reserve !== null && farOut > reserve) {
-    conditions.push({ id: "bridge-reserve", copy: `QIE's bridge can pay out ${Number(formatUnits(reserve, bridge.get.decimals)).toLocaleString("en", { maximumFractionDigits: 4 })} ${bridge.get.symbol} on ${chainById(bridge.get.chainId).name} right now`, blocks: true });
+    const max = Number(formatUnits(reserve, bridge.get.decimals)).toLocaleString("en", { maximumFractionDigits: 4 });
+    conditions.push({ id: "bridge-reserve", copy: COPY.bridgeReserve(max, bridge.get.symbol, chainById(bridge.get.chainId).name), blocks: true, fix: sizeFix(sizeOf(input.from, input.amount), Number(reserve) / Number(farOut)) });
   }
-  // A token handed in on QIE still needs a little QIE for gas there.
-  if (input.user && bridge.chainId === QIE_CHAIN_ID && !isNative(input.from)) {
-    const qie = await publicClient(QIE_CHAIN_ID).getBalance({ address: input.user }).catch(() => null);
-    if (qie !== null && qie < parseEther("0.001")) conditions.push({ id: "qie-gas", copy: "You need a little QIE on QIE for this step's gas (0.001 QIE is plenty)", blocks: true });
-  }
+
+  // Gas on every chain the person signs on, leg by leg (revamp spine 2).
+  const gas = await gasPlan(signSteps(input, legs, bridge, relay), { user: input.user, ip: input.ip });
+  conditions.push(...gas.conditions);
 
   const keys = [priceKey(input.from), priceKey(input.to), priceKey(bridge.give), priceKey(bridge.get)].filter((k): k is string => Boolean(k));
   const usd = await prices(keys).catch(() => ({}) as Record<string, number>);
@@ -198,8 +206,35 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
     requestId: legs[0].kind === "relay" && relay ? relay.requestId : null,
     gasTopup: relay?.gasTopup ?? null,
     conditions,
+    gas: gas.lines,
     tags: [],
   };
   return { routes: rankRoutes([route]), unavailable, notices: [], quotedAt: Date.now() };
+}
+
+/**
+ * Every signature of a plan, as the gas planner sees it: the first leg spends what the person holds; a leg after a
+ * bridge step or a Relay fill spends what arrived (its native coin keeps the fee back, a token's cover comes then).
+ */
+function signSteps(input: PlanInput, legs: PlanLeg[], bridge: BridgeAction, relay: RouterQuote | null): SignStep[] {
+  return legs.map((leg, i): SignStep => {
+    const first = i === 0;
+    if (leg.kind === "relay") {
+      if (first) return sourceStep(input.from, input.amount, relay?.steps ?? []);
+      return isNative(leg.from) ? { chainId: leg.from.chainId, units: GAS.relayNative, arrives: true } : { chainId: leg.from.chainId, units: GAS.relaySource, later: true };
+    }
+    if (leg.kind === "bridge") {
+      const units = leg.action.gas + (leg.action.approve ? APPROVE_GAS : 0n);
+      // A native input to QIE's bridge locks the amount less its reserve (the quote kept the fee back already).
+      if (first) return isNative(input.from) ? { chainId: leg.action.chainId, units, arrives: true } : { chainId: leg.action.chainId, units, spends: input.from.address };
+      // After Relay brought BNB/ETH (kept back by the quote) or USDC/USDT (Relay's top-up came with it).
+      if (isNative(leg.action.give)) return { chainId: leg.action.chainId, units, arrives: true };
+      return { chainId: leg.action.chainId, units, covered: relay?.gasTopup ? "relay" : undefined, later: true };
+    }
+    const units = GAS.qie[leg.kind === "dex" ? "dex" : leg.kind];
+    if (first) return isNative(input.from) ? { chainId: QIE_CHAIN_ID, units, nativeIn: input.amount } : { chainId: QIE_CHAIN_ID, units, spends: input.from.address };
+    // QIE after an unwrap pays its own way; a mint after the bridge lands needs QIE the person may not have.
+    return leg.kind === "unwrap" || bridge.chainId === QIE_CHAIN_ID ? { chainId: QIE_CHAIN_ID, units, arrives: legs[i - 1]?.kind === "unwrap" } : { chainId: QIE_CHAIN_ID, units, later: true };
+  });
 }
 

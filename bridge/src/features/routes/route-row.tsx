@@ -1,12 +1,13 @@
 "use client";
 
-import { Clock3, Fuel, PenLine, Zap } from "lucide-react";
+import { Clock3, Fuel, PenLine, Sparkles, Zap } from "lucide-react";
 import { formatUnits } from "viem";
 
 import { AnimatedBackground } from "@/components/ui/animated-background";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LogoImage } from "@/components/ui/token-logo";
+import { COPY } from "@/config/copy";
 import { findChain } from "@/engine/chains";
 import type { Leg, Route } from "@/engine/route";
 import { formatAmount, formatUsd } from "@/lib/format";
@@ -63,6 +64,13 @@ function routeName(route: Route): string {
   return [...new Set(route.legs.map((l) => l.provider))].join(" → ");
 }
 
+/** "No gas" when Relay pays it (gasless USDC), "Gas paid by Todoku" when the fee cover sends it; nothing otherwise. */
+function gasChip(route: Route): string | null {
+  if (route.gas.some((g) => g.how === "gasless")) return "No gas";
+  if (route.gas.some((g) => g.how === "cover")) return COPY.gasCover;
+  return null;
+}
+
 function Pill({ tone, children }: { tone: "best" | "fast"; children: React.ReactNode }) {
   return (
     <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium", tone === "best" ? "bg-live text-white" : "bg-foreground text-background")}>
@@ -94,6 +102,7 @@ export function RouteList({
   fromSymbol,
   onUseAmount,
   asking,
+  askingLabel,
   updating,
 }: {
   routes: Route[];
@@ -104,6 +113,8 @@ export function RouteList({
   fromSymbol: string;
   onUseAmount: (amount: string) => void;
   asking: boolean;
+  /** Who is being asked, by name ("Asking QIEDEX…"): the loading line names the providers of this pair. */
+  askingLabel: string;
   updating: boolean;
 }) {
   return (
@@ -124,6 +135,7 @@ export function RouteList({
               const blocked = route.conditions.find((c) => c.blocks);
               const best = route.tags.includes("best");
               const fees = route.costs.reduce((s, c) => s + c.usd, 0);
+              const chip = gasChip(route);
               return (
                 <button key={route.id} data-id={route.id} type="button" role="radio" aria-checked={route.id === selectedId} disabled={Boolean(blocked)} className="w-full rounded-[20px] text-left disabled:cursor-not-allowed">
                   <span className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-[20px] px-3.5 py-3 transition-opacity", updating && "opacity-60", blocked && "opacity-55")}>
@@ -135,9 +147,9 @@ export function RouteList({
                         {best ? <Pill tone="best">Best</Pill> : null}
                         {route.tags.includes("fastest") ? <Pill tone="fast">Fastest</Pill> : null}
                       </span>
-                      <span className="mt-1 flex items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground">
+                      <span className={cn("mt-1 flex items-center gap-2.5 text-xs text-muted-foreground", !blocked && "whitespace-nowrap")}>
                         {blocked ? (
-                          <span className="truncate">{blocked.copy}</span>
+                          <span className="text-pretty">{blocked.copy}</span>
                         ) : (
                           <>
                             <span className="inline-flex items-center gap-1">
@@ -152,6 +164,12 @@ export function RouteList({
                               <PenLine aria-hidden className="size-3" />
                               {route.signatures + look.extraSignatures}
                             </span>
+                            {chip ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-live/15 px-1.5 py-px font-medium text-foreground">
+                                <Sparkles aria-hidden className="size-3" />
+                                {chip}
+                              </span>
+                            ) : null}
                           </>
                         )}
                       </span>
@@ -170,7 +188,7 @@ export function RouteList({
         <div className="flex items-center gap-3 rounded-[20px] border border-border px-3.5 py-3">
           <span className="size-[30px] shrink-0 rounded-full bg-secondary" />
           <span className="flex-1 space-y-1.5">
-            <span className="block text-sm text-muted-foreground">Asking Relay and QIE&apos;s bridge…</span>
+            <span className="block text-sm text-muted-foreground">{askingLabel}</span>
             <Skeleton className="h-2.5 w-2/3 rounded-full" />
           </span>
           <Skeleton className="h-5 w-16 rounded-lg" />
@@ -184,7 +202,7 @@ export function RouteList({
               <span className="truncate font-medium text-muted-foreground">{item.label}</span>
               <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-secondary px-2 text-[11px]">{item.reason === "too-small" ? "Too small" : "Unavailable"}</span>
             </span>
-            <span className="block truncate text-xs text-muted-foreground">{item.minAmount ? `Needs at least ${item.minAmount} ${fromSymbol}` : item.copy}</span>
+            <span className="block text-pretty text-xs text-muted-foreground">{item.minAmount ? `Needs at least ${item.minAmount} ${fromSymbol}` : item.copy}</span>
           </span>
           {item.minAmount ? (
             <button type="button" onClick={() => onUseAmount(item.minAmount!)} className="h-8 shrink-0 rounded-full bg-card px-3 text-xs font-semibold ring-1 ring-border hover:bg-secondary">

@@ -2,7 +2,7 @@
 
 import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
-import { ArrowUpDown, ArrowDownUp, ChevronDown, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowUpDown, ArrowDownUp, ChevronDown, Info, TriangleAlert, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
@@ -14,7 +14,7 @@ import { TokenLogo } from "@/components/ui/token-logo";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
-import { directionOf, hasDexPool, isLanePair, isQieSide, planFor, QIE_SIDE } from "@/engine/pairs";
+import { directionOf, isLanePair, planFor, QIE_SIDE } from "@/engine/pairs";
 import type { Route } from "@/engine/route";
 import { isNative, type Token, tokenKey } from "@/engine/tokens";
 import { useActivity } from "@/features/activity/use-activity";
@@ -33,6 +33,9 @@ import { SLIPPAGE_OPTIONS, useBridgeSettings } from "@/features/settings/use-set
 import { StatusPopover } from "@/features/status/status-popover";
 import { usePopularTokens } from "@/features/tokens/use-tokens";
 import { useWalletGuard } from "@/features/wallets/use-wallet-guard";
+
+import { adjustPick, type Notice } from "./adjust";
+import { type Act, ladder } from "./ladder";
 import { useDebounced } from "@/hooks/use-debounced";
 import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -69,9 +72,6 @@ function readPrefill(): { to: Token | null; usd: string | null } {
     usd: Number.isFinite(usd) && usd > 0 ? usd.toFixed(2).replace(/\.00$/, "") : null,
   };
 }
-
-/** The button stays short; the full reason goes on the line under the card (never cut off). */
-type ButtonState = { label: string; action?: () => void; disabled?: boolean; note?: { tone: "info" | "warn" | "error"; text: string } };
 
 /** The token button: the token with its chain badged on, the symbol, a chevron (Hashi's TokenButton). */
 function TokenButton({ token, onPick }: { token: Token | null; onPick: () => void }) {
@@ -128,10 +128,15 @@ export default function CardInner() {
   const guard = useWalletGuard(address, guardChains);
   const [unitSwap, setUnitSwap] = useState<{ token: string; usd: string } | null>(null);
   const [maxSet, setMaxSet] = useState(false);
+  /** What Max kept back for the network fee on a native coin ("Keeps 0.0004 ETH for gas"). */
+  const [kept, setKept] = useState<string | null>(null);
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [turns, setTurns] = useState(0);
+  /** Why the card changed a side after a pick (rule 4), until the next pick. */
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   /** Reopen a transfer here (from the banner, Activity or /t/<id>): this browser's copy if it has one, else the server's. */
   const resumeTransfer = useCallback(
@@ -232,18 +237,12 @@ export default function CardInner() {
     }
   }
 
-  /**
-   * At least one side is on QIE: both on QIE is a swap there (wrap, unwrap or QIEDEX); neither on QIE swaps the other
-   * side over. The same token on both sides clears the other side.
-   */
+  /** Keep the pick; when the pair can't work, change the other side and say why (rule 4: never grey a token out). */
   function pick(side: "from" | "to", token: Token) {
-    const other = side === "from" ? to : from;
-    const clash = other && !isQieSide(other) && !isQieSide(token);
-    const replacement = clash ? (side === "from" ? from : to) : other;
-    const next = { from: side === "from" ? token : replacement, to: side === "to" ? token : replacement };
-    if (next.from && next.to && tokenKey(next.from) === tokenKey(next.to)) next[side === "from" ? "to" : "from"] = null;
-    setFrom(next.from ?? null);
-    setTo(next.to ?? null);
+    const next = adjustPick(side, token, { from, to });
+    setFrom(next.from);
+    setTo(next.to);
+    setNotice(next.notice);
     setChosen(null);
     // Max was this token's balance: it means nothing for the next one.
     if (maxSet) applyAmount("");
@@ -251,6 +250,7 @@ export default function CardInner() {
 
   function flip() {
     setTurns((t) => t + 1);
+    setNotice(null);
     setFrom(to);
     setTo(from);
     setChosen(null);
@@ -259,47 +259,65 @@ export default function CardInner() {
     setUsdMode(false);
   }
 
-  const button: ButtonState = (() => {
-    // A returning wallet never sees "Connect wallet" flash while it reconnects.
-    if (!address && (walletStatus === "reconnecting" || walletStatus === "connecting")) return { label: "Restoring your wallet…", disabled: true };
-    if (!address) {
-      const note = from && raw && !route && minimum && !stale ? { tone: "info" as const, text: COPY.belowMin(minimum, from.symbol) } : undefined;
-      return { label: "Connect wallet", action: () => void open({ view: "Connect", namespace: "eip155" }), note };
+  const balance = !from
+    ? { state: "known" as const, raw: 0n, text: "0" }
+    : holding
+      ? { state: "known" as const, raw: holding.raw, text: formatAmount(holding.amount) }
+      : known(from)
+        ? { state: "known" as const, raw: 0n, text: "0" }
+        : { state: loading ? ("loading" as const) : ("unread" as const), raw: 0n, text: "" };
+  const rung = ladder({
+    wallet: address ? "connected" : walletStatus === "reconnecting" || walletStatus === "connecting" ? "restoring" : "none",
+    walletOk: !guard || guard.ok,
+    from,
+    to,
+    raw,
+    balance,
+    chainName: fromChain?.name ?? "",
+    recipient: { status: settings.recipient.status === "self" ? "none" : settings.recipient.status, reason: settings.recipient.status === "bad" ? settings.recipient.reason : undefined, applies: lane },
+    route,
+    stale,
+    fetching: quote.isFetching,
+    error: quote.error?.message ?? null,
+    minimum: minimum ? { amount: minimum, usd: usdEach !== null ? formatUsd(Number(minimum) * usdEach) : null } : null,
+    unavailableRows: unavailable.length,
+    notice: quote.data?.notices[0] ?? null,
+  });
+
+  /** What a rung's button (or a notice's fix) does. */
+  function run(act: Act) {
+    switch (act.kind) {
+      case "connect":
+        return void open({ view: "Connect", namespace: "eip155" });
+      case "review":
+        return setReviewing(true);
+      case "amount":
+        return applyAmount(act.amount);
+      case "pick":
+        return setPicking(act.side);
+      case "settings":
+        return setSettingsOpen(true);
+      case "pair":
+        if (act.from !== undefined) setFrom(act.from);
+        if (act.to !== undefined) setTo(act.to);
+        setNotice(null);
+        setChosen(null);
+        if (maxSet) applyAmount("");
+        if (act.from === null) setPicking("from");
+        return;
     }
-    if (guard && !guard.ok) return { label: "This wallet can't use QIE's bridge", disabled: true, note: { tone: "error", text: COPY.contractWallet } };
-    if (!from) return { label: "Pick a token to send", action: () => setPicking("from") };
-    if (!to) return { label: "Pick what you get", action: () => setPicking("to") };
-    if (!raw || raw === 0n) return { label: "Enter an amount", disabled: true };
-    const chainName = fromChain?.name ?? "";
-    // A balance not read yet (or a failed read) is unknown, never zero.
-    if (!holding && !known(from)) return { label: loading ? "Reading your balance…" : `Can't read your ${from.symbol} right now`, disabled: true, note: loading ? undefined : { tone: "info", text: COPY.balanceUnread(from.symbol, chainName) } };
-    if (!holding || raw > holding.raw) return { label: `Not enough ${from.symbol}`, disabled: true, note: { tone: "info", text: COPY.insufficient(holding ? formatAmount(holding.amount) : "0", from.symbol, chainName) } };
-    if (recipient && !lane) return { label: "Clear the recipient", disabled: true, note: { tone: "info", text: "Sending to another address works for QIE and WQIE. Clear it in settings for this pair." } };
-    if (settings.recipient.status === "checking") return { label: "Checking the name…", disabled: true };
-    if (settings.recipient.status === "bad") return { label: "Check the recipient", disabled: true, note: { tone: "error", text: settings.recipient.reason } };
-    if (!route) {
-      if (quote.isFetching || stale) return { label: "Finding routes…", disabled: true };
-      if (quote.error) return { label: "Routes unavailable", disabled: true, note: { tone: "error", text: quote.error.message } };
-      if (minimum) {
-        const usd = usdEach !== null ? ` (about ${formatUsd(Number(minimum) * usdEach)})` : "";
-        return { label: `Use ${minimum} ${from.symbol}`, action: () => applyAmount(minimum), note: { tone: "info", text: `${COPY.belowMin(minimum, from.symbol)}${usd}. Relay's fees and the gas for the next step come out of it.` } };
-      }
-      return { label: "No route right now", disabled: true, note: { tone: "info", text: quote.data?.notices[0] ?? COPY.noRoute(from.symbol, chainName) } };
-    }
-    const blocked = route.conditions.find((c) => c.blocks);
-    if (blocked) return { label: "This route is closed", disabled: true, note: { tone: "error", text: blocked.copy } };
-    if (stale) return { label: "Updating price…", disabled: true };
-    const warning = route.conditions.find((c) => !c.blocks);
-    return { label: "Review", action: () => setReviewing(true), note: warning ? { tone: "warn", text: warning.copy } : undefined };
-  })();
+  }
 
   function setMax() {
     if (!holding || !from) return;
-    // Natives keep a little back for this chain's network fee (the exact figure comes with the route).
-    const keep = isNative(from) ? Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0) : 0;
+    // A native coin keeps this chain's network fee back: the route's own figure when there is one, else 2% (QIE: twice
+    // its reserve), which is far above any of these chains' fees today.
+    const line = route?.gas.find((g) => g.chainId === from.chainId);
+    const keep = !isNative(from) ? 0 : line ? Number(formatUnits(BigInt(line.need), from.decimals)) * 1.2 : Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0);
     setTyped(tokenText(Math.max(0, holding.amount - keep), from.decimals));
     setUsdMode(false);
     setMaxSet(true);
+    setKept(keep > 0 ? formatAmount(keep) : null);
   }
 
   function startNew() {
@@ -331,7 +349,7 @@ export default function CardInner() {
           <h2 className="text-[1.0625rem] font-medium">Bridge</h2>
           <div className="flex items-center gap-0.5">
             <StatusPopover />
-            <SettingsPopover settings={settings} />
+            <SettingsPopover settings={settings} open={settingsOpen} onOpenChange={setSettingsOpen} />
           </div>
         </div>
 
@@ -376,6 +394,8 @@ export default function CardInner() {
               onChange={(e) => {
                 setTyped(e.target.value.replace(",", "."));
                 setMaxSet(false);
+                // The pick's notice has done its job once an amount goes in; the card stays short (no scrolling).
+                setNotice(null);
               }}
               className="w-full min-w-0 bg-transparent font-display text-[2.6rem] font-semibold lg:text-[3.1rem] tracking-[-0.04em] outline-none placeholder:text-muted-foreground/50"
             />
@@ -395,7 +415,7 @@ export default function CardInner() {
             ) : (
               <span />
             )}
-            <span className="truncate">{fromChain ? `on ${fromChain.name}` : ""}</span>
+            <span className="truncate">{maxSet && kept && from ? COPY.gasKeeps(kept, from.symbol) : fromChain ? `on ${fromChain.name}` : ""}</span>
           </div>
         </div>
 
@@ -436,6 +456,18 @@ export default function CardInner() {
           </div>
         </div>
 
+        {notice ? (
+          <div role="status" className="mx-1 mt-3 flex items-start gap-2.5 rounded-[18px] bg-butter/70 px-3.5 py-3 text-sm text-foreground">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 flex-1">{notice.text}</span>
+            {notice.fix ? (
+              <button type="button" onClick={() => run(notice.fix!)} className="-my-1 h-8 shrink-0 rounded-full bg-card px-3 text-xs font-semibold ring-1 ring-border hover:bg-secondary">
+                {notice.fix.label}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {from && to && raw ? (
           <div className="px-1 pt-3">
             <RouteList
@@ -447,28 +479,34 @@ export default function CardInner() {
               fromSymbol={from.symbol}
               onUseAmount={applyAmount}
               asking={quote.isFetching && !routes.length}
+              askingLabel={direction === "local" ? "Asking QIEDEX…" : direction === "out" ? "Asking QIE's bridge and Relay…" : "Asking Relay and QIE's bridge…"}
               updating={Boolean(route) && stale}
             />
           </div>
         ) : null}
 
         <div className="p-1 pt-3">
-          <Button className="h-14 w-full rounded-[1.4rem] text-base" disabled={button.disabled} onClick={button.action}>
-            <span className="truncate">{button.label}</span>
+          <Button
+            variant={rung.tone === "fix" ? "secondary" : "default"}
+            className={cn("h-14 w-full rounded-[1.4rem] text-base", rung.tone === "fix" && "ring-1 ring-border")}
+            disabled={rung.disabled}
+            onClick={rung.act ? () => run(rung.act!) : undefined}
+          >
+            <span className="truncate">{rung.label}</span>
           </Button>
         </div>
       </div>
 
-      {button.note ? (
+      {rung.note ? (
         <p
-          role={button.note.tone === "error" ? "alert" : "status"}
+          role={rung.note.tone === "error" ? "alert" : "status"}
           className={cn(
             "flex items-start gap-2 rounded-[18px] px-4 py-3 text-sm",
-            button.note.tone === "error" ? "bg-danger-surface text-destructive" : button.note.tone === "warn" ? "bg-warning text-warning-foreground" : "bg-card text-muted-foreground ring-1 ring-border",
+            rung.note.tone === "error" ? "bg-danger-surface text-destructive" : rung.note.tone === "warn" ? "bg-warning text-warning-foreground" : "bg-card text-muted-foreground ring-1 ring-border",
           )}
         >
-          {button.note.tone !== "info" ? <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> : null}
-          {button.note.text}
+          {rung.note.tone !== "info" ? <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> : null}
+          {rung.note.text}
         </p>
       ) : loading && address ? (
         <p className="text-center font-mono text-xs text-muted-foreground">Reading your balances…</p>
@@ -503,12 +541,6 @@ export default function CardInner() {
         holdings={holdings}
         current={picking === "to" ? to : from}
         onSelect={(t) => picking && pick(picking, t)}
-        blockedReason={(t) => {
-          const other = picking === "to" ? from : to;
-          if (!other || !isQieSide(t) || !isQieSide(other) || tokenKey(t) === tokenKey(other)) return null;
-          if (!hasDexPool(t)) return "No QIEDEX pool yet";
-          return hasDexPool(other) ? null : `No QIEDEX pool with ${other.symbol}`;
-        }}
       />
     </div>
   );

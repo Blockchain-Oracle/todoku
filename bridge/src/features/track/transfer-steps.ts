@@ -89,26 +89,6 @@ export function stepsFromTransfer(t: ServerTransfer, mine = true): StepView[] {
   return steps;
 }
 
-export function stateLabel(t: ServerTransfer): { text: string; tone: "live" | "done" | "refund" | "warn" } {
-  if (t.kind === "plan") return t.state === "done" ? { text: "Delivered", tone: "done" } : { text: "In progress", tone: "live" };
-  if (t.state === "done" && needsFinish(t)) return { text: "Needs your signature", tone: "warn" };
-  switch (t.state) {
-    case "done":
-      return { text: "Delivered", tone: "done" };
-    case "refunded":
-      return { text: "Refunded", tone: "refund" };
-    case "stalled":
-      return { text: "Waiting on QIE's bridge", tone: "warn" };
-    case "filled":
-    case "partial":
-      return { text: "Needs your signature", tone: "warn" };
-    case "failed":
-      return { text: "Failed", tone: "warn" };
-    default:
-      return { text: "In progress", tone: "live" };
-  }
-}
-
 /** The user has a step to sign: the card can continue it (/?t=<id>). */
 export function canContinue(t: ServerTransfer): boolean {
   if (t.kind === "plan") {

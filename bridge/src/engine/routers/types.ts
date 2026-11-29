@@ -3,11 +3,22 @@
 export type RouterId = "relay" | "lifi";
 export type LaneId = "bsc" | "eth";
 
+/** An EIP-712 message to sign (Relay's gasless USDC: `ReceiveWithAuthorization`), and where Relay takes the signature. */
+export interface RouterSign {
+  domain: Record<string, unknown>;
+  types: Record<string, { name: string; type: string }[]>;
+  primaryType: string;
+  value: Record<string, unknown>;
+  post: { endpoint: string; method: string; body: Record<string, unknown> };
+}
+
 export interface RouterStep {
   id: string;
   kind: "transaction" | "signature";
   chainId: number;
   tx?: { to: `0x${string}`; data: `0x${string}`; value: string; gas?: string };
+  /** A signature step: sign this, then post it (the person pays no gas). */
+  sign?: RouterSign;
   /** Relay's status endpoint for the step, when it has one. */
   check?: { endpoint: string; method: string };
 }

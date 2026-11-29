@@ -76,6 +76,12 @@ export const api = {
   reportBurn: (id: string, burnTx: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ burnTx }) }),
   reportFinish: (id: string, finishTx: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ finishTx }) }),
   drip: (transferId: string) => call<{ ok: true; chainId: number; amountWei: string }>("/api/drip", { method: "POST", body: JSON.stringify({ transferId }) }),
+  /** Gas before a step the person signs, proved by the token that step spends (a source chain, or a step on QIE). */
+  cover: (body: { steps: import("@/config/gas").CoverStep[]; chainId: number; user: string; token: string }) =>
+    call<{ ok: true; chainId: number; amountWei: string }>("/api/drip", { method: "POST", body: JSON.stringify(body) }),
+  /** Hand Relay a signed gasless-USDC message; any transaction steps it answers with come next. */
+  permit: (body: { endpoint: string; body: Record<string, unknown>; signature: string }) =>
+    call<{ steps: import("@/engine/routers/types").RouterStep[] }>("/api/relay/permit", { method: "POST", body: JSON.stringify(body) }),
   lanes: () => call<{ bsc: { paused: boolean | null }; eth: { inLeftQie: string | null } }>("/api/lanes?fresh=1"),
   /** A plan leg: `sent` with its tx (and what it should bring), or `landed` with what arrived. */
   reportLeg: (

@@ -2,6 +2,7 @@ import { formatUnits } from "viem";
 
 import { COPY } from "@/config/copy";
 
+import type { Condition, GasLine } from "./graph";
 import { BSC_CHAIN_ID, BSC_LANE, ETH_LANE, ETHEREUM_CHAIN_ID } from "./lanes";
 import type { PlanLeg } from "./pairs";
 import type { LaneId, RouterId, RouterQuote, RouterStep } from "./routers/types";
@@ -18,12 +19,7 @@ export interface LaneSnapshot {
   eth: { reserveQie: number | null; inLeftQie: number | null; resetsInSeconds: number | null };
 }
 
-export interface Condition {
-  id: "lane-paused" | "lane-reserve" | "eth-cap" | "thin-pool" | "too-large" | "bridge-reserve" | "qie-gas" | "far-gas";
-  copy: string;
-  /** Blocks the route (refusal) or only warns (a cost shown in the read-back). */
-  blocks: boolean;
-}
+export type { Condition } from "./graph";
 
 export interface Leg {
   kind: "router" | "lane-burn";
@@ -61,6 +57,8 @@ export interface Route {
   requestId: string | null;
   gasTopup: RouterQuote["gasTopup"];
   conditions: Condition[];
+  /** How the network fee is paid on every chain the person signs on, in signing order. */
+  gas: GasLine[];
   tags: ("best" | "fastest")[];
 }
 
@@ -85,36 +83,59 @@ function formatDuration(seconds: number): string {
   return `${Math.round(seconds / 3_600)} h`;
 }
 
-export function conditionsFor(quote: RouterQuote, qieOut: number, lanes: LaneSnapshot): Condition[] {
+/** What the person typed, so a size refusal can offer the largest amount that fits ("Use 1,240 USDC"). */
+export interface InputSize {
+  amount: number;
+  decimals: number;
+  symbol: string;
+}
+
+/** The input scaled by `ratio`, rounded down with 2% room so it fits (a size fix never overshoots). */
+export function fitAmount(input: InputSize, ratio: number): string | null {
+  if (!(ratio > 0 && ratio < 1) || !(input.amount > 0)) return null;
+  const value = input.amount * ratio * 0.98;
+  const digits = value >= 100 ? 0 : value >= 1 ? 2 : Math.min(input.decimals, 6);
+  const factor = 10 ** digits;
+  const text = String(Math.floor(value * factor) / factor);
+  return Number(text) > 0 ? text : null;
+}
+
+export function sizeFix(input: InputSize | undefined, ratio: number): Condition["fix"] {
+  const amount = input ? fitAmount(input, ratio) : null;
+  return amount && input ? { kind: "amount", label: `Use ${amount} ${input.symbol}`, amount } : undefined;
+}
+
+export function conditionsFor(quote: RouterQuote, qieOut: number, lanes: LaneSnapshot, input?: InputSize): Condition[] {
   const out: Condition[] = [];
   if (quote.lane === "bsc") {
     if (lanes.bsc.paused) out.push({ id: "lane-paused", copy: COPY.lanePaused("BNB Chain"), blocks: true });
     if (lanes.bsc.reserveQie !== null && qieOut > lanes.bsc.reserveQie)
-      out.push({ id: "lane-reserve", copy: COPY.laneReserve(Math.floor(lanes.bsc.reserveQie).toLocaleString("en")), blocks: true });
+      out.push({ id: "lane-reserve", copy: COPY.laneReserve(Math.floor(lanes.bsc.reserveQie).toLocaleString("en")), blocks: true, fix: sizeFix(input, lanes.bsc.reserveQie / qieOut) });
   } else {
     if (lanes.eth.reserveQie !== null && qieOut > lanes.eth.reserveQie)
-      out.push({ id: "lane-reserve", copy: COPY.laneReserve(Math.floor(lanes.eth.reserveQie).toLocaleString("en")), blocks: true });
+      out.push({ id: "lane-reserve", copy: COPY.laneReserve(Math.floor(lanes.eth.reserveQie).toLocaleString("en")), blocks: true, fix: sizeFix(input, lanes.eth.reserveQie / qieOut) });
     const left = lanes.eth.inLeftQie;
     if (qieOut > ETH_LANE_MAX_PER_TX)
-      out.push({ id: "eth-cap", copy: COPY.ethPerTx(ETH_LANE_MAX_PER_TX.toLocaleString("en")), blocks: true });
+      out.push({ id: "eth-cap", copy: COPY.ethPerTx(ETH_LANE_MAX_PER_TX.toLocaleString("en")), blocks: true, fix: sizeFix(input, ETH_LANE_MAX_PER_TX / qieOut) });
     else if (left !== null && qieOut * ETH_LANE_MARGIN > left)
       out.push({
         id: "eth-cap",
         copy: COPY.ethCap(Math.floor(left).toLocaleString("en"), formatDuration(lanes.eth.resetsInSeconds || 86_400)),
         blocks: true,
+        fix: sizeFix(input, left / ETH_LANE_MARGIN / qieOut),
       });
   }
   const impact = quote.swapImpactPct === null ? null : -quote.swapImpactPct;
   if (impact !== null && impact > POOL.refusePct) {
     // Price impact grows about in step with size on these pools, so the largest size under the refusal line is roughly:
     const maxUsd = quote.usdIn ? Math.floor((quote.usdIn * POOL.refusePct) / impact / 10) * 10 : null;
-    out.push({ id: "too-large", copy: COPY.tooLarge(maxUsd ? `$${maxUsd.toLocaleString("en")}` : "a smaller amount"), blocks: true });
+    out.push({ id: "too-large", copy: COPY.tooLarge(maxUsd ? `$${maxUsd.toLocaleString("en")}` : "a smaller amount"), blocks: true, fix: sizeFix(input, POOL.refusePct / impact) });
   }
   else if (impact !== null && impact > POOL.warnPct) out.push({ id: "thin-pool", copy: COPY.thinPool(impact.toFixed(1)), blocks: false });
   return out;
 }
 
-export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot): Route {
+export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot, input?: InputSize): Route {
   const lane = LANE_INFO[quote.lane];
   const feeBps = BigInt(laneFeeBps(quote.lane, lanes));
   const afterFee = (x: bigint) => x - (x * feeBps) / 10_000n;
@@ -157,7 +178,8 @@ export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot): Route {
     steps: quote.steps,
     requestId: quote.requestId,
     gasTopup: quote.gasTopup,
-    conditions: conditionsFor(quote, qieOutNumber, lanes),
+    conditions: conditionsFor(quote, qieOutNumber, lanes, input),
+    gas: [],
     tags: [],
   };
 }

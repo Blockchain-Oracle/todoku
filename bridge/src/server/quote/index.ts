@@ -14,6 +14,7 @@ import { laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 import { rateLimit } from "@/server/rate-limit";
 
+import { gasPlan, sizeOf, sourceStep, wantsPermit } from "./gas";
 import { roomyMinimum } from "./minimum";
 import { quotePlan } from "./plan";
 import { relayQuote, RouterError } from "./relay";
@@ -100,18 +101,18 @@ const laneLegs = (lane: LaneId, fromChainId: number): Leg[] => [
   { kind: "lane-burn", provider: "QIE Bridge", fromChainId: LANE_INFO[lane].chainId, toChainId: 1990 },
 ];
 
-export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promise<QuoteResult> {
+export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: string | null = null): Promise<QuoteResult> {
   const key = JSON.stringify(input);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   if (!rateLimit("router:relay", RELAY_PER_MINUTE, 60_000).ok) return { routes: [], unavailable: [], notices: [COPY.routerDown("Relay")], quotedAt: Date.now() };
   if (!isLanePair(input.to, input.from)) {
-    const value = await quotePlan({ from: input.from, to: input.to, amount: BigInt(input.amount), user: input.user, placeholder: PLACEHOLDER_USER, slippageBps: input.slippageBps }, signal);
+    const value = await quotePlan({ from: input.from, to: input.to, amount: BigInt(input.amount), user: input.user, placeholder: PLACEHOLDER_USER, slippageBps: input.slippageBps, ip }, signal);
     cache.set(key, { at: Date.now(), value });
     return value;
   }
 
-  const lanes = snapshot(await laneState());
+  const [lanes, usePermit] = await Promise.all([laneState().then(snapshot), wantsPermit(input.from, input.user).catch(() => false)]);
   const user = input.user ?? PLACEHOLDER_USER;
   const notices: string[] = [];
   const unavailable: Unavailable[] = [];
@@ -130,6 +131,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
             topupGasUsd6: await topupUsd6(lane, input),
             slippageBps: input.slippageBps,
             lane,
+            usePermit,
           },
           signal,
         );
@@ -138,14 +140,28 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
           const min = roomyMinimum(error.minAmount);
           unavailable.push({ id: `relay:${lane}`, label: `via ${LANE_INFO[lane].name}`, legs: laneLegs(lane, input.from.chainId), reason: "too-small", copy: COPY.belowMinShort(min), minAmount: min });
         } else if (error instanceof RouterError && error.status < 500) {
+          // The dashed row says it; no second copy in the notes (bug B15).
           unavailable.push({ id: `relay:${lane}`, label: `via ${LANE_INFO[lane].name}`, legs: laneLegs(lane, input.from.chainId), reason: "no-route", copy: error.message, minAmount: null });
-          notices.push(error.message);
         } else console.warn(`[quote] relay ${lane}`, error instanceof Error ? error.message : error);
         return null;
       }
     }),
   );
-  const routes = rankRoutes(quotes.filter((q) => q !== null).map((q) => composeRoute(q, lanes)));
+  const amount = BigInt(input.amount);
+  const composed = await Promise.all(
+    quotes
+      .filter((q) => q !== null)
+      .map(async (q) => {
+        const route = composeRoute(q, lanes, sizeOf(input.from, amount));
+        // Gas on every chain signed on: the source (approve + deposit, or a gasless signature), then the release.
+        const plan = await gasPlan(
+          [sourceStep(input.from, amount, q.steps), { chainId: LANE_INFO[q.lane].chainId, units: LANE_INFO[q.lane].burnGas, covered: q.gasTopup ? "relay" : undefined, later: true }],
+          { user: input.user, ip },
+        );
+        return { ...route, gas: plan.lines, conditions: [...route.conditions, ...plan.conditions] };
+      }),
+  );
+  const routes = rankRoutes(composed);
   const value: QuoteResult = { routes, unavailable, notices: [...new Set(notices)], lanes, quotedAt: Date.now() };
   cache.set(key, { at: Date.now(), value });
   if (cache.size > 2_000) for (const [k, v] of cache) if (Date.now() - v.at > CACHE_MS) cache.delete(k);

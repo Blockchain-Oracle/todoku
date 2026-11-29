@@ -23,3 +23,19 @@ describe("Relay quote parsing (keyless /quote, real responses 2026-11-29)", () =
     expect(parseRelayQuote(v3, "bsc").steps.map((s) => s.id)).toEqual(["approve", "deposit"]);
   });
 });
+
+import permit from "../__fixtures__/relay-permit-base-usdc.json";
+
+describe("Relay gasless USDC (usePermit, real response 2026-11-29)", () => {
+  it("reads one signature step with its EIP-712 message and where to post it", () => {
+    const q = parseRelayQuote(permit, "bsc");
+    expect(q.steps).toHaveLength(1);
+    const [step] = q.steps;
+    expect(step.kind).toBe("signature");
+    expect(step.chainId).toBe(8453);
+    expect(step.tx).toBeUndefined();
+    expect(step.sign?.primaryType).toBe("ReceiveWithAuthorization");
+    expect(step.sign?.post.endpoint).toBe("/execute/permits");
+    expect(q.fees.gasUsd).toBe(0);
+  });
+});

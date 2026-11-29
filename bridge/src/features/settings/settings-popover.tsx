@@ -11,10 +11,11 @@ import { cn } from "@/lib/utils";
 import { type BridgeSettings, SLIPPAGE_OPTIONS, type Slippage } from "./use-settings";
 
 /** The card's gear (Hashi's settings popover): max slippage, and who gets the QIE. The gear lights up when changed. */
-export function SettingsPopover({ settings }: { settings: BridgeSettings }) {
+/** `open`/`onOpenChange` let the card open it as a fix ("Recipient doesn't apply here" → Open settings). */
+export function SettingsPopover({ settings, open, onOpenChange }: { settings: BridgeSettings; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const { recipient } = settings;
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         aria-label="Settings"
         className={cn(

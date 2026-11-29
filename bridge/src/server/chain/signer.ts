@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { createWalletClient, type Hash, http, keccak256 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { bsc, mainnet } from "viem/chains";
+import { arbitrum, avalanche, base, bsc, mainnet, optimism, polygon } from "viem/chains";
 
 import { serverEnv } from "@/config/env";
 import { RPC_URLS } from "@/config/evm";
@@ -19,9 +19,18 @@ import { publicClient } from "./clients";
  * is broadcast, and rebroadcast after a crash. A (chain, purpose, ref) pair is sent at most once.
  */
 
-const CHAINS = { 1: mainnet, 56: bsc, [QIE_CHAIN_ID]: qieMainnet } as const;
-/** Never pay more than this per gas unit when covering a fee (gwei). */
-const MAX_FEE_GWEI: Record<number, bigint> = { 1: 5n, 56: 3n, [QIE_CHAIN_ID]: 3n };
+const CHAINS = { 1: mainnet, 56: bsc, 8453: base, 42161: arbitrum, 10: optimism, 137: polygon, 43114: avalanche, [QIE_CHAIN_ID]: qieMainnet } as const;
+/**
+ * Never pay more than this per gas unit when covering a fee (gwei): a few times each chain's usual price on
+ * 2026-11-29 (Ethereum 0.04, BNB 0.05, Base 0.006, Arbitrum 0.02, Optimism 0.001, Polygon 281, Avalanche 7.5, QIE 1.1).
+ */
+const MAX_FEE_GWEI: Record<number, bigint> = { 1: 5n, 56: 3n, 8453: 1n, 42161: 1n, 10: 1n, 137: 1_500n, 43114: 60n, [QIE_CHAIN_ID]: 3n };
+
+/** A plain transfer's gas: 21,000 on most chains, more on Arbitrum (its units include the L1 data). */
+export async function transferGas(chainId: number, from: `0x${string}`, to: `0x${string}`, value: bigint): Promise<bigint> {
+  const estimate = await publicClient(chainId).estimateGas({ account: from, to, value }).catch(() => 21_000n);
+  return estimate < 21_000n ? 21_000n : (estimate * 12n) / 10n;
+}
 
 export function dripAccount() {
   const key = serverEnv().DRIP_KEY;
@@ -58,7 +67,8 @@ export async function sendNative(input: { chainId: number; to: `0x${string}`; va
     const cap = (MAX_FEE_GWEI[input.chainId] ?? 3n) * 1_000_000_000n;
     const maxFeePerGas = fees.maxFeePerGas * 12n / 10n > cap ? cap : (fees.maxFeePerGas * 12n) / 10n;
     const maxPriorityFeePerGas = fees.maxPriorityFeePerGas > maxFeePerGas ? maxFeePerGas : fees.maxPriorityFeePerGas;
-    const serialized = await wallet.signTransaction({ to: input.to, value: input.value, gas: 21_000n, nonce, maxFeePerGas, maxPriorityFeePerGas, chain });
+    const gas = await transferGas(input.chainId, account.address, input.to, input.value);
+    const serialized = await wallet.signTransaction({ to: input.to, value: input.value, gas, nonce, maxFeePerGas, maxPriorityFeePerGas, chain });
     const hash = keccak256(serialized);
     await db().insert(chainTxs).values({ chainId: input.chainId, signer: account.address.toLowerCase(), nonce, purpose: input.purpose, ref: input.ref, rawTx: serialized, hash });
     await client.sendRawTransaction({ serializedTransaction: serialized });

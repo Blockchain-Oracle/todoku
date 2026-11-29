@@ -118,7 +118,7 @@ export function ledgerTotals(entries: Entry[]) {
 
 /** What the page receives: the row without the server's totals inputs and search string. */
 function publicRow(e: Entry): TransferRowView {
-  return { id: e.id, at: e.at, direction: e.direction, status: e.status, waitingOnSender: e.waitingOnSender, from: e.from, to: e.to, route: e.route, links: e.links };
+  return { id: e.id, at: e.at, direction: e.direction, status: e.status, waitingOnSender: e.waitingOnSender, from: e.from, to: e.to, route: e.route };
 }
 
 export interface LedgerQuery {
