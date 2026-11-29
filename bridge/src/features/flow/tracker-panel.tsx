@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowRight, Check, Copy } from "lucide-react";
-import { useEffect } from "react";
+import { ArrowRight, Check, Copy, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { TokenLogo } from "@/components/ui/token-logo";
@@ -16,7 +17,8 @@ import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { StepList } from "./step-list";
-import type { Runner } from "./use-runner";
+import type { Runner, StepState } from "./use-runner";
+import { whereItStands } from "./where";
 
 const QIE_LOGO = QIE_FAMILY[0].logo;
 
@@ -32,6 +34,40 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
     if (phase === "done") celebrate("success");
     if (phase === "failed" || phase === "refunded") celebrate("attention");
   }, [phase]);
+
+  const where = whereItStands(steps, phase, Boolean(runner.transfer));
+  const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
+
+  // The tab says where it stands, so a person in another tab sees it move (Hashi had no live title; we add it).
+  const liveLabel = where.live?.label;
+  useEffect(() => {
+    const original = document.title;
+    return () => {
+      document.title = original;
+    };
+  }, []);
+  useEffect(() => {
+    if (phase === "done") document.title = "✓ Delivered · Todoku Bridge";
+    else if (phase === "failed") document.title = "Stopped · Todoku Bridge";
+    else if (phase === "refunded") document.title = "Refunded · Todoku Bridge";
+    else if (liveLabel) document.title = `${done}/${steps.length} · ${liveLabel}`;
+  }, [phase, liveLabel, done, steps.length]);
+
+  // A toast as each step lands; when a signature is needed, a toast and a low chime (only if the tab is in the back).
+  const seen = useRef(new Map<string, StepState>());
+  useEffect(() => {
+    for (const st of steps) {
+      const before = seen.current.get(st.id);
+      if (before && before !== st.state) {
+        if (st.state === "done" && st.who === "wait") toast.success(st.note ?? st.label);
+        if (st.state === "active" && document.visibilityState === "hidden") {
+          toast(`Your signature: ${st.label}`);
+          celebrate("attention");
+        }
+      }
+      seen.current.set(st.id, st.state);
+    }
+  }, [steps]);
 
   if (!meta) return null;
   const target = meta.to;
@@ -52,7 +88,6 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
               ? `Bridging to ${findChain(target!.chainId)?.name}`
               : "Bridging to QIE";
   const trackUrl = `${clientEnv.NEXT_PUBLIC_APP_URL}/t/${meta.id}`;
-  const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
 
   return (
     <div className="flex flex-col gap-4 p-3">
@@ -83,7 +118,28 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
         </span>
       </div>
 
+      {/* Who holds it, what we wait for, and whether the tab can close (one line, the same words as the title). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
+        <span className="text-muted-foreground">{where.line}</span>
+        {phase === "running" ? (
+          <span className={cn("inline-flex items-center gap-1 font-medium", where.safeToClose ? "text-success-ink" : "text-foreground")}>
+            {where.safeToClose ? <ShieldCheck aria-hidden className="size-4" /> : null}
+            {where.safeToClose ? "Safe to close this tab" : "Keep this tab open"}
+          </span>
+        ) : null}
+      </div>
+      {runner.offline ? (
+        <p role="status" className="flex items-start gap-2 rounded-[18px] bg-warning px-3.5 py-2.5 text-sm text-warning-foreground">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          Can&apos;t read the status right now · retrying. Your money is where the last step left it.
+        </p>
+      ) : null}
+
       <StepList steps={steps} walletName={runner.wallet.name} walletIcon={runner.wallet.icon} />
+
+      {where.canCancel ? (
+        <p className="px-1 text-sm text-muted-foreground">To cancel, reject it in {runner.wallet.name}. Nothing has been sent.</p>
+      ) : null}
 
       {phase === "failed" ? (
         <div className="grid grid-cols-2 gap-2">

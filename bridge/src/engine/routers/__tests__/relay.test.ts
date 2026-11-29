@@ -61,3 +61,13 @@ describe("Relay from Solana, Tron and TON (real responses 2026-11-29)", () => {
     expect(step.ton?.messages[0].value).toBe("5000000000");
   });
 });
+
+import depositFixture from "../__fixtures__/relay-deposit-address.json";
+
+describe("Relay deposit address (useDepositAddress, real response 2026-11-29)", () => {
+  it("reads the address to pay from any wallet or exchange, and the request to follow", () => {
+    const q = parseRelayQuote(depositFixture, "bsc");
+    expect(q.depositAddress).toMatch(/^0x[0-9a-f]{40}$/i);
+    expect(q.requestId).toMatch(/^0x/);
+  });
+});

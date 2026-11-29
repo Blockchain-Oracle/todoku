@@ -71,6 +71,8 @@ export interface TransferMeta {
 }
 
 const POLL_MS = 3_000;
+/** How long the tracker watches a deposit address before asking the person to check (exchanges can take a while). */
+const DEPOSIT_WAIT_MS = 60 * 60_000;
 /** Native QIE kept back for the gas of the last step on QIE (QIE gas is ~1 gwei: a wrap costs ~0.00005 QIE). */
 export const QIE_GAS_RESERVE = parseEther("0.01");
 const wqieAbi = parseAbi(["function deposit() payable", "function transfer(address to, uint256 amount) returns (bool)"]);
@@ -168,6 +170,8 @@ export function useRunner() {
   const [error, setError] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<ServerTransfer | null>(null);
   const [meta, setMeta] = useState<TransferMeta | null>(null);
+  /** Todoku's server hasn't answered three polls in a row: "can't read the status", not "slow". */
+  const [offline, setOffline] = useState(false);
   const running = useRef(false);
   const ctx = useRef<Ctx | null>(null);
   const plan = useRef<(PlanRun & { slippageBps: number | null }) | null>(null);
@@ -183,12 +187,15 @@ export function useRunner() {
   );
 
   const waitFor = useCallback(async (id: string, done: (t: ServerTransfer) => boolean): Promise<ServerTransfer> => {
+    let misses = 0;
     for (;;) {
       const t = await api.get(id).catch(() => null);
       if (t) {
+        misses = 0;
+        setOffline(false);
         setTransfer(t);
         if (done(t)) return t;
-      }
+      } else if (++misses >= 3) setOffline(true);
       await sleep(POLL_MS);
     }
   }, []);
@@ -207,6 +214,7 @@ export function useRunner() {
       quotedQie: local.quotedQie,
       minQie: local.minQie,
       sourceTx: local.sourceTx,
+      via: local.depositAddress ? "deposit" : undefined,
       deliver: local.deliver ?? "qie",
       recipient: local.recipient ?? null,
     });
@@ -226,6 +234,15 @@ export function useRunner() {
       // 1. The router's steps on the source chain (approve, deposit), unless the deposit already went out. A deposit is
       // never sent from an expired quote (a Try again minutes later): start again for a fresh price instead.
       if (route && !local.sourceTx && Date.now() - c.quotedAt > QUOTE.freshMs) throw new Error(COPY.quoteExpired);
+      if (local.depositAddress && !local.sourceTx) {
+        // Sent to a deposit address from anywhere: wait (up to an hour) until Relay sees it arrive.
+        currentStep = "deposit";
+        patch("deposit", { state: "progress", startedAt: Date.now() });
+        if (!local.requestId) throw new Error("Relay gave this deposit address no request to follow");
+        local.sourceTx = await depositSeen(local.requestId, DEPOSIT_WAIT_MS);
+        await saveLocal({ ...local, state: "started" });
+        patch("deposit", { state: "done", tx: local.sourceTx, note: undefined });
+      }
       if (route && !local.sourceTx) {
         // Gas on the source chain first, when the route says Todoku covers it (read again now: it may have arrived).
         const source = route.gas.find((g) => g.chainId === local.fromChainId);
@@ -457,14 +474,14 @@ export function useRunner() {
 
   /** Continue a plan from the server's record (any browser): done legs are skipped. */
   const resumePlan = useCallback(
-    (t: ServerTransfer) => {
+    (t: ServerTransfer, slippageBps: number | null = null) => {
       if (!t.to) return;
       const from: Token = { chainId: t.from.chainId, address: t.from.token, symbol: t.from.symbol, name: t.from.symbol, decimals: t.from.decimals, logo: logoFor(t.from.chainId, t.from.token, t.from.symbol) };
       const to: Token = { chainId: t.to.chainId, address: t.to.token, symbol: t.to.symbol, name: t.to.symbol, decimals: t.to.decimals, logo: logoFor(t.to.chainId, t.to.token, t.to.symbol), wrapped: t.to.symbol === "WQIE" };
       const legs = planVia(from, to, t.lane, Boolean(t.recipient));
       if (!legs) return;
       ctx.current = null;
-      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null, gas: null, recipient: (t.recipient as Address | null) ?? null };
+      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps, gas: null, recipient: (t.recipient as Address | null) ?? null };
       setMeta({ id: t.id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText(BigInt(t.from.amount), from), qie: BigInt(t.releasedQie ?? t.quotedQie), deliver: "qie", recipient: t.recipient ?? null, recipientName: null });
       setTransfer(t);
       setSteps(planSteps(legs));
@@ -505,6 +522,49 @@ export function useRunner() {
       setMeta(m);
       setTransfer(null);
       setSteps(initialSteps(route, from, amountText, options));
+      void run();
+    },
+    [address, run],
+  );
+
+  /**
+   * "Send from an exchange or another wallet" (A3): Relay's deposit address takes the money from anywhere; the card
+   * watches for it, then the transfer runs on as usual (fill, release in the EVM wallet, QIE lands).
+   */
+  const startDeposit = useCallback(
+    (route: Route, from: Token, amountText: string, rawAmount: bigint, deposit: { address: string; requestId: string }, options: { deliver: "qie" | "wqie" }) => {
+      if (!address) return;
+      const local: LocalTransfer = {
+        id: newTransferId(),
+        createdAt: Date.now(),
+        user: address,
+        fromChainId: from.chainId,
+        fromToken: from.address,
+        fromSymbol: from.symbol,
+        fromAmount: rawAmount.toString(),
+        fromDecimals: from.decimals,
+        fromLogo: from.logo,
+        fromUsd: route.usdIn,
+        router: "relay",
+        requestId: deposit.requestId,
+        lane: "bsc",
+        quotedQie: route.qieOut.toString(),
+        minQie: route.qieOutMin.toString(),
+        doneSteps: [],
+        deliver: options.deliver,
+        recipient: null,
+        recipientName: null,
+        depositAddress: deposit.address,
+        state: "signing",
+      };
+      const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: route.qieOut, deliver: options.deliver, recipient: null, recipientName: null };
+      ctx.current = { route: null, local, meta: m, quotedAt: Date.now() };
+      setMeta(m);
+      setTransfer(null);
+      setSteps([
+        { id: "deposit", label: `Send ${amountText} ${from.symbol} on ${findChain(from.chainId)?.name} to ${shortAddress(deposit.address)}`, chainId: from.chainId, who: "you", state: "preview", note: "From any wallet or exchange · Todoku is watching for it" },
+        ...laterSteps("bsc", 30, m, "relay"),
+      ]);
       void run();
     },
     [address, run],
@@ -565,7 +625,7 @@ export function useRunner() {
     setMeta(null);
   }, []);
 
-  return { steps, phase, error, transfer, meta, wallet: { name: connector?.name ?? "your wallet", icon: connector?.icon }, start, resume, startPlan, resumePlan, retry, reset };
+  return { steps, phase, error, transfer, meta, offline, wallet: { name: connector?.name ?? "your wallet", icon: connector?.icon }, start, startDeposit, resume, startPlan, resumePlan, retry, reset };
 }
 
 export type Runner = ReturnType<typeof useRunner>;

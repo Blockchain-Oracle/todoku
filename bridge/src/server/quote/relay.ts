@@ -23,6 +23,8 @@ export interface RelayQuoteInput {
   topupGasUsd6: number | null;
   slippageBps: number | null;
   lane: LaneId;
+  /** A deposit address instead of transactions: the person pays it from any wallet or exchange (A3). */
+  useDepositAddress?: boolean;
   /** The sending wallet on a Solana, Tron or TON origin (the EVM `user` still receives and signs the release). */
   origin?: string;
   /** Gasless USDC (EIP-3009): the person signs a message and Relay pays the origin gas (config/gas.ts GASLESS_USDC). */
@@ -64,6 +66,7 @@ export async function relayQuote(input: RelayQuoteInput, signal: AbortSignal): P
   // Auto (null): Relay sets the slippage per route; otherwise the user's own ceiling.
   if (input.slippageBps !== null) body.slippageTolerance = String(input.slippageBps);
   if (input.usePermit) body.usePermit = true;
+  if (input.useDepositAddress) body.useDepositAddress = true;
   if (input.topupGasUsd6) {
     body.topupGas = true;
     body.topupGasAmount = String(input.topupGasUsd6);

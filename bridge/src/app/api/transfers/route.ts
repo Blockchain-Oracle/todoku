@@ -20,6 +20,8 @@ const createBody = z.object({
   minQie: z.string().regex(/^\d{1,40}$/),
   /** A 0x hash on EVM chains; a Solana signature, Tron txid or TON hash on those (as Relay recorded the deposit). */
   sourceTx: z.string().min(16).max(128),
+  /** "deposit": paid to a Relay deposit address from any wallet or exchange (A3): checked against Relay's record. */
+  via: z.enum(["deposit"]).optional(),
   deliver: z.enum(["qie", "wqie"]).default("qie"),
   recipient: z.string().refine(isAddress).nullable().optional(),
   /** Every route that isn't "anything → native QIE": the target token and the legs, in order. */
@@ -46,8 +48,9 @@ export async function POST(request: Request): Promise<Response> {
   // A wallet may replace the deposit (speed up, resubmit), so the hash it reported never lands. Relay's record of the
   // request names the deposit that did: accept that one when it is the user's.
   let sourceTx: string = b.sourceTx;
-  if (vmOf(b.from.chainId) !== "evm") {
-    // Solana, Tron or TON: Relay's own record of this request must name exactly this deposit.
+  if (vmOf(b.from.chainId) !== "evm" || b.via === "deposit") {
+    // Solana, Tron or TON, or a deposit address paid from an exchange (its sender isn't the person): Relay's own record
+    // of this request must name exactly this deposit.
     const status = b.requestId ? await relayStatus(b.requestId).catch(() => null) : null;
     if (!status?.inTx || status.inTx.toLowerCase() !== sourceTx.toLowerCase()) return Response.json({ error: "Relay hasn't seen that deposit yet" }, { status: 422 });
   } else if (!isHash(sourceTx) || !(await verifySourceTx(b.from.chainId, sourceTx as `0x${string}`, user))) {

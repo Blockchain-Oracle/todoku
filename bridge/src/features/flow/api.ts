@@ -79,6 +79,9 @@ export const api = {
   /** Gas before a step the person signs, proved by the token that step spends (a source chain, or a step on QIE). */
   cover: (body: { steps: import("@/config/gas").CoverStep[]; chainId: number; user: string; token: string }) =>
     call<{ ok: true; chainId: number; amountWei: string }>("/api/drip", { method: "POST", body: JSON.stringify(body) }),
+  /** A Relay deposit address for "send from an exchange or another wallet" (A3). */
+  depositAddress: (body: { from: { chainId: number; address: string }; amount: string; user: string; slippageBps: number | null }) =>
+    call<{ address: string; requestId: string; wqieOut: string; wqieMin: string; usdIn: number | null }>("/api/quote/deposit", { method: "POST", body: JSON.stringify(body) }),
   /** Hand Relay a signed gasless-USDC message; any transaction steps it answers with come next. */
   permit: (body: { endpoint: string; body: Record<string, unknown>; signature: string }) =>
     call<{ steps: import("@/engine/routers/types").RouterStep[] }>("/api/relay/permit", { method: "POST", body: JSON.stringify(body) }),

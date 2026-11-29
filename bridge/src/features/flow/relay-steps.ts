@@ -64,8 +64,8 @@ export async function permitDeposit(requestId: string): Promise<Hash> {
 }
 
 /** After a Solana, Tron or TON send: the deposit as Relay recorded it (that hash is the transfer's source tx). */
-export async function depositSeen(requestId: string): Promise<string> {
-  const until = Date.now() + PERMIT_SEEN_MS;
+export async function depositSeen(requestId: string, waitMs = PERMIT_SEEN_MS): Promise<string> {
+  const until = Date.now() + waitMs;
   while (Date.now() < until) {
     const seen = await relaySeen(requestId);
     if (seen.inTx) return seen.inTx;

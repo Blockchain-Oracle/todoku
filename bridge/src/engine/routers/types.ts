@@ -53,4 +53,6 @@ export interface RouterQuote {
   totalImpactPct: number | null;
   steps: RouterStep[];
   requestId: string | null;
+  /** A Relay deposit address (`useDepositAddress`): send to it from any wallet or exchange; Relay watches it. */
+  depositAddress?: string | null;
 }

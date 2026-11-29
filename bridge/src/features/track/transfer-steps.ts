@@ -2,30 +2,48 @@ import { formatUnits } from "viem";
 
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
-import { LANE_INFO } from "@/engine/route";
+import { LANE_INFO, ROUTER_NAME } from "@/engine/route";
 import { legState } from "@/engine/legs";
 import { needsFinish, type ServerTransfer } from "@/features/flow/api";
 import type { StepView } from "@/features/flow/use-runner";
 import { formatAmount, shortAddress } from "@/lib/format";
 
 /**
- * A plan's legs as the server holds them: sent legs are in progress (their tx checked on chain), landed legs are done
- * with what arrived. Relay legs are Relay's work once sent; every other leg is the sender's signature.
+ * A plan's legs as the server holds them, in the card's own shape (bug B19): each leg is the sender's signature, and a
+ * Relay or bridge leg then lands by someone else's hand (Relay, or QIE's bridge), never "sender signs".
  */
 function planStepsFromTransfer(t: ServerTransfer): StepView[] {
   const legs = t.legs ?? [];
   const states = legs.map(legState);
   const next = states.findIndex((st) => st !== "landed");
-  return legs.map((l, i) => ({
-    id: l.id,
-    label: l.label,
-    chainId: l.chainId,
-    who: "you" as const,
-    state: states[i] === "landed" ? ("done" as const) : states[i] === "sent" ? ("progress" as const) : ("preview" as const),
-    tx: l.tx ?? undefined,
-    note: l.arrived && t.to && i === legs.length - 1 ? `${formatAmount(Number(formatUnits(BigInt(l.arrived), t.to.decimals)))} ${t.to.symbol} arrived` : undefined,
-    startedAt: i === next && l.tx ? new Date(t.updatedAt).getTime() : undefined,
-  }));
+  const startedAt = new Date(t.updatedAt).getTime();
+  return legs.flatMap((l, i): StepView[] => {
+    const st = states[i];
+    const last = i === legs.length - 1;
+    const arrived = l.arrived && t.to && last ? `${formatAmount(Number(formatUnits(BigInt(l.arrived), t.to.decimals)))} ${t.to.symbol} arrived` : undefined;
+    const signed: StepView = {
+      id: `${i}-sign`,
+      label: l.label,
+      chainId: l.chainId,
+      who: "you",
+      state: st === "pending" ? "preview" : "done",
+      tx: l.tx ?? undefined,
+      note: l.kind === "relay" || l.kind === "bridge" ? undefined : arrived,
+    };
+    if (l.kind !== "relay" && l.kind !== "bridge") return [signed];
+    const by = l.kind === "relay" ? "Relay" : "QIE's bridge";
+    const land: StepView = {
+      id: `${i}-land`,
+      label: l.kind === "relay" ? "Relay delivers it" : "QIE's bridge pays it out",
+      chainId: l.target?.chainId ?? l.chainId,
+      who: "wait",
+      state: st === "landed" ? "done" : st === "sent" ? "progress" : "preview",
+      note: arrived,
+      etaBy: by,
+      startedAt: i === next && st === "sent" ? startedAt : undefined,
+    };
+    return [signed, land];
+  });
 }
 
 /**
@@ -46,15 +64,15 @@ export function stepsFromTransfer(t: ServerTransfer, mine = true): StepView[] {
     { id: "deposit", label: `Send ${amount} ${t.from.symbol} on ${source}`, chainId: t.from.chainId, who: "you", state: t.tx.source ? "done" : "progress", tx: t.tx.source ?? undefined },
     {
       id: "fill",
-      label: `Relay moves it to ${lane.name}`,
+      label: `${ROUTER_NAME[t.router] ?? "Relay"} moves it to ${lane.name}`,
       chainId: lane.chainId,
       who: "wait",
       state: t.state === "refunded" ? "failed" : filled ? "done" : "progress",
       tx: (t.state === "refunded" ? t.tx.refund : t.tx.fill) ?? undefined,
-      note: t.state === "refunded" ? `Relay sent your ${t.from.symbol} back on ${source}` : undefined,
+      note: t.state === "refunded" ? `${ROUTER_NAME[t.router] ?? "Relay"} sent your ${t.from.symbol} back on ${source}` : undefined,
       startedAt: started,
       etaSeconds: 30,
-      etaBy: "Relay",
+      etaBy: ROUTER_NAME[t.router] ?? "Relay",
     },
     {
       id: "burn",

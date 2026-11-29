@@ -55,6 +55,8 @@ const stepSchema = z.object({
   // /quote/v3
   data: itemData.nullish(),
   check,
+  // A deposit address: a plain address on the keyless /quote, an object on /quote/v3.
+  depositAddress: z.union([z.string(), z.object({ address: z.string() })]).nullish(),
 });
 
 type ItemData = z.infer<typeof itemData>;
@@ -118,5 +120,9 @@ export function parseRelayQuote(json: unknown, lane: LaneId, origin = 0): Router
     totalImpactPct: q.details.totalImpact?.percent ?? null,
     steps,
     requestId: q.steps.find((s) => s.requestId)?.requestId ?? null,
+    depositAddress: (() => {
+      const d = q.steps.find((s) => s.depositAddress)?.depositAddress;
+      return typeof d === "string" ? d : (d?.address ?? null);
+    })(),
   };
 }

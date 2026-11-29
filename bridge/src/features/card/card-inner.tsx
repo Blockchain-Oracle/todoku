@@ -14,7 +14,7 @@ import { TokenLogo } from "@/components/ui/token-logo";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
-import { directionOf, isLanePair, planFor, QIE_SIDE } from "@/engine/pairs";
+import { directionOf, FAR, isLanePair, laneWqieOf, planFor, QIE_SIDE } from "@/engine/pairs";
 import type { Route } from "@/engine/route";
 import { isNative, type Token, tokenKey } from "@/engine/tokens";
 import { useActivity } from "@/features/activity/use-activity";
@@ -22,6 +22,8 @@ import { useEvmHoldings } from "@/features/balances/use-holdings";
 import { useTokenPrice } from "@/features/balances/use-token-price";
 import { api, type ServerTransfer } from "@/features/flow/api";
 import { getLocal, localFromServer } from "@/features/flow/local-store";
+import { DepositSheet } from "@/features/deposit/deposit-sheet";
+import { ExchangeSheet } from "@/features/deposit/exchange-sheet";
 import { ReviewSheet } from "@/features/flow/review-sheet";
 import { TrackerPanel } from "@/features/flow/tracker-panel";
 import { QIE_GAS_RESERVE, useRunner } from "@/features/flow/use-runner";
@@ -42,6 +44,7 @@ import { adjustPick, type Notice } from "./adjust";
 import { type Act, ladder } from "./ladder";
 import { useDebounced } from "@/hooks/use-debounced";
 import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
+import { unlockSound } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 
 /** Quote 300 ms after the last keystroke (Hashi's timing, context/bridge/05 §3.1). */
@@ -79,6 +82,16 @@ function readPrefill(): { to: Token | null; usd: string | null } {
   };
 }
 
+/** Tokens an unfinished bridge leaves behind: WQIE on a lane chain, and WBNB/WETH on QIE (no pool there). */
+function isStranded(t: Token): boolean {
+  return Boolean(laneWqieOf(t)) || [QIE_SIDE[3], QIE_SIDE[4]].some((s) => tokenKey(s) === tokenKey(t));
+}
+
+/** Where WBNB/WETH on QIE go home. */
+function strandedHome(t: Token): Token {
+  return tokenKey(t) === tokenKey(QIE_SIDE[3]) ? FAR.bnb : FAR.eth;
+}
+
 /** The token button: the token with its chain badged on, the symbol, a chevron (Hashi's TokenButton). */
 function TokenButton({ token, onPick }: { token: Token | null; onPick: () => void }) {
   return (
@@ -108,7 +121,10 @@ export default function CardInner() {
   const popular = usePopularTokens();
   const tokens = useMemo(() => {
     const seen = new Set(QIE_SIDE.map(tokenKey));
-    return [...QIE_SIDE, ...NON_EVM_TOKENS, ...(popular.data ?? []).filter((t) => t.chainId !== QIE_CHAIN_ID && !seen.has(tokenKey(t)))];
+    // WQIE on BNB Chain and Ethereum too: an unfinished transfer leaves it there (the finish detector reads it).
+    const laneWqie = [FAR.bscWqie, FAR.ethWqie];
+    for (const t of laneWqie) seen.add(tokenKey(t));
+    return [...QIE_SIDE, ...laneWqie, ...NON_EVM_TOKENS, ...(popular.data ?? []).filter((t) => t.chainId !== QIE_CHAIN_ID && !seen.has(tokenKey(t)))];
   }, [popular.data]);
   const evmHeld = useEvmHoldings(address, tokens);
   // Every wallet the person connected: Solana, Tron and TON holdings rank with the EVM ones by USD.
@@ -147,6 +163,10 @@ export default function CardInner() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** "Send from an exchange or another wallet": a Relay deposit address (A3). */
+  const [depositOpen, setDepositOpen] = useState(false);
+  /** "Have QIE on an exchange?": withdraw on the QIE network, watched here (A8). */
+  const [exchangeOpen, setExchangeOpen] = useState(false);
   const [turns, setTurns] = useState(0);
   /** Why the card changed a side after a pick (rule 4), until the next pick. */
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -154,11 +174,12 @@ export default function CardInner() {
   /** Reopen a transfer here (from the banner, Activity or /t/<id>): this browser's copy if it has one, else the server's. */
   const resumeTransfer = useCallback(
     async (t: ServerTransfer) => {
-      if (t.kind === "plan") return runner.resumePlan(t);
+      // A resumed plan keeps the person's own slippage setting (bug B21).
+      if (t.kind === "plan") return runner.resumePlan(t, settings.slippageBps);
       const local = await getLocal(t.id);
       runner.resume({ ...localFromServer(t), ...(local ?? {}), deliver: t.deliver, recipient: t.recipient, sourceTx: t.tx.source ?? local?.sourceTx });
     },
-    [runner],
+    [runner, settings.slippageBps],
   );
 
   // The prefill is read once; drop it from the address bar so a reload starts clean.
@@ -179,7 +200,8 @@ export default function CardInner() {
     window.history.replaceState(null, "", "/app");
     void api
       .get(id)
-      .then((t) => (t.user.toLowerCase() === address.toLowerCase() ? resumeTransfer(t) : undefined))
+      // Only the sender's wallet can sign its next step: say so instead of doing nothing (bug B21).
+      .then((t) => (t.user.toLowerCase() === address.toLowerCase() ? resumeTransfer(t) : setNotice({ text: COPY.otherWallet(shortAddress(t.user)) })))
       .catch(() => undefined);
   }, [address, runner.phase, resumeTransfer]);
 
@@ -380,6 +402,8 @@ export default function CardInner() {
   }
 
   const waiting = activity.open[0];
+  // Finish detector (A9): bridge tokens left behind (WQIE on BNB Chain or Ethereum, WBNB/WETH on QIE), worth $0.50+.
+  const stranded = !waiting && !from ? holdings.find((h) => isStranded(h.token) && (h.usd ?? 0) >= 0.5) : undefined;
   const slippageLabel = SLIPPAGE_OPTIONS.find((o) => o.value === settings.slippage)?.label ?? "Auto";
   const toChain = to ? findChain(to.chainId) : undefined;
 
@@ -393,6 +417,26 @@ export default function CardInner() {
             <SettingsPopover settings={settings} open={settingsOpen} onOpenChange={setSettingsOpen} destVm={toVm} />
           </div>
         </div>
+
+        {stranded ? (
+          <button
+            type="button"
+            onClick={() => {
+              const home = laneWqieOf(stranded.token) ? QIE_NATIVE : strandedHome(stranded.token);
+              setFrom(stranded.token);
+              setTo(home);
+              setNotice(null);
+              applyAmount(tokenText(stranded.amount, stranded.token.decimals));
+            }}
+            className="mb-2 flex w-full items-center gap-3 rounded-[1.6rem] bg-butter px-4 py-3 text-left text-sm text-foreground transition-transform active:scale-[0.99]"
+          >
+            <TokenLogo logo={stranded.token.logo} symbol={stranded.token.symbol} chain={findChain(stranded.token.chainId)} size={24} wrapped={stranded.token.wrapped} />
+            <span className="min-w-0 flex-1">
+              {formatAmount(stranded.amount)} {stranded.token.symbol} {COPY.strandedOn(findChain(stranded.token.chainId)?.name ?? "")}
+            </span>
+            <span className="shrink-0 font-semibold">Finish</span>
+          </button>
+        ) : null}
 
         {waiting ? (
           <button
@@ -523,6 +567,12 @@ export default function CardInner() {
               askingLabel={direction === "local" ? "Asking QIEDEX…" : direction === "out" ? "Asking QIE's bridge and Relay…" : "Asking Relay and QIE's bridge…"}
               updating={Boolean(route) && stale}
             />
+            {/* The money can come from anywhere on that chain: an exchange withdrawal, another wallet. */}
+            {lane && fromVm === "evm" && address && route && !route.conditions.some((c) => c.blocks) ? (
+              <button type="button" onClick={() => setDepositOpen(true)} className="mt-2 w-full px-2 text-left text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                {COPY.fromExchange(from.symbol)}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -567,11 +617,36 @@ export default function CardInner() {
             return data?.routes.find((r) => r.id === route.id) ?? data?.routes[0];
           }}
           onConfirm={(fresh: Route) => {
+            // The click that starts it unlocks sound, so the tracker's chime can play later (browsers require a gesture).
+            unlockSound();
             setReviewing(false);
             // A Solana/Tron/TON destination is paid to the wallet there; otherwise to the recipient set in settings.
             const payTo = toVm !== "evm" && destAddress ? { address: destAddress, name: null } : recipient;
             if (fresh.kind === "plan") runner.startPlan(fresh, from, to, amount, raw, settings.slippageBps, payTo, origin);
             else runner.start(fresh, from, amount, raw, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null, origin });
+          }}
+        />
+      ) : null}
+      {/* Native QIE wanted: an exchange withdrawal on the QIE network brings it (and its gas) in one step. */}
+      {address && to && isNative(to) && to.chainId === QIE_CHAIN_ID && !from ? (
+        <button type="button" onClick={() => setExchangeOpen(true)} className="mx-auto text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+          {COPY.fromExchangeQie}
+        </button>
+      ) : null}
+      {address ? <ExchangeSheet open={exchangeOpen} onOpenChange={setExchangeOpen} address={address} /> : null}
+      {from && raw && address && route && lane ? (
+        <DepositSheet
+          open={depositOpen}
+          onOpenChange={setDepositOpen}
+          from={from}
+          amountText={amount}
+          raw={raw}
+          user={address}
+          slippageBps={settings.slippageBps}
+          onWatch={(deposit) => {
+            unlockSound();
+            setDepositOpen(false);
+            runner.startDeposit(route, from, amount, raw, deposit, { deliver });
           }}
         />
       ) : null}

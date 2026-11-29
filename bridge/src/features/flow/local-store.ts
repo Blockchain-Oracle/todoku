@@ -26,6 +26,8 @@ export interface LocalTransfer {
   router: "relay" | "lifi" | "debridge";
   /** The sending wallet on a Solana, Tron or TON source (the EVM `user` receives and signs the release). */
   origin?: string;
+  /** Sent to a Relay deposit address from any wallet or exchange (A3): the address to show while we watch. */
+  depositAddress?: string;
   requestId: string | null;
   /** Which of the router's source steps are done (by id). */
   doneSteps: string[];
