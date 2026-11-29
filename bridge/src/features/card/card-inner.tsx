@@ -3,6 +3,7 @@
 import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
 import { ArrowUpDown, ChevronDown, TriangleAlert, Wallet } from "lucide-react";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
 import { useConnection } from "wagmi";
@@ -96,6 +97,7 @@ export default function CardInner() {
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [turns, setTurns] = useState(0);
 
   /** Reopen a transfer here (from the banner, Activity or /t/<id>): this browser's copy if it has one, else the server's. */
   const resumeTransfer = useCallback(
@@ -168,6 +170,7 @@ export default function CardInner() {
   }
 
   function flip() {
+    setTurns((t) => t + 1);
     setFrom(to);
     setTo(from);
     setChosen(null);
@@ -298,9 +301,12 @@ export default function CardInner() {
             type="button"
             onClick={flip}
             aria-label="Swap direction"
-            className="group flex size-11 items-center justify-center rounded-2xl border-[5px] border-card bg-secondary text-foreground transition-colors hover:bg-border"
+            className="group flex size-11 items-center justify-center rounded-2xl border-[5px] border-card bg-secondary text-foreground transition-[background-color,transform] hover:bg-border active:scale-90"
           >
-            <ArrowUpDown aria-hidden className="size-5 transition-transform duration-300 group-hover:rotate-180" />
+            {/* Each click spins it half a turn (a spring, on top of the hover hint), so the swap reads as a swap. */}
+            <motion.span aria-hidden className="flex" animate={{ rotate: turns * 180 }} transition={{ type: "spring", stiffness: 320, damping: 20 }}>
+              <ArrowUpDown className="size-5 transition-transform duration-300 group-hover:rotate-180" />
+            </motion.span>
           </button>
         </div>
 
