@@ -21,6 +21,8 @@ const PARTIAL_AFTER_MS = 30 * 60_000;
 const STALL_AFTER_MS = { bsc: 3 * BSC_LANE.p90Seconds * 1000, eth: 2 * 60 * 60_000 } as const;
 
 async function advance(t: TransferRow): Promise<void> {
+  // A plan's legs are driven and reported by the browser, each tx checked on chain by the API.
+  if (t.kind === "plan") return;
   const lane = t.lane as LaneId;
   const user = t.userAddress as Address;
   if (t.state === "started" && t.requestId) {

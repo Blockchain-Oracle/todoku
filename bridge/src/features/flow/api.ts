@@ -22,18 +22,23 @@ export interface ServerTransfer {
   updatedAt: string;
   deliver: "qie" | "wqie";
   recipient: string | null;
+  /** "lane": anything → native QIE. "plan": every other QIE bridge route, with its legs. */
+  kind: "lane" | "plan";
+  to: { chainId: number; token: string; symbol: string; decimals: number } | null;
+  legs: { id: string; kind: string; chainId: number; label: string; state: "pending" | "done"; tx: string | null; arrived?: string }[] | null;
   from: { chainId: number; token: string; symbol: string; decimals: number; amount: string; usd: string | null };
   tx: { source: string | null; fill: string | null; burn: string | null; release: string | null; refund: string | null; finish: string | null };
 }
 
 /** A last step on QIE (wrap or send) that the user still has to sign after the release. */
-export function needsFinish(t: Pick<ServerTransfer, "deliver" | "recipient" | "tx">): boolean {
-  return (t.deliver === "wqie" || Boolean(t.recipient)) && !t.tx.finish;
+export function needsFinish(t: Pick<ServerTransfer, "deliver" | "recipient" | "tx" | "kind">): boolean {
+  return t.kind !== "plan" && (t.deliver === "wqie" || Boolean(t.recipient)) && !t.tx.finish;
 }
 
 /** Still moving, or waiting for the user: counts toward "in progress". */
 export function isOpen(t: ServerTransfer): boolean {
   if (t.state === "refunded" || t.state === "failed") return false;
+  if (t.kind === "plan") return t.state !== "done" && Date.now() - new Date(t.createdAt).getTime() < 7 * 86_400_000;
   if (t.state === "done") return needsFinish(t);
   return true;
 }
@@ -56,5 +61,9 @@ export const api = {
   reportFinish: (id: string, finishTx: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ finishTx }) }),
   drip: (transferId: string) => call<{ ok: true; chainId: number; amountWei: string }>("/api/drip", { method: "POST", body: JSON.stringify({ transferId }) }),
   lanes: () => call<{ bsc: { paused: boolean | null }; eth: { inLeftQie: string | null } }>("/api/lanes?fresh=1"),
+  reportLeg: (id: string, leg: string, tx: string | null, arrived?: string, final?: boolean) =>
+    call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ leg, tx, ...(arrived ? { arrived } : {}), ...(final ? { final } : {}) }) }),
+  relayQuote: (body: { from: { chainId: number; address: string }; to: { chainId: number; address: string }; amount: string; user: string; slippageBps: number | null }) =>
+    call<{ steps: import("@/engine/routers/types").RouterStep[]; requestId: string | null }>("/api/quote/relay", { method: "POST", body: JSON.stringify(body) }),
   qieName: (name: string) => call<{ address: string | null }>(`/api/qie-id?name=${encodeURIComponent(name)}`),
 };

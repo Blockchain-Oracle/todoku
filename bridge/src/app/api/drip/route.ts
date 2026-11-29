@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { db } from "@/server/db/client";
 import { drips } from "@/server/db/schema";
-import { evaluateBurnDrip } from "@/server/drip/policy";
+import { evaluateBurnDrip, evaluatePlanDrip } from "@/server/drip/policy";
 import { enqueueDrip } from "@/server/jobs/queues";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { getTransfer } from "@/server/transfers/store";
@@ -19,7 +19,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Bad request" }, { status: 400 });
   const t = await getTransfer(parsed.data.transferId);
   if (!t) return Response.json({ error: "No such transfer" }, { status: 404 });
-  const verdict = await evaluateBurnDrip(t, ip);
+  const verdict = t.kind === "plan" ? await evaluatePlanDrip(t, ip) : await evaluateBurnDrip(t, ip);
   if (!verdict.ok) return Response.json({ error: verdict.copy }, { status: verdict.status });
   const [row] = await db()
     .insert(drips)

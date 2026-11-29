@@ -4,6 +4,7 @@ import { clientEnv } from "@/config/env";
 import { ActivityLink } from "@/features/activity/activity-link";
 import { WalletChip } from "@/features/wallets/wallet-chip";
 
+import { ThemeToggle } from "./theme-toggle";
 import { Wordmark } from "./wordmark";
 
 /** The bridge's top bar: the mark on the left; Activity, the way back to Todoku and the wallet on the right. */
@@ -22,6 +23,7 @@ export function SiteHeader() {
           >
             Pay bills with QIE
           </a>
+          <ThemeToggle />
           <WalletChip />
         </div>
       </div>

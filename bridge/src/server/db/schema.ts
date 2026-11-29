@@ -12,6 +12,17 @@ export const systemHeartbeat = pgTable("system_heartbeat", {
  * One transfer (rule 3: the single record the card, activity, /t/<id> and the explorer all read). The browser only
  * reports transaction hashes; the server checks each on-chain and derives the state (critique #7).
  */
+export interface PlanLegRecord {
+  id: string;
+  kind: "relay" | "bridge" | "unwrap" | "qusdc-mint" | "qusdc-redeem";
+  chainId: number;
+  label: string;
+  state: "pending" | "done";
+  tx: string | null;
+  /** What arrived after this leg, in the target or far token's base units (as the browser measured it). */
+  arrived?: string;
+}
+
 export const transfers = pgTable(
   "transfers",
   {
@@ -51,6 +62,15 @@ export const transfers = pgTable(
     recipient: text("recipient"),
     /** The user's last step on QIE (the wrap or the send), verified on chain. */
     finishTx: text("finish_tx"),
+    /** "lane": anything → native QIE (server-watched). "plan": every other QIE bridge route (the browser drives its legs). */
+    kind: text("kind").notNull().default("lane"),
+    /** A plan's target token (a lane transfer's is native QIE on QIE). */
+    toChainId: integer("to_chain_id"),
+    toToken: text("to_token"),
+    toSymbol: text("to_symbol"),
+    toDecimals: integer("to_decimals"),
+    /** A plan's legs: [{ id, chainId, state, tx }], each tx checked on chain before it is stored. */
+    legs: jsonb("legs").$type<PlanLegRecord[]>(),
     error: text("error"),
   },
   (t) => [index("transfers_user_idx").on(t.userAddress), index("transfers_state_idx").on(t.state), index("transfers_created_idx").on(t.createdAt)],

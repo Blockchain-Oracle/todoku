@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TokenLogo } from "@/components/ui/token-logo";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
+import { logoFor } from "@/engine/pairs";
 import { QIE_FAMILY } from "@/engine/tokens";
 import { isOpen, type ServerTransfer } from "@/features/flow/api";
 import { canContinue, stateLabel } from "@/features/track/transfer-steps";
@@ -33,16 +34,16 @@ function ago(iso: string, now: number): string {
 function Row({ t, now }: { t: ServerTransfer; now: number }) {
   const label = stateLabel(t);
   const sent = formatAmount(Number(formatUnits(BigInt(t.from.amount), t.from.decimals)));
-  const got = formatAmount(Number(formatUnits(BigInt(t.releasedQie ?? t.quotedQie), 18)));
-  const symbol = t.deliver === "wqie" ? "WQIE" : "QIE";
+  const got = formatAmount(Number(formatUnits(BigInt(t.releasedQie ?? t.quotedQie), t.to?.decimals ?? 18)));
+  const symbol = t.to?.symbol ?? (t.deliver === "wqie" ? "WQIE" : "QIE");
   const action = canContinue(t);
   return (
     <li>
       <a href={action ? `/?t=${t.id}` : `/t/${t.id}`} className="flex items-center gap-3 rounded-[22px] border border-border bg-card px-4 py-3 transition-colors hover:bg-secondary/60">
         <span className="flex shrink-0 items-center">
-          <TokenLogo symbol={t.from.symbol} chain={findChain(t.from.chainId)} size={32} />
+          <TokenLogo logo={logoFor(t.from.chainId, t.from.token, t.from.symbol)} symbol={t.from.symbol} chain={findChain(t.from.chainId)} size={32} />
           <span className="-ml-2 rounded-full ring-2 ring-card">
-            <TokenLogo logo={QIE_FAMILY[0].logo} symbol={symbol} chain={findChain(QIE_CHAIN_ID)} size={32} />
+            <TokenLogo logo={t.to ? logoFor(t.to.chainId, t.to.token, t.to.symbol) : QIE_FAMILY[0].logo} symbol={symbol} chain={findChain(t.to?.chainId ?? QIE_CHAIN_ID)} size={32} wrapped={symbol === "WQIE"} />
           </span>
         </span>
         <span className="min-w-0 flex-1">
@@ -51,7 +52,7 @@ function Row({ t, now }: { t: ServerTransfer; now: number }) {
             {got} {symbol}
           </span>
           <span className="block truncate text-xs text-muted-foreground">
-            {findChain(t.from.chainId)?.name} → QIE · {ago(t.createdAt, now)}
+            {findChain(t.from.chainId)?.name} → {findChain(t.to?.chainId ?? QIE_CHAIN_ID)?.name} · {ago(t.createdAt, now)}
           </span>
         </span>
         <span

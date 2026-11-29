@@ -2,20 +2,20 @@
 
 import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
-import { Check, ChevronDown, TriangleAlert } from "lucide-react";
+import { ArrowUpDown, ChevronDown, TriangleAlert, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TokenLogo } from "@/components/ui/token-logo";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
+import { directionOf, isLanePair, isQieSide, QIE_SIDE } from "@/engine/pairs";
 import type { Route } from "@/engine/route";
-import { isNative, QIE_FAMILY, type Token, tokenKey } from "@/engine/tokens";
+import { isNative, type Token, tokenKey } from "@/engine/tokens";
 import { useActivity } from "@/features/activity/use-activity";
 import { useEvmHoldings } from "@/features/balances/use-holdings";
 import { api, type ServerTransfer } from "@/features/flow/api";
@@ -24,26 +24,22 @@ import { ReviewSheet } from "@/features/flow/review-sheet";
 import { TrackerPanel } from "@/features/flow/tracker-panel";
 import { QIE_GAS_RESERVE, useRunner } from "@/features/flow/use-runner";
 import { TokenPicker } from "@/features/picker/token-picker";
-import { qieOf, RoutePanel, type RowLook } from "@/features/routes/route-row";
+import { outOf, RouteList, type RowLook } from "@/features/routes/route-row";
 import { useRoutes } from "@/features/routes/use-routes";
 import { SettingsPopover } from "@/features/settings/settings-popover";
 import { SLIPPAGE_OPTIONS, useBridgeSettings } from "@/features/settings/use-settings";
+import { StatusPopover } from "@/features/status/status-popover";
 import { usePopularTokens } from "@/features/tokens/use-tokens";
 import { useWalletGuard } from "@/features/wallets/use-wallet-guard";
 import { useDebounced } from "@/hooks/use-debounced";
 import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const QIE_NATIVE = QIE_FAMILY[0];
-const SOURCE_CHAIN_IDS = EVM_SOURCE_CHAINS.map((c) => c.id);
 /** Quote 300 ms after the last keystroke (Hashi's timing, context/bridge/05 §3.1). */
 const QUOTE_DEBOUNCE_MS = 300;
 const RESERVE = Number(formatUnits(QIE_GAS_RESERVE, 18));
-
-const DELIVER = {
-  qie: { symbol: "QIE", line: "Native QIE on QIE. Gas included." },
-  wqie: { symbol: "WQIE", line: "Wrapped QIE on QIE · one more signature" },
-} as const;
+const PICKER_CHAINS = [QIE_CHAIN_ID, ...EVM_SOURCE_CHAINS.map((c) => c.id)];
+const QIE_NATIVE = QIE_SIDE[0];
 
 function parseAmount(value: string, decimals: number): bigint | null {
   if (!/^\d*\.?\d*$/.test(value) || value === "" || value === ".") return null;
@@ -57,32 +53,54 @@ function parseAmount(value: string, decimals: number): bigint | null {
 /** The button stays short; the full reason goes on the line under the card (never cut off). */
 type ButtonState = { label: string; action?: () => void; disabled?: boolean; note?: { tone: "info" | "warn" | "error"; text: string } };
 
-function CardShell({ children }: { children: React.ReactNode }) {
-  return <div className="w-full rounded-[28px] border border-border bg-card p-2 shadow-[0_1px_0_rgba(0,0,0,0.02),0_24px_48px_-32px_rgba(22,22,23,0.18)]">{children}</div>;
+/** The token button: the token with its chain badged on, the symbol, a chevron (Hashi's TokenButton). */
+function TokenButton({ token, onPick }: { token: Token | null; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-label={token ? `Choose a token (now ${token.symbol} on ${findChain(token.chainId)?.name})` : "Choose a token"}
+      className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-3 font-semibold ring-1 ring-border transition-[background-color,transform] hover:bg-background active:scale-[0.97]"
+    >
+      {token ? (
+        <>
+          <TokenLogo logo={token.logo} symbol={token.symbol} chain={findChain(token.chainId)} size={34} wrapped={token.wrapped} />
+          <span className="text-[1.0625rem]">{token.symbol}</span>
+        </>
+      ) : (
+        <span className="pl-2.5">Pick token</span>
+      )}
+      <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+    </button>
+  );
 }
 
-/** The bridge card: what you send (any token you hold) and what lands (native QIE on QIE, gas included). */
+/** The bridge card: either side can be QIE, the flip swaps them; every route QIE's own bridge offers, priced live. */
 export default function CardInner() {
   const { address } = useConnection();
   const { open } = useAppKit();
-  const tokens = usePopularTokens();
-  const { holdings, loading } = useEvmHoldings(address, tokens.data);
+  const popular = usePopularTokens();
+  const tokens = useMemo(() => {
+    const seen = new Set(QIE_SIDE.map(tokenKey));
+    return [...QIE_SIDE, ...(popular.data ?? []).filter((t) => t.chainId !== QIE_CHAIN_ID && !seen.has(tokenKey(t)))];
+  }, [popular.data]);
+  const { holdings, loading } = useEvmHoldings(address, tokens);
   const guard = useWalletGuard(address);
   const settings = useBridgeSettings(address);
   const runner = useRunner();
   const activity = useActivity(address);
   const [from, setFrom] = useState<Token | null>(null);
+  const [to, setTo] = useState<Token | null>(QIE_NATIVE);
   const [amount, setAmount] = useState("");
   const [maxSet, setMaxSet] = useState(false);
-  const [deliver, setDeliver] = useState<"qie" | "wqie">("qie");
-  const [picking, setPicking] = useState(false);
-  const [showRoutes, setShowRoutes] = useState(false);
+  const [picking, setPicking] = useState<"from" | "to" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
 
   /** Reopen a transfer here (from the banner, Activity or /t/<id>): this browser's copy if it has one, else the server's. */
   const resumeTransfer = useCallback(
     async (t: ServerTransfer) => {
+      if (t.kind === "plan") return runner.resumePlan(t);
       const local = await getLocal(t.id);
       runner.resume({ ...localFromServer(t), ...(local ?? {}), deliver: t.deliver, recipient: t.recipient, sourceTx: t.tx.source ?? local?.sourceTx });
     },
@@ -106,16 +124,24 @@ export default function CardInner() {
   const settledRaw = useDebounced(raw, QUOTE_DEBOUNCE_MS);
   const fromChain = from ? findChain(from.chainId) : undefined;
   const usdEach = holding && holding.usd !== null && holding.amount > 0 ? holding.usd / holding.amount : null;
+  const direction = from && to ? directionOf(from, to) : null;
 
-  const quote = useRoutes(from && settledRaw ? { fromChainId: from.chainId, fromToken: from.address, amount: settledRaw, user: address, slippageBps: settings.slippageBps } : null);
+  const quote = useRoutes(from && to && direction && settledRaw ? { from, to, amount: settledRaw, user: address, slippageBps: settings.slippageBps } : null);
   const routes = useMemo(() => quote.data?.routes ?? [], [quote.data]);
   const unavailable = quote.data?.unavailable ?? [];
-  const route = routes.find((r) => r.id === chosen) ?? routes[0];
+  const route = routes.find((r) => r.id === chosen && !r.conditions.some((c) => c.blocks)) ?? routes[0];
   const stale = quote.isFetching || settledRaw !== raw;
 
+  // The lane engine lands native QIE; WQIE is one wrap after it. Plans land their own token.
+  const lane = to ? isLanePair(to) : false;
+  const deliver = to && lane && !isNative(to) ? "wqie" : "qie";
   const recipient = settings.recipient.status === "ok" ? { address: settings.recipient.address, name: settings.recipient.name } : null;
-  const extraSignatures = (deliver === "wqie" ? 1 : 0) + (recipient ? 1 : 0);
-  const look: RowLook = { symbol: DELIVER[deliver].symbol, extraSignatures, amountOf: (r) => (deliver === "wqie" ? Math.max(0, qieOf(r) - RESERVE) : qieOf(r)) };
+  const extraSignatures = lane ? (deliver === "wqie" ? 1 : 0) + (recipient ? 1 : 0) : 0;
+  const look: RowLook = {
+    symbol: to?.symbol ?? "",
+    extraSignatures,
+    amountOf: (r: Route) => (r.kind === "lane" && deliver === "wqie" ? Math.max(0, outOf(r) - RESERVE) : outOf(r)),
+  };
   const out = route ? look.amountOf(route) : 0;
   const minimum = unavailable
     .map((u) => u.minAmount)
@@ -127,17 +153,40 @@ export default function CardInner() {
     setMaxSet(false);
   }
 
+  /** One side is always QIE: picking QIE on both sides (or neither) swaps the other side over. */
+  function pick(side: "from" | "to", token: Token) {
+    const other = side === "from" ? to : from;
+    const clash = other && isQieSide(other) === isQieSide(token);
+    const replacement = clash ? (side === "from" ? from : to) : other;
+    const next = { from: side === "from" ? token : replacement, to: side === "to" ? token : replacement };
+    if (next.from && next.to && tokenKey(next.from) === tokenKey(next.to)) next[side === "from" ? "to" : "from"] = null;
+    setFrom(next.from ?? null);
+    setTo(next.to ?? null);
+    setChosen(null);
+    // Max was this token's balance: it means nothing for the next one.
+    if (maxSet) applyAmount("");
+  }
+
+  function flip() {
+    setFrom(to);
+    setTo(from);
+    setChosen(null);
+    setMaxSet(false);
+    setAmount(route && out > 0 ? String(Number(out.toFixed(6))) : "");
+  }
+
   const button: ButtonState = (() => {
     if (!address) {
-      // Prices show before connecting, so a too-small amount says so here too.
       const note = from && raw && !route && minimum && !stale ? { tone: "info" as const, text: COPY.belowMin(minimum, from.symbol) } : undefined;
       return { label: "Connect wallet", action: () => void open({ view: "Connect", namespace: "eip155" }), note };
     }
     if (guard && !guard.ok) return { label: "This wallet can't receive QIE", disabled: true, note: { tone: "error", text: COPY.contractWallet } };
-    if (!from) return { label: "Pick a token", action: () => setPicking(true) };
+    if (!from) return { label: "Pick a token to send", action: () => setPicking("from") };
+    if (!to) return { label: "Pick what you get", action: () => setPicking("to") };
     if (!raw || raw === 0n) return { label: "Enter an amount", disabled: true };
     const chainName = fromChain?.name ?? "";
     if (!holding || raw > holding.raw) return { label: `Not enough ${from.symbol}`, disabled: true, note: { tone: "info", text: COPY.insufficient(holding ? formatAmount(holding.amount) : "0", from.symbol, chainName) } };
+    if (recipient && !lane) return { label: "Clear the recipient", disabled: true, note: { tone: "info", text: "Sending to another address works for QIE and WQIE. Clear it in settings for this pair." } };
     if (settings.recipient.status === "checking") return { label: "Checking the name…", disabled: true };
     if (settings.recipient.status === "bad") return { label: "Check the recipient", disabled: true, note: { tone: "error", text: settings.recipient.reason } };
     if (!route) {
@@ -145,7 +194,7 @@ export default function CardInner() {
       if (quote.error) return { label: "Routes unavailable", disabled: true, note: { tone: "error", text: quote.error.message } };
       if (minimum) {
         const usd = usdEach !== null ? ` (about ${formatUsd(Number(minimum) * usdEach)})` : "";
-        return { label: `Use ${minimum} ${from.symbol}`, action: () => applyAmount(minimum), note: { tone: "info", text: `${COPY.belowMin(minimum, from.symbol)}${usd}. Relay's fees and the gas for your release come out of it.` } };
+        return { label: `Use ${minimum} ${from.symbol}`, action: () => applyAmount(minimum), note: { tone: "info", text: `${COPY.belowMin(minimum, from.symbol)}${usd}. Relay's fees and the gas for the next step come out of it.` } };
       }
       return { label: "No route right now", disabled: true, note: { tone: "info", text: quote.data?.notices[0] ?? COPY.noRoute(from.symbol, chainName) } };
     }
@@ -159,8 +208,8 @@ export default function CardInner() {
   function setMax() {
     if (!holding || !from) return;
     // Natives keep a little back for this chain's network fee (the exact figure comes with the route).
-    const keep = isNative(from) ? holding.amount * 0.02 : 0;
-    setAmount(String(Number((holding.amount - keep).toFixed(Math.min(from.decimals, 8)))));
+    const keep = isNative(from) ? Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0) : 0;
+    setAmount(String(Number(Math.max(0, holding.amount - keep).toFixed(Math.min(from.decimals, 8)))));
     setMaxSet(true);
   }
 
@@ -175,42 +224,51 @@ export default function CardInner() {
   // Once a transfer starts, the card is its tracker until you start a new one.
   if (runner.phase !== "idle") {
     return (
-      <CardShell>
+      <div className="w-full rounded-[2.25rem] border border-border bg-card p-2 shadow-[0_24px_48px_-32px_rgba(22,22,23,0.25)]">
         <TrackerPanel runner={runner} onNew={startNew} />
-      </CardShell>
+      </div>
     );
   }
 
   const waiting = activity.open[0];
   const slippageLabel = SLIPPAGE_OPTIONS.find((o) => o.value === settings.slippage)?.label ?? "Auto";
+  const toChain = to ? findChain(to.chainId) : undefined;
 
   return (
     <div className="flex w-full flex-col gap-2">
-      <CardShell>
-        <div className="flex items-center justify-between px-3 pb-1 pt-0.5">
-          <span className="text-sm font-medium">Bridge to QIE</span>
-          <SettingsPopover settings={settings} />
+      <div className="relative w-full rounded-[2.25rem] border border-border bg-card p-2 shadow-[0_24px_48px_-32px_rgba(22,22,23,0.25)]">
+        <div className="flex items-center justify-between py-1.5 pl-3.5 pr-1.5">
+          <h2 className="text-[1.0625rem] font-medium">Bridge</h2>
+          <div className="flex items-center gap-0.5">
+            <StatusPopover />
+            <SettingsPopover settings={settings} />
+          </div>
         </div>
+
         {waiting ? (
           <button
             type="button"
             onClick={() => void resumeTransfer(waiting)}
-            className="mb-1.5 flex w-full items-center gap-3 rounded-[22px] bg-butter px-4 py-3 text-left text-sm text-foreground transition-transform active:scale-[0.99]"
+            className="mb-2 flex w-full items-center gap-3 rounded-[1.6rem] bg-butter px-4 py-3 text-left text-sm text-foreground transition-transform active:scale-[0.99]"
           >
             <span aria-hidden className="size-2 animate-pulse rounded-full bg-live" />
             <span className="min-w-0 flex-1 truncate">
-              {activity.open.length} in progress · {formatAmount(Number(formatUnits(BigInt(waiting.from.amount), waiting.from.decimals)))} {waiting.from.symbol} → QIE
+              {activity.open.length} in progress · {formatAmount(Number(formatUnits(BigInt(waiting.from.amount), waiting.from.decimals)))} {waiting.from.symbol} → {waiting.to?.symbol ?? "QIE"}
             </span>
             <span className="shrink-0 font-semibold">Continue</span>
           </button>
         ) : null}
-        <section className="rounded-[22px] bg-secondary/60 p-4" aria-label="You send">
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>You send</span>
+
+        <div className="rounded-[1.6rem] bg-secondary/70 p-4 transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--ring)]">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="pay-amount" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+              You send
+            </label>
             {holding ? (
-              <span className="flex items-center gap-1.5 font-mono text-xs">
-                {formatAmount(holding.amount)} {from?.symbol}
-                <button type="button" onClick={setMax} className={cn("rounded-full px-2 py-0.5 font-semibold uppercase tracking-wider", maxSet ? "bg-foreground text-background" : "bg-card text-foreground hover:bg-border")}>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Wallet aria-hidden className="size-3.5" />
+                <span className="font-mono">{formatAmount(holding.amount)}</span>
+                <button type="button" onClick={setMax} className={cn("rounded-full px-2 py-0.5 font-medium transition-colors", maxSet ? "bg-foreground text-background" : "bg-foreground/10 text-foreground hover:bg-foreground/15")}>
                   Max
                 </button>
               </span>
@@ -218,96 +276,86 @@ export default function CardInner() {
           </div>
           <div className="mt-2 flex items-center gap-3">
             <input
+              id="pay-amount"
               inputMode="decimal"
-              size={1}
               autoComplete="off"
+              spellCheck={false}
               placeholder="0"
-              aria-label="Amount to send"
               value={amount}
               onChange={(e) => applyAmount(e.target.value.replace(",", "."))}
-              className="min-w-0 flex-1 bg-transparent font-display text-4xl font-semibold tracking-[-0.04em] outline-none placeholder:text-second"
+              className="w-full min-w-0 bg-transparent font-display text-[2.6rem] font-semibold tracking-[-0.04em] outline-none placeholder:text-muted-foreground/50"
             />
-            <button
-              type="button"
-              onClick={() => setPicking(true)}
-              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-3 font-semibold hover:bg-secondary"
-            >
-              {from ? (
-                <>
-                  <TokenLogo logo={from.logo} symbol={from.symbol} chain={fromChain} size={36} />
-                  {from.symbol}
-                </>
-              ) : (
-                <span className="pl-2.5">Pick token</span>
-              )}
-              <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
-            </button>
+            <TokenButton token={from} onPick={() => setPicking("from")} />
           </div>
-          <p className="mt-1 h-5 truncate text-sm text-muted-foreground">
-            {raw && usdEach !== null ? `${formatUsd(Number(amount) * usdEach)} · ` : ""}
-            {from ? `on ${fromChain?.name}` : ""}
-          </p>
-        </section>
-        <section className="mt-1.5 rounded-[22px] bg-secondary/60 p-4" aria-label={recipient ? "They get" : "You get"}>
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>{recipient ? "They get" : "You get"}</span>
-            {recipient ? <span className="truncate font-mono text-xs">to {recipient.name ?? shortAddress(recipient.address)}</span> : null}
+          <div className="mt-1 flex min-h-6 items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span className="font-mono text-sm">{raw && usdEach !== null ? formatUsd(Number(amount) * usdEach) : ""}</span>
+            <span className="truncate">{fromChain ? `on ${fromChain.name}` : ""}</span>
+          </div>
+        </div>
+
+        <div className="relative z-10 -my-[1.15rem] flex justify-center">
+          <button
+            type="button"
+            onClick={flip}
+            aria-label="Swap direction"
+            className="group flex size-11 items-center justify-center rounded-2xl border-[5px] border-card bg-secondary text-foreground transition-colors hover:bg-border"
+          >
+            <ArrowUpDown aria-hidden className="size-5 transition-transform duration-300 group-hover:rotate-180" />
+          </button>
+        </div>
+
+        <div className="rounded-[1.6rem] bg-secondary/70 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{recipient && lane ? "They get" : "You get"}</span>
+            {recipient && lane ? <span className="truncate font-mono text-xs text-muted-foreground">to {recipient.name ?? shortAddress(recipient.address)}</span> : null}
           </div>
           <div className="mt-2 flex items-center gap-3">
-            <span className={cn("min-w-0 flex-1 font-display text-4xl font-semibold tracking-[-0.04em] transition-opacity", !route && "text-second", route && stale && "opacity-50")}>
-              {quote.isPending && settledRaw ? <Skeleton className="h-10 w-32 rounded-xl" /> : <NumberFlow value={out} format={{ maximumFractionDigits: out < 1 ? 4 : 2 }} />}
-            </span>
-            <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-3 font-semibold hover:bg-secondary">
-                <TokenLogo logo={QIE_NATIVE.logo} symbol={DELIVER[deliver].symbol} chain={findChain(QIE_CHAIN_ID)} size={36} />
-                {DELIVER[deliver].symbol}
-                <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64 rounded-2xl p-1.5">
-                {(["qie", "wqie"] as const).map((d) => (
-                  <DropdownMenuItem key={d} onSelect={() => setDeliver(d)} className="flex items-center gap-3 rounded-xl p-2.5">
-                    <TokenLogo logo={QIE_NATIVE.logo} symbol={DELIVER[d].symbol} chain={findChain(QIE_CHAIN_ID)} size={32} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{DELIVER[d].symbol}</span>
-                      <span className="block text-xs text-muted-foreground">{d === "qie" ? "Native, pays gas on QIE" : "Wrapped (ERC-20) on QIE"}</span>
-                    </span>
-                    {deliver === d ? <Check aria-hidden className="size-4" /> : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className={cn("min-w-0 flex-1 transition-opacity", route && stale && "opacity-55")} aria-live="polite">
+              {route ? (
+                <NumberFlow value={out} format={{ maximumFractionDigits: out < 1 ? 6 : 4, minimumFractionDigits: 0 }} className="block truncate font-display text-[2.6rem] font-semibold leading-[1.2] tracking-[-0.04em]" />
+              ) : quote.isFetching && settledRaw ? (
+                <Skeleton className="my-2 h-10 w-40 rounded-xl" />
+              ) : (
+                <span className="block font-display text-[2.6rem] font-semibold leading-[1.2] tracking-[-0.04em] text-muted-foreground/50">0</span>
+              )}
+            </div>
+            <TokenButton token={to} onPick={() => setPicking("to")} />
           </div>
-          <p className="mt-1 h-5 truncate text-sm text-muted-foreground">{route?.usdOut ? `${formatUsd(route.usdOut)} · ${DELIVER[deliver].line}` : DELIVER[deliver].line}</p>
-        </section>
-        {route || unavailable.length ? (
-          route ? (
-            <RoutePanel
+          <div className="mt-1 flex min-h-6 items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span className="font-mono text-sm">{route?.usdOut ? formatUsd(route.usdOut) : ""}</span>
+            <span className="truncate">{to ? (to.chainId === QIE_CHAIN_ID && isNative(to) ? "on QIE · gas included" : `on ${toChain?.name}`) : ""}</span>
+          </div>
+        </div>
+
+        {from && to && raw ? (
+          <div className="px-1 pt-3">
+            <RouteList
               routes={routes}
               unavailable={unavailable}
-              selectedId={route.id}
-              onSelect={(id) => {
-                setChosen(id);
-                setShowRoutes(false);
-              }}
-              open={showRoutes}
-              onToggle={() => setShowRoutes((v) => !v)}
-              dim={stale}
+              selectedId={route?.id}
+              onSelect={setChosen}
               look={look}
-              fromSymbol={from?.symbol ?? ""}
+              fromSymbol={from.symbol}
               onUseAmount={applyAmount}
+              asking={quote.isFetching && !routes.length}
+              updating={Boolean(route) && stale}
             />
-          ) : null
+          </div>
         ) : null}
-        <Button className="mt-2 h-14 w-full rounded-[22px] text-base" disabled={button.disabled} onClick={button.action}>
-          <span className="truncate">{button.label}</span>
-        </Button>
-      </CardShell>
+
+        <div className="p-1 pt-3">
+          <Button className="h-14 w-full rounded-[1.4rem] text-base" disabled={button.disabled} onClick={button.action}>
+            <span className="truncate">{button.label}</span>
+          </Button>
+        </div>
+      </div>
+
       {button.note ? (
         <p
           role={button.note.tone === "error" ? "alert" : "status"}
           className={cn(
             "flex items-start gap-2 rounded-[18px] px-4 py-3 text-sm",
-            button.note.tone === "error" ? "bg-danger-surface text-destructive" : button.note.tone === "warn" ? "bg-warning text-warning-foreground" : "bg-card text-muted-foreground",
+            button.note.tone === "error" ? "bg-danger-surface text-destructive" : button.note.tone === "warn" ? "bg-warning text-warning-foreground" : "bg-card text-muted-foreground ring-1 ring-border",
           )}
         >
           {button.note.tone !== "info" ? <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> : null}
@@ -316,37 +364,36 @@ export default function CardInner() {
       ) : loading && address ? (
         <p className="text-center font-mono text-xs text-muted-foreground">Reading your balances…</p>
       ) : null}
-      {route && from && raw ? (
+
+      {route && from && to && raw ? (
         <ReviewSheet
           open={reviewing}
           onOpenChange={setReviewing}
           route={route}
           from={from}
+          to={to}
           amountText={amount}
-          choice={{ deliver, amountOut: out, recipient, slippageLabel, extraSignatures }}
+          choice={{ deliver, amountOut: out, recipient: lane ? recipient : null, slippageLabel, extraSignatures }}
           requote={async () => {
             const { data } = await quote.refetch();
             return data?.routes.find((r) => r.id === route.id) ?? data?.routes[0];
           }}
           onConfirm={(fresh: Route) => {
             setReviewing(false);
-            runner.start(fresh, from, amount, raw, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
+            if (fresh.kind === "plan") runner.startPlan(fresh, from, to, amount, raw, settings.slippageBps);
+            else runner.start(fresh, from, amount, raw, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
           }}
         />
       ) : null}
       <TokenPicker
-        open={picking}
-        onOpenChange={setPicking}
-        title="You send"
-        chainIds={SOURCE_CHAIN_IDS}
-        tokens={tokens.data ?? []}
-        holdings={holdings.filter((h) => h.token.chainId !== QIE_CHAIN_ID)}
-        onSelect={(t) => {
-          setFrom(t);
-          setChosen(null);
-          // Max was this token's balance: it means nothing for the next one.
-          if (maxSet) applyAmount("");
-        }}
+        open={picking !== null}
+        onOpenChange={(next) => !next && setPicking(null)}
+        title={picking === "to" ? "You get" : "You send"}
+        chainIds={PICKER_CHAINS}
+        tokens={tokens}
+        holdings={holdings}
+        current={picking === "to" ? to : from}
+        onSelect={(t) => picking && pick(picking, t)}
       />
     </div>
   );

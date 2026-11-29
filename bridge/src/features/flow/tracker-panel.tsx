@@ -8,6 +8,7 @@ import { TokenLogo } from "@/components/ui/token-logo";
 import { clientEnv } from "@/config/env";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
+import { logoFor } from "@/engine/pairs";
 import { QIE_FAMILY } from "@/engine/tokens";
 import { useCopy } from "@/hooks/use-copy";
 import { celebrate } from "@/lib/feedback";
@@ -33,9 +34,11 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
   }, [phase]);
 
   if (!meta) return null;
-  const symbol = meta.deliver === "wqie" ? "WQIE" : "QIE";
-  const got = formatAmount(Number(meta.qie) / 1e18);
-  const title = phase === "done" ? `${symbol} arrived` : phase === "refunded" ? "Refunded" : phase === "failed" ? "Stopped" : "Bridging to QIE";
+  const target = meta.to;
+  const symbol = target ? target.symbol : meta.deliver === "wqie" ? "WQIE" : "QIE";
+  const got = formatAmount(Number(meta.qie) / 10 ** (target?.decimals ?? 18));
+  const outward = Boolean(target && target.chainId !== QIE_CHAIN_ID);
+  const title = phase === "done" ? `${symbol} arrived` : phase === "refunded" ? "Refunded" : phase === "failed" ? "Stopped" : outward ? `Bridging to ${findChain(target!.chainId)?.name}` : "Bridging to QIE";
   const trackUrl = `${clientEnv.NEXT_PUBLIC_APP_URL}/t/${meta.id}`;
   const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
 
@@ -56,12 +59,12 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
       </div>
 
       <div className="flex items-center gap-2 rounded-[18px] bg-secondary/60 px-3 py-2.5">
-        <TokenLogo logo={meta.fromLogo} symbol={meta.fromSymbol} chain={findChain(meta.fromChainId)} size={28} />
+        <TokenLogo logo={meta.fromLogo ?? logoFor(meta.fromChainId, "", meta.fromSymbol)} symbol={meta.fromSymbol} chain={findChain(meta.fromChainId)} size={28} />
         <span className="truncate font-display text-lg font-semibold tracking-[-0.03em] tabular-nums">
           {meta.fromAmountText} <span className="text-muted-foreground">{meta.fromSymbol}</span>
         </span>
         <ArrowRight aria-hidden className="mx-1 size-4 shrink-0 text-muted-foreground" />
-        <TokenLogo logo={QIE_LOGO} symbol={symbol} chain={findChain(QIE_CHAIN_ID)} size={28} />
+        <TokenLogo logo={target?.logo ?? QIE_LOGO} symbol={symbol} chain={findChain(target?.chainId ?? QIE_CHAIN_ID)} size={28} wrapped={target?.wrapped ?? meta.deliver === "wqie"} />
         <span className="truncate font-display text-lg font-semibold tracking-[-0.03em] tabular-nums">
           {phase === "done" ? "" : "≈ "}
           {got} <span className="text-muted-foreground">{symbol}</span>
@@ -78,7 +81,7 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
       {phase === "done" ? (
         <div className="grid grid-cols-2 gap-2">
           <Button asChild className="h-14 rounded-[22px] text-base">
-            <a href={`${clientEnv.NEXT_PUBLIC_TODOKU_URL}/app`}>Pay a bill</a>
+            <a href={`${clientEnv.NEXT_PUBLIC_TODOKU_URL}/app`}>{outward ? "Todoku" : "Pay a bill"}</a>
           </Button>
           <Button variant="secondary" className="h-14 rounded-[22px] text-base" onClick={onNew}>
             Bridge again

@@ -21,6 +21,13 @@ export const LANE_CONTRACTS: Record<LaneId, { sourceBridge: Address; wqie: Addre
   eth: { sourceBridge: ETH_LANE.vault, wqie: ETH_LANE.ethWqie, qieBridge: ETH_LANE.vault },
 };
 
+/** A confirmed, successful transaction sent by the user (a plan's legs). */
+export async function verifyUserTx(chainId: number, hash: Hash, user: Address): Promise<boolean> {
+  const client = publicClient(chainId);
+  const [tx, receipt] = await Promise.all([client.getTransaction({ hash }).catch(() => null), client.getTransactionReceipt({ hash }).catch(() => null)]);
+  return Boolean(tx && receipt && receipt.status === "success" && tx.from.toLowerCase() === user.toLowerCase());
+}
+
 /** The source deposit exists and was sent by the user. */
 export async function verifySourceTx(chainId: number, hash: Hash, user: Address): Promise<boolean> {
   const tx = await publicClient(chainId).getTransaction({ hash }).catch(() => null);

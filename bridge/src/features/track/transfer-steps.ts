@@ -7,8 +7,25 @@ import { needsFinish, type ServerTransfer } from "@/features/flow/api";
 import type { StepView } from "@/features/flow/use-runner";
 import { formatAmount, shortAddress } from "@/lib/format";
 
+/** A plan's legs as the server holds them: each signed leg with its checked tx; "lands" once something arrived. */
+function planStepsFromTransfer(t: ServerTransfer): StepView[] {
+  const legs = t.legs ?? [];
+  const next = legs.findIndex((l) => l.state !== "done" || !l.arrived);
+  return legs.map((l, i) => ({
+    id: l.id,
+    label: l.label,
+    chainId: l.chainId,
+    who: "you" as const,
+    state: l.state === "done" && (l.arrived || l.kind === "unwrap" || l.kind.startsWith("qusdc")) ? ("done" as const) : i === next && l.tx ? ("progress" as const) : ("preview" as const),
+    tx: l.tx ?? undefined,
+    note: l.arrived && t.to && i === legs.length - 1 ? `${formatAmount(Number(formatUnits(BigInt(l.arrived), t.to.decimals)))} ${t.to.symbol} arrived` : undefined,
+    startedAt: i === next && l.tx ? new Date(t.updatedAt).getTime() : undefined,
+  }));
+}
+
 /** The same timeline as the card's tracker, in the same words, derived from the server's record (rule 3). */
 export function stepsFromTransfer(t: ServerTransfer): StepView[] {
+  if (t.kind === "plan") return planStepsFromTransfer(t);
   const lane = LANE_INFO[t.lane];
   const source = findChain(t.from.chainId)?.name ?? "";
   const amount = formatAmount(Number(formatUnits(BigInt(t.from.amount), t.from.decimals)));
@@ -64,6 +81,7 @@ export function stepsFromTransfer(t: ServerTransfer): StepView[] {
 }
 
 export function stateLabel(t: ServerTransfer): { text: string; tone: "live" | "done" | "refund" | "warn" } {
+  if (t.kind === "plan") return t.state === "done" ? { text: "Delivered", tone: "done" } : { text: "In progress", tone: "live" };
   if (t.state === "done" && needsFinish(t)) return { text: "Needs your signature", tone: "warn" };
   switch (t.state) {
     case "done":
@@ -84,5 +102,6 @@ export function stateLabel(t: ServerTransfer): { text: string; tone: "live" | "d
 
 /** The user has a step to sign: the card can continue it (/?t=<id>). */
 export function canContinue(t: ServerTransfer): boolean {
+  if (t.kind === "plan") return t.state !== "done" && Boolean(t.legs?.some((l) => l.state === "pending"));
   return (!t.tx.burn && (t.state === "filled" || t.state === "partial")) || (t.state === "done" && needsFinish(t));
 }

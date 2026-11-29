@@ -62,6 +62,7 @@ export function ReviewSheet({
   onOpenChange,
   route,
   from,
+  to,
   amountText,
   choice,
   requote,
@@ -71,6 +72,7 @@ export function ReviewSheet({
   onOpenChange: (open: boolean) => void;
   route: Route;
   from: Token;
+  to: Token;
   amountText: string;
   choice: ReviewChoice;
   requote: () => Promise<Route | undefined>;
@@ -81,10 +83,12 @@ export function ReviewSheet({
   const [showFees, setShowFees] = useState(false);
   const [pending, setPending] = useState<Route | null>(null);
   const [starting, setStarting] = useState(false);
-  const qie = (r: Route) => formatAmount(Number(formatUnits(r.qieOut, 18)));
+  const qie = (r: Route) => formatAmount(Number(formatUnits(r.qieOut, r.kind === "plan" ? to.decimals : 18)));
   const feesUsd = route.costs.reduce((s, c) => s + c.usd, 0);
-  const symbol = choice.deliver === "wqie" ? "WQIE" : "QIE";
+  const plan = route.kind === "plan";
+  const symbol = plan ? to.symbol : choice.deliver === "wqie" ? "WQIE" : "QIE";
   const lane = LANE_INFO[route.lane];
+  const viaName = findChain(route.viaChainId)?.name ?? lane.name;
 
   async function onStart() {
     setStarting(true);
@@ -114,22 +118,22 @@ export function ReviewSheet({
             label={choice.recipient ? "They get" : "You get"}
             value={formatAmount(choice.amountOut)}
             symbol={symbol}
-            logo={QIE_FAMILY[0].logo}
-            chainId={QIE_CHAIN_ID}
-            sub={choice.deliver === "wqie" ? "Wrapped QIE on QIE" : "Native QIE on QIE · pays gas there"}
+            logo={plan ? to.logo : QIE_FAMILY[0].logo}
+            chainId={plan ? to.chainId : QIE_CHAIN_ID}
+            sub={plan ? `${to.name} on ${findChain(to.chainId)?.name}` : choice.deliver === "wqie" ? "Wrapped QIE on QIE" : "Native QIE on QIE · pays gas there"}
           />
         </div>
         <div className="divide-y divide-border">
           <Row label="Route">
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <RouteLegs route={route} size={20} /> via {lane.name} · {duration(route.etaSeconds)}
+              <RouteLegs route={route} size={20} /> via {viaName} · {duration(route.etaSeconds)}
             </span>
           </Row>
           <Row label="Signatures">
             {route.signatures + choice.extraSignatures} in {connector?.name ?? "your wallet"}
           </Row>
           <Row label="At least">
-            {formatAmount(Number(formatUnits(route.qieOutMin, 18)))} QIE · {choice.slippageLabel} slippage
+            {formatAmount(Number(formatUnits(route.qieOutMin, plan ? to.decimals : 18)))} {plan ? to.symbol : "QIE"} · {choice.slippageLabel} slippage
           </Row>
           <div className="py-2 text-sm">
             <button type="button" className="flex w-full items-center justify-between" onClick={() => setShowFees((v) => !v)} aria-expanded={showFees}>
@@ -150,7 +154,7 @@ export function ReviewSheet({
             ) : null}
           </div>
           <Row label="To">
-            {choice.recipient ? (choice.recipient.name ?? shortAddress(choice.recipient.address)) : (name ?? (address ? shortAddress(address) : ""))} on QIE
+            {choice.recipient ? (choice.recipient.name ?? shortAddress(choice.recipient.address)) : (name ?? (address ? shortAddress(address) : ""))} on {findChain(plan ? to.chainId : QIE_CHAIN_ID)?.name}
           </Row>
           <Row label="If it stops">
             <span className="block max-w-64 text-muted-foreground">Relay refunds you on {findChain(from.chainId)?.name}. After that, everything waits in your own wallet.</span>
@@ -159,7 +163,7 @@ export function ReviewSheet({
         {pending ? (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-warning p-3 text-sm text-warning-foreground">
             <span>
-              The price moved: {qie(pending)} QIE instead of {qie(route)}.
+              The price moved: {qie(pending)} {symbol} instead of {qie(route)}.
             </span>
             <Button size="sm" onClick={() => onConfirm(pending)}>
               Accept

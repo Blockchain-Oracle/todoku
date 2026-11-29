@@ -15,8 +15,11 @@ import { readClient } from "@/features/balances/clients";
 import { wagmiConfig } from "@/features/wallets/config";
 import { formatAmount, shortAddress } from "@/lib/format";
 
+import { logoFor, planFor } from "@/engine/pairs";
+
 import { api, type ServerTransfer } from "./api";
 import { type LocalTransfer, newTransferId, saveLocal } from "./local-store";
+import { amountText, PlanError, type PlanRun, planSteps, runPlan } from "./plan-exec";
 
 /**
  * The step runner (fidelity flows §3.1): source signatures → Relay's fill → fee cover if needed → the user's release
@@ -46,6 +49,8 @@ export type Phase = "idle" | "running" | "done" | "refunded" | "failed";
 
 export interface TransferMeta {
   id: string;
+  /** What lands (a plan's target; native QIE for the lane engine, shown as WQIE when deliver is "wqie"). */
+  to?: Token;
   fromSymbol: string;
   fromChainId: number;
   fromLogo?: string;
@@ -160,6 +165,7 @@ export function useRunner() {
   const [meta, setMeta] = useState<TransferMeta | null>(null);
   const running = useRef(false);
   const ctx = useRef<Ctx | null>(null);
+  const plan = useRef<(PlanRun & { slippageBps: number | null }) | null>(null);
 
   const patch = useCallback((id: string, next: Partial<StepView>) => setSteps((list) => list.map((s) => (s.id === id ? { ...s, ...next } : s))), []);
 
@@ -347,6 +353,62 @@ export function useRunner() {
     }
   }, [address, connector, ensureChain, ensureRecorded, patch, waitFor]);
 
+  /** A plan route (every QIE bridge route but anything → native QIE): legs run in the user's wallet, read from chain. */
+  const runPlanned = useCallback(async () => {
+    const p = plan.current;
+    if (!p || !address || running.current) return;
+    running.current = true;
+    setPhase("running");
+    setError(null);
+    const wallet = connector?.name ?? "your wallet";
+    try {
+      const { arrived } = await runPlan(p, { user: address, wallet, patch, ensureChain, setTransfer, slippageBps: p.slippageBps });
+      setMeta((m) => (m ? { ...m, qie: arrived } : m));
+      setPhase("done");
+    } catch (e) {
+      const cause = e instanceof PlanError ? e.cause : e;
+      const message = isRejection(cause) ? `You declined in ${wallet}. Nothing was sent.` : reason(cause);
+      if (e instanceof PlanError) patch(e.step, { state: "failed", note: message });
+      setError(message);
+      setPhase("failed");
+    } finally {
+      running.current = false;
+    }
+  }, [address, connector, ensureChain, patch]);
+
+  const startPlan = useCallback(
+    (route: Route, from: Token, to: Token, text: string, rawAmount: bigint, slippageBps: number | null) => {
+      const legs = planFor(from, to);
+      if (!address || !legs) return;
+      const id = newTransferId();
+      ctx.current = null;
+      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps };
+      setMeta({ id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: text, qie: route.qieOut, deliver: "qie", recipient: null, recipientName: null });
+      setTransfer(null);
+      setSteps(planSteps(legs));
+      void runPlanned();
+    },
+    [address, runPlanned],
+  );
+
+  /** Continue a plan from the server's record (any browser): done legs are skipped. */
+  const resumePlan = useCallback(
+    (t: ServerTransfer) => {
+      if (!t.to) return;
+      const from: Token = { chainId: t.from.chainId, address: t.from.token, symbol: t.from.symbol, name: t.from.symbol, decimals: t.from.decimals, logo: logoFor(t.from.chainId, t.from.token, t.from.symbol) };
+      const to: Token = { chainId: t.to.chainId, address: t.to.token, symbol: t.to.symbol, name: t.to.symbol, decimals: t.to.decimals, logo: logoFor(t.to.chainId, t.to.token, t.to.symbol), wrapped: t.to.symbol === "WQIE" };
+      const legs = planFor(from, to);
+      if (!legs) return;
+      ctx.current = null;
+      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null };
+      setMeta({ id: t.id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText(BigInt(t.from.amount), from), qie: BigInt(t.releasedQie ?? t.quotedQie), deliver: "qie", recipient: null, recipientName: null });
+      setTransfer(t);
+      setSteps(planSteps(legs));
+      void runPlanned();
+    },
+    [runPlanned],
+  );
+
   /** Start a new transfer for this route. */
   const start = useCallback(
     (route: Route, from: Token, amountText: string, rawAmount: bigint, options: { deliver: "qie" | "wqie"; recipient: string | null; recipientName: string | null }) => {
@@ -413,13 +475,24 @@ export function useRunner() {
   /** Resume at the step that failed (a decline, a revert, a timeout). */
   const retry = useCallback(() => {
     setSteps((list) => list.map((s) => (s.state === "failed" ? { ...s, state: "preview", note: undefined } : s)));
+    if (plan.current) {
+      const p = plan.current;
+      // Pick up the server's latest record so legs that finished are skipped.
+      void api
+        .get(p.id)
+        .then((t) => (plan.current = { ...p, record: t }))
+        .catch(() => undefined)
+        .finally(() => void runPlanned());
+      return;
+    }
     void run();
-  }, [run]);
+  }, [run, runPlanned]);
 
   /** Back to a fresh card; a transfer still moving keeps going on the server and stays in Activity. */
   const reset = useCallback(() => {
     if (running.current) return;
     ctx.current = null;
+    plan.current = null;
     setSteps([]);
     setPhase("idle");
     setError(null);
@@ -427,7 +500,7 @@ export function useRunner() {
     setMeta(null);
   }, []);
 
-  return { steps, phase, error, transfer, meta, wallet: { name: connector?.name ?? "your wallet", icon: connector?.icon }, start, resume, retry, reset };
+  return { steps, phase, error, transfer, meta, wallet: { name: connector?.name ?? "your wallet", icon: connector?.icon }, start, resume, startPlan, resumePlan, retry, reset };
 }
 
 export type Runner = ReturnType<typeof useRunner>;

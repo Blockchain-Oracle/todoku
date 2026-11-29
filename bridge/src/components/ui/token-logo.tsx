@@ -58,16 +58,28 @@ export function TokenLogo({
   symbol,
   chain,
   size = 40,
+  wrapped,
 }: {
   logo?: string;
   symbol: string;
   chain?: ChainInfo;
   size?: number;
+  /** A wrapped coin (WQIE): a dashed ring and a lighter face, so it never reads as the coin itself. */
+  wrapped?: boolean;
 }) {
   const badge = Math.round(size * 0.4);
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <LogoImage src={logo} symbol={symbol} size={size} />
+      {wrapped ? (
+        <>
+          <span aria-hidden className="absolute inset-0 rounded-full border-[1.5px] border-dashed border-foreground/55" />
+          <span className="absolute inset-[3px] overflow-hidden rounded-full opacity-80 saturate-50">
+            <LogoImage src={logo} symbol={symbol} size={size - 6} />
+          </span>
+        </>
+      ) : (
+        <LogoImage src={logo} symbol={symbol} size={size} />
+      )}
       {chain ? (
         <span
           title={chain.name}

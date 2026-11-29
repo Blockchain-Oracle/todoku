@@ -5,9 +5,18 @@ import { z } from "zod";
 import { quoteRoutes } from "@/server/quote";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
+const token = z.object({
+  chainId: z.number().int(),
+  address: z.string().min(1).max(64),
+  symbol: z.string().min(1).max(24),
+  name: z.string().max(80).default(""),
+  decimals: z.number().int().min(0).max(36),
+  logo: z.string().max(400).optional(),
+});
+
 const body = z.object({
-  fromChainId: z.number().int(),
-  fromToken: z.string().min(1).max(64),
+  from: token,
+  to: token,
   amount: z.string().regex(/^\d{1,40}$/),
   user: z.string().refine((v) => isAddress(v)).optional(),
   slippageBps: z.number().int().min(10).max(200).nullable().default(null),

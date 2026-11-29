@@ -44,6 +44,11 @@ export function priceKey(t: Token): string | null {
   if (isNative(t)) return chain.nativePriceKey;
   if (t.symbol === "WQIE") return "coingecko:qie";
   if (t.chainId === QIE_CHAIN_ID && address === QIE_CONTRACTS.qusdc.toLowerCase()) return "coingecko:usd-coin";
+  // What QIE's bridge mints on QIE is backed 1:1 by the coin it locked on the other chain.
+  if (t.chainId === QIE_CHAIN_ID && address === QIE_CONTRACTS.wbnb.toLowerCase()) return "coingecko:binancecoin";
+  if (t.chainId === QIE_CHAIN_ID && address === QIE_CONTRACTS.wethBridged.toLowerCase()) return "coingecko:ethereum";
+  if (t.chainId === QIE_CHAIN_ID && address === QIE_CONTRACTS.wusdcEth.toLowerCase()) return "coingecko:usd-coin";
+  if (t.chainId === QIE_CHAIN_ID && address === QIE_CONTRACTS.wusdtEth.toLowerCase()) return "coingecko:tether";
   return chain.llamaChain ? `${chain.llamaChain}:${t.address}` : null;
 }
 

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TokenLogo } from "@/components/ui/token-logo";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
+import { logoFor } from "@/engine/pairs";
 import { QIE_FAMILY } from "@/engine/tokens";
 import type { ServerTransfer } from "@/features/flow/api";
 import { StepList } from "@/features/flow/step-list";
@@ -44,13 +45,13 @@ export function TrackView({ id }: { id: string }) {
   if (!t) return <Skeleton className="h-72 w-full rounded-[28px]" />;
   const label = stateLabel(t);
   const sent = formatAmount(Number(formatUnits(BigInt(t.from.amount), t.from.decimals)));
-  const got = formatAmount(Number(formatUnits(BigInt(t.releasedQie ?? t.quotedQie), 18)));
-  const symbol = t.deliver === "wqie" ? "WQIE" : "QIE";
+  const got = formatAmount(Number(formatUnits(BigInt(t.releasedQie ?? t.quotedQie), t.to?.decimals ?? 18)));
+  const symbol = t.to?.symbol ?? (t.deliver === "wqie" ? "WQIE" : "QIE");
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-4">
         <span className="inline-flex items-center gap-2">
-          <TokenLogo symbol={t.from.symbol} chain={findChain(t.from.chainId)} size={40} />
+          <TokenLogo logo={logoFor(t.from.chainId, t.from.token, t.from.symbol)} symbol={t.from.symbol} chain={findChain(t.from.chainId)} size={40} />
           <span className="font-display text-2xl font-semibold tracking-[-0.04em]">
             {sent} {t.from.symbol}
           </span>
@@ -59,7 +60,7 @@ export function TrackView({ id }: { id: string }) {
           →
         </span>
         <span className="inline-flex items-center gap-2">
-          <TokenLogo logo={QIE_FAMILY[0].logo} symbol="QIE" chain={findChain(QIE_CHAIN_ID)} size={40} />
+          <TokenLogo logo={t.to ? logoFor(t.to.chainId, t.to.token, t.to.symbol) : QIE_FAMILY[0].logo} symbol={symbol} chain={findChain(t.to?.chainId ?? QIE_CHAIN_ID)} size={40} wrapped={symbol === "WQIE"} />
           <span className="font-display text-2xl font-semibold tracking-[-0.04em]">
             {t.state === "done" ? "" : "≈ "}
             {got} {symbol}

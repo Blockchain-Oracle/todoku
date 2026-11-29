@@ -14,6 +14,8 @@ export interface Token {
   logo?: string;
   /** QIE's own, from QIE's official lists: never replaced by a third-party list. */
   official?: boolean;
+  /** A wrapped coin (WQIE): drawn with a dashed ring so it never looks like the coin itself. */
+  wrapped?: boolean;
 }
 
 export const NATIVE = zeroAddress;
@@ -33,9 +35,9 @@ export function isNative(t: Pick<Token, "address">): boolean {
 export const QIE_FAMILY: readonly Token[] = [
   { chainId: QIE_CHAIN_ID, address: NATIVE, symbol: "QIE", name: "QIE", decimals: 18, logo: "/tokens/qie.webp", official: true },
   { chainId: QIE_CHAIN_ID, address: QIE_CONTRACTS.qusdc, symbol: "QUSDC", name: "QIE USD Coin", decimals: 6, logo: "/tokens/qusdc.webp", official: true },
-  { chainId: QIE_CHAIN_ID, address: QIE_CONTRACTS.wqie, symbol: "WQIE", name: "Wrapped QIE", decimals: 18, logo: "/tokens/qie.webp", official: true },
-  { chainId: 56, address: BSC_LANE.bscWqie, symbol: "WQIE", name: "Wrapped QIE", decimals: 18, logo: "/tokens/qie.webp", official: true },
-  { chainId: 1, address: ETH_LANE.ethWqie, symbol: "WQIE", name: "Wrapped QIE", decimals: 18, logo: "/tokens/qie.webp", official: true },
+  { chainId: QIE_CHAIN_ID, address: QIE_CONTRACTS.wqie, symbol: "WQIE", name: "Wrapped QIE", decimals: 18, logo: "/tokens/qie.webp", official: true, wrapped: true },
+  { chainId: 56, address: BSC_LANE.bscWqie, symbol: "WQIE", name: "Wrapped QIE", decimals: 18, logo: "/tokens/qie.webp", official: true, wrapped: true },
+  { chainId: 1, address: ETH_LANE.ethWqie, symbol: "WQIE", name: "Wrapped QIE", decimals: 18, logo: "/tokens/qie.webp", official: true, wrapped: true },
 ];
 
 /** Wrapped assets QIE's bridge mints on QIE, which can't pay gas there; rescue sends them home. */

@@ -3,8 +3,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import type { Route } from "@/engine/route";
+import type { Token } from "@/engine/tokens";
 
 import type { UnavailableRoute } from "./route-row";
+
+const pick = (t: Token) => ({ chainId: t.chainId, address: t.address, symbol: t.symbol, name: t.name, decimals: t.decimals, ...(t.logo ? { logo: t.logo } : {}) });
 
 /** Amounts come back as decimal strings (bigint-safe JSON); restore them. */
 function reviveRoute(r: Route): Route {
@@ -12,8 +15,8 @@ function reviveRoute(r: Route): Route {
 }
 
 export interface RoutesInput {
-  fromChainId: number;
-  fromToken: string;
+  from: Token;
+  to: Token;
   amount: bigint;
   user?: string;
   /** null = Auto (Relay sets it per route). */
@@ -34,7 +37,7 @@ interface RoutesResponse {
  */
 export function useRoutes(input: RoutesInput | null) {
   return useQuery({
-    queryKey: ["routes", input?.fromChainId, input?.fromToken.toLowerCase(), input?.amount.toString(), input?.user?.toLowerCase(), input?.slippageBps],
+    queryKey: ["routes", input?.from.chainId, input?.from.address.toLowerCase(), input?.to.chainId, input?.to.address.toLowerCase(), input?.amount.toString(), input?.user?.toLowerCase(), input?.slippageBps],
     enabled: Boolean(input && input.amount > 0n),
     placeholderData: keepPreviousData,
     staleTime: 10_000,
@@ -45,7 +48,7 @@ export function useRoutes(input: RoutesInput | null) {
         method: "POST",
         signal,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fromChainId: input!.fromChainId, fromToken: input!.fromToken, amount: input!.amount.toString(), user: input!.user, slippageBps: input!.slippageBps }),
+        body: JSON.stringify({ from: pick(input!.from), to: pick(input!.to), amount: input!.amount.toString(), user: input!.user, slippageBps: input!.slippageBps }),
       });
       const body = (await response.json()) as RoutesResponse & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Routes are unavailable right now");

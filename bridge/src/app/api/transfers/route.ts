@@ -19,6 +19,13 @@ const createBody = z.object({
   sourceTx: z.string().refine((v) => isHash(v)),
   deliver: z.enum(["qie", "wqie"]).default("qie"),
   recipient: z.string().refine(isAddress).nullable().optional(),
+  /** Every route that isn't "anything → native QIE": the target token and the legs, in order. */
+  kind: z.enum(["lane", "plan"]).default("lane"),
+  to: z.object({ chainId: z.number().int(), token: z.string().max(64), symbol: z.string().max(24), decimals: z.number().int().min(0).max(36) }).optional(),
+  legs: z
+    .array(z.object({ id: z.string().max(40), kind: z.enum(["relay", "bridge", "unwrap", "qusdc-mint", "qusdc-redeem"]), chainId: z.number().int(), label: z.string().max(120) }))
+    .max(8)
+    .optional(),
 });
 
 /**
@@ -32,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Bad transfer" }, { status: 400 });
   const b = parsed.data;
   const user = getAddress(b.user);
+  if (b.kind === "plan" && (!b.to || !b.legs?.length)) return Response.json({ error: "Bad transfer" }, { status: 400 });
   // A wallet may replace the deposit (speed up, resubmit), so the hash it reported never lands. Relay's record of the
   // request names the deposit that did: accept that one when it is the user's.
   let sourceTx: string = b.sourceTx;
@@ -58,6 +66,17 @@ export async function POST(request: Request): Promise<Response> {
     sourceTx,
     deliver: b.deliver,
     recipient: b.recipient && b.recipient.toLowerCase() !== user.toLowerCase() ? getAddress(b.recipient).toLowerCase() : null,
+    kind: b.kind,
+    ...(b.kind === "plan" && b.to && b.legs
+      ? {
+          toChainId: b.to.chainId,
+          toToken: b.to.token,
+          toSymbol: b.to.symbol,
+          toDecimals: b.to.decimals,
+          // The first leg is the transaction just checked; the rest are reported (and checked) as they happen.
+          legs: b.legs.map((l, i) => ({ ...l, state: i === 0 ? ("done" as const) : ("pending" as const), tx: i === 0 ? sourceTx : null })),
+        }
+      : {}),
   });
   const row = await getTransfer(b.id);
   return Response.json(row ? publicTransfer(row) : null, { status: 201 });

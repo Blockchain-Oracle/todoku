@@ -3,7 +3,9 @@ import { formatUnits } from "viem";
 import { COPY } from "@/config/copy";
 
 import { BSC_CHAIN_ID, BSC_LANE, ETH_LANE, ETHEREUM_CHAIN_ID } from "./lanes";
+import type { PlanLeg } from "./pairs";
 import type { LaneId, RouterId, RouterQuote, RouterStep } from "./routers/types";
+import { QIE_FAMILY, type Token } from "./tokens";
 
 /**
  * A route into QIE = a router leg (any token → WQIE at the user's own address on BNB Chain or Ethereum) + QIE's lane
@@ -17,7 +19,7 @@ export interface LaneSnapshot {
 }
 
 export interface Condition {
-  id: "lane-paused" | "lane-reserve" | "eth-cap" | "thin-pool" | "too-large";
+  id: "lane-paused" | "lane-reserve" | "eth-cap" | "thin-pool" | "too-large" | "bridge-reserve" | "qie-gas" | "far-gas";
   copy: string;
   /** Blocks the route (refusal) or only warns (a cost shown in the read-back). */
   blocks: boolean;
@@ -32,6 +34,14 @@ export interface Leg {
 
 export interface Route {
   id: string;
+  /** "lane": anything → native QIE (Relay → WQIE → burn → release, server-watched). "plan": every other QIE bridge route. */
+  kind: "lane" | "plan";
+  /** What lands. qieOut / qieOutMin are in this token's units (18 decimals for QIE). */
+  to: Token;
+  /** Where QIE's bridge step is signed ("via BNB Chain"). */
+  viaChainId: number;
+  /** The legs of a "plan" route, in order (null for "lane"). */
+  plan: PlanLeg[] | null;
   router: RouterId;
   lane: LaneId;
   legs: Leg[];
@@ -125,6 +135,10 @@ export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot): Route {
   const sourceSignatures = quote.steps.length;
   return {
     id: `${quote.router}:${quote.lane}`,
+    kind: "lane",
+    to: QIE_FAMILY[0],
+    viaChainId: lane.chainId,
+    plan: null,
     router: quote.router,
     lane: quote.lane,
     legs: [

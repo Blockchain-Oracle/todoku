@@ -5,13 +5,17 @@ import { formatEther, type Address } from "viem";
 import { COPY } from "@/config/copy";
 import { chainById } from "@/engine/chains";
 import { BSC_CHAIN_ID, BSC_LANE, ETH_LANE, ETHEREUM_CHAIN_ID } from "@/engine/lanes";
-import { composeRoute, LANE_INFO, type LaneSnapshot, rankRoutes, type Route } from "@/engine/route";
+import { composeRoute, LANE_INFO, type Leg, type LaneSnapshot, rankRoutes, type Route } from "@/engine/route";
+import { isLanePair } from "@/engine/pairs";
+import type { Token } from "@/engine/tokens";
 import type { LaneId } from "@/engine/routers/types";
 import { publicClient } from "@/server/chain/clients";
 import { laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 import { rateLimit } from "@/server/rate-limit";
 
+import { roomyMinimum } from "./minimum";
+import { quotePlan } from "./plan";
 import { relayQuote, RouterError } from "./relay";
 
 /**
@@ -35,30 +39,24 @@ const TOPUP_FLOOR_USD = 0.02;
 const TOPUP_MARGIN = 2;
 
 export interface QuoteInput {
-  fromChainId: number;
-  fromToken: string;
+  from: Token;
+  to: Token;
   amount: string;
   user?: Address;
   /** null = Auto (Relay decides per route). */
   slippageBps: number | null;
 }
 
-/** A lane with no route for this input, and why (shown as a dashed row; a minimum comes with its fix). */
+/** A route that can't take this input, and why (shown as a dashed row; a minimum comes with its fix). */
 export interface Unavailable {
-  lane: LaneId;
+  id: string;
+  /** "via BNB Chain" */
+  label: string;
+  legs: Leg[];
   reason: "too-small" | "no-route";
   copy: string;
   /** too-small: the smallest input that works, in the token's units, rounded up with a little room. */
   minAmount: string | null;
-}
-
-/** Relay's minimum is "greater than" at this moment's prices: ask for 5% more, rounded up to 2 significant digits. */
-export function roomyMinimum(raw: string): string {
-  const n = Number(raw) * 1.05;
-  if (!Number.isFinite(n) || n <= 0) return raw;
-  const digits = Math.max(0, 1 - Math.floor(Math.log10(n)));
-  const f = 10 ** digits;
-  return (Math.ceil(n * f) / f).toFixed(digits);
 }
 
 export interface QuoteResult {
@@ -66,7 +64,7 @@ export interface QuoteResult {
   unavailable: Unavailable[];
   /** Why a router gave no route, one line each (graph copy). */
   notices: string[];
-  lanes: LaneSnapshot;
+  lanes?: LaneSnapshot;
   quotedAt: number;
 }
 
@@ -74,7 +72,7 @@ const cache = new Map<string, { at: number; value: QuoteResult }>();
 
 async function topupUsd6(lane: LaneId, input: QuoteInput): Promise<number | null> {
   const chainId = LANE_TARGETS[lane].chainId;
-  if (input.fromChainId === chainId) return null; // the user already pays gas on this chain
+  if (input.from.chainId === chainId) return null; // the user already pays gas on this chain
   const client = publicClient(chainId);
   const chain = chainById(chainId);
   const [gasPrice, balance, price] = await Promise.all([
@@ -97,10 +95,21 @@ function snapshot(state: Awaited<ReturnType<typeof laneState>>): LaneSnapshot {
   };
 }
 
+const laneLegs = (lane: LaneId, fromChainId: number): Leg[] => [
+  { kind: "router", provider: "Relay", fromChainId, toChainId: LANE_INFO[lane].chainId },
+  { kind: "lane-burn", provider: "QIE Bridge", fromChainId: LANE_INFO[lane].chainId, toChainId: 1990 },
+];
+
 export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promise<QuoteResult> {
   const key = JSON.stringify(input);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  if (!rateLimit("router:relay", RELAY_PER_MINUTE, 60_000).ok) return { routes: [], unavailable: [], notices: [COPY.routerDown("Relay")], quotedAt: Date.now() };
+  if (!isLanePair(input.to)) {
+    const value = await quotePlan({ from: input.from, to: input.to, amount: BigInt(input.amount), user: input.user, placeholder: PLACEHOLDER_USER, slippageBps: input.slippageBps }, signal);
+    cache.set(key, { at: Date.now(), value });
+    return value;
+  }
 
   const lanes = snapshot(await laneState());
   const user = input.user ?? PLACEHOLDER_USER;
@@ -108,17 +117,13 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
   const unavailable: Unavailable[] = [];
   const quotes = await Promise.all(
     (Object.keys(LANE_TARGETS) as LaneId[]).map(async (lane) => {
-      if (!rateLimit("router:relay", RELAY_PER_MINUTE, 60_000).ok) {
-        notices.push(COPY.routerDown("Relay"));
-        return null;
-      }
       try {
         return await relayQuote(
           {
             user,
             recipient: user,
-            originChainId: input.fromChainId,
-            originCurrency: input.fromToken,
+            originChainId: input.from.chainId,
+            originCurrency: input.from.address,
             destinationChainId: LANE_TARGETS[lane].chainId,
             destinationCurrency: LANE_TARGETS[lane].wqie,
             amount: input.amount,
@@ -131,9 +136,9 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
       } catch (error) {
         if (error instanceof RouterError && error.minAmount) {
           const min = roomyMinimum(error.minAmount);
-          unavailable.push({ lane, reason: "too-small", copy: COPY.belowMinShort(min), minAmount: min });
+          unavailable.push({ id: `relay:${lane}`, label: `via ${LANE_INFO[lane].name}`, legs: laneLegs(lane, input.from.chainId), reason: "too-small", copy: COPY.belowMinShort(min), minAmount: min });
         } else if (error instanceof RouterError && error.status < 500) {
-          unavailable.push({ lane, reason: "no-route", copy: error.message, minAmount: null });
+          unavailable.push({ id: `relay:${lane}`, label: `via ${LANE_INFO[lane].name}`, legs: laneLegs(lane, input.from.chainId), reason: "no-route", copy: error.message, minAmount: null });
           notices.push(error.message);
         } else console.warn(`[quote] relay ${lane}`, error instanceof Error ? error.message : error);
         return null;

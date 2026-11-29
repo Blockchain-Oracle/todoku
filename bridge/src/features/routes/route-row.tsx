@@ -1,21 +1,24 @@
 "use client";
 
-import { ChevronDown, Clock3, PenLine, Zap } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Clock3, Fuel, PenLine, Zap } from "lucide-react";
 import { formatUnits } from "viem";
 
+import { AnimatedBackground } from "@/components/ui/animated-background";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LogoImage } from "@/components/ui/token-logo";
 import { findChain } from "@/engine/chains";
-import { LANE_INFO, type Route } from "@/engine/route";
-import type { LaneId } from "@/engine/routers/types";
+import type { Leg, Route } from "@/engine/route";
 import { formatAmount, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const PROVIDER_LOGO: Record<string, string> = { Relay: "/providers/relay.webp", "QIE Bridge": "/providers/qie-bridge.webp" };
 
-/** A lane the server couldn't route this amount through, and the fix when there is one. */
+/** A route that can't take this amount, and the fix when there is one (Hashi's dashed row). */
 export interface UnavailableRoute {
-  lane: LaneId;
+  id: string;
+  label: string;
+  legs: Leg[];
   reason: "too-small" | "no-route";
   copy: string;
   minAmount: string | null;
@@ -31,18 +34,18 @@ export function shortDuration(seconds: number): string {
   return `${Math.round(seconds / 3_600)} h`;
 }
 
-/** The route's legs as small stacked logos, each with the chain it acts on in the corner. */
-export function RouteLegs({ route, size = 24, muted }: { route: Pick<Route, "legs">; size?: number; muted?: boolean }) {
+/** A route's legs as small stacked logos, each with the chain it acts on in the corner. */
+export function RouteLegs({ route, size = 24, muted }: { route: { legs: Leg[] }; size?: number; muted?: boolean }) {
   return (
     <span className={cn("flex shrink-0 items-center", muted && "opacity-50 grayscale")}>
       {route.legs.map((leg, i) => {
         const chain = findChain(leg.fromChainId);
         return (
-          <span key={leg.kind} className={cn("relative inline-flex rounded-full ring-2 ring-card", i > 0 && "-ml-2")} style={{ width: size, height: size }} title={`${leg.provider} · ${chain?.name ?? ""}`}>
+          <span key={`${leg.kind}-${i}`} className={cn("relative inline-flex rounded-full ring-2 ring-card", i > 0 && "-ml-2.5")} style={{ width: size, height: size }} title={`${leg.provider} · ${chain?.name ?? ""}`}>
             <LogoImage src={PROVIDER_LOGO[leg.provider]} symbol={leg.provider} size={size} />
             {chain ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={chain.logo} alt="" width={12} height={12} className="absolute -bottom-1 -right-1 size-3 rounded-[4px] border border-card bg-card" />
+              <img src={chain.logo} alt="" width={14} height={14} className="absolute -bottom-1 -right-1 size-3.5 rounded-[4px] border border-card bg-card" />
             ) : null}
           </span>
         );
@@ -51,174 +54,145 @@ export function RouteLegs({ route, size = 24, muted }: { route: Pick<Route, "leg
   );
 }
 
-function Chip({ icon: Icon, children, label }: { icon: typeof Clock3; children: React.ReactNode; label: string }) {
+/** What a route lands, as a number in the target token. */
+export function outOf(route: Route): number {
+  return Number(formatUnits(route.qieOut, route.kind === "plan" ? route.to.decimals : 18));
+}
+
+function routeName(route: Route): string {
+  return [...new Set(route.legs.map((l) => l.provider))].join(" → ");
+}
+
+function Pill({ tone, children }: { tone: "best" | "fast"; children: React.ReactNode }) {
   return (
-    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-secondary px-2 font-mono text-[11px] text-muted-foreground" aria-label={label}>
-      <Icon aria-hidden className="size-3" />
+    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium", tone === "best" ? "bg-live text-white" : "bg-foreground text-background")}>
+      {tone === "best" ? <Zap aria-hidden className="size-3" /> : <Clock3 aria-hidden className="size-3" />}
       {children}
     </span>
   );
 }
 
-function Tag({ tag }: { tag: Route["tags"][number] }) {
-  return (
-    <span className={cn("inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10px] uppercase tracking-wider", tag === "best" ? "bg-mint text-success-ink" : "bg-sky text-foreground")}>
-      {tag === "best" ? <Zap aria-hidden className="size-2.5" /> : <Clock3 aria-hidden className="size-2.5" />}
-      {tag === "best" ? "Best" : "Fastest"}
-    </span>
-  );
-}
-
 export interface RowLook {
-  /** What lands, for this route, in the symbol the user picked (native QIE, or WQIE after the wrap). */
+  /** What lands, in the symbol the user picked (WQIE keeps a little QIE back for gas). */
   amountOf: (route: Route) => number;
   symbol: string;
-  /** Signatures this choice adds after the release (wrap, send). */
+  /** Signatures this choice adds (the wrap or send on QIE). */
   extraSignatures: number;
 }
 
-/** One route: what you get (big, left) with its USD; time, signatures and tag on the right. One line each, never wraps. */
-function RouteBody({ route, look, dim }: { route: Route; look: RowLook; dim?: boolean }) {
-  const blocked = route.conditions.find((c) => c.blocks);
-  const lane = LANE_INFO[route.lane].name;
-  return (
-    <>
-      <RouteLegs route={route} muted={Boolean(blocked)} />
-      <span className={cn("min-w-0 flex-1 transition-opacity", dim && "opacity-50")}>
-        <span className="block truncate font-display text-lg font-semibold tracking-[-0.03em] tabular-nums">
-          {formatAmount(look.amountOf(route))} <span className="text-muted-foreground">{look.symbol}</span>
-        </span>
-        <span className="block truncate text-xs text-muted-foreground">{blocked ? blocked.copy : `${route.usdOut !== null ? `${formatUsd(route.usdOut)} · ` : ""}via ${lane}`}</span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <span className="flex h-5 gap-1">{route.tags.map((t) => <Tag key={t} tag={t} />)}</span>
-        <span className="flex gap-1">
-          <Chip icon={Clock3} label={`Takes ${duration(route.etaSeconds)}`}>
-            {shortDuration(route.etaSeconds)}
-          </Chip>
-          <Chip icon={PenLine} label={`${route.signatures + look.extraSignatures} signatures`}>
-            {route.signatures + look.extraSignatures}
-          </Chip>
-        </span>
-      </span>
-    </>
-  );
-}
-
-function UnavailableRow({ item, symbol, onUse }: { item: UnavailableRoute; symbol: string; onUse: (amount: string) => void }) {
-  const lane = LANE_INFO[item.lane];
-  return (
-    <li className="flex items-center gap-3 rounded-[18px] border border-dashed border-border px-3 py-2.5">
-      <RouteLegs route={{ legs: [{ kind: "router", provider: "Relay", fromChainId: lane.chainId, toChainId: lane.chainId }, { kind: "lane-burn", provider: "QIE Bridge", fromChainId: lane.chainId, toChainId: 1990 }] }} muted />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-muted-foreground">via {lane.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{item.minAmount ? `Needs at least ${item.minAmount} ${symbol}` : item.copy}</span>
-      </span>
-      {item.minAmount ? (
-        <button type="button" onClick={() => onUse(item.minAmount!)} className="h-8 shrink-0 rounded-full border border-border px-3 text-xs font-semibold hover:bg-secondary">
-          Use {item.minAmount}
-        </button>
-      ) : null}
-    </li>
-  );
-}
-
 /**
- * The route block under the card: the chosen route; "N routes" opens the rest as a radio list (Uniswap/Hashi), with
- * lanes that can't take this amount as dashed rows and their fix.
+ * Every route, always on screen (Hashi's list): the provider legs with a chain badge, Best return and Fastest pills,
+ * time, fees and signatures, and what you get on the right. The highlight slides to the one you pick; the best route
+ * gets two laps of a beam, then rests. Routes that can't take this amount stay listed, dashed, with the fix.
  */
-export function RoutePanel({
+export function RouteList({
   routes,
   unavailable,
   selectedId,
   onSelect,
-  open,
-  onToggle,
-  dim,
   look,
   fromSymbol,
   onUseAmount,
+  asking,
+  updating,
 }: {
   routes: Route[];
   unavailable: UnavailableRoute[];
-  selectedId: string;
+  selectedId: string | undefined;
   onSelect: (id: string) => void;
-  open: boolean;
-  onToggle: () => void;
-  dim: boolean;
   look: RowLook;
   fromSymbol: string;
   onUseAmount: (amount: string) => void;
+  asking: boolean;
+  updating: boolean;
 }) {
-  const selected = routes.find((r) => r.id === selectedId) ?? routes[0];
-  const others = routes.length + unavailable.length;
   return (
-    <div className="mt-1.5 rounded-[22px] bg-secondary/60 p-1">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        disabled={others < 2}
-        className="flex w-full items-center justify-between px-3 pb-1 pt-2 text-xs text-muted-foreground enabled:hover:text-foreground"
-      >
-        <span>Route</span>
-        {others > 1 ? (
-          <span className="inline-flex items-center gap-1 font-mono">
-            {routes.length} {routes.length === 1 ? "route" : "routes"}
-            {unavailable.length ? ` · ${unavailable.length} too small` : ""}
-            <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-          </span>
-        ) : null}
-      </button>
-      {!open && selected ? (
-        <div className="flex items-center gap-3 rounded-[18px] px-3 py-2.5">
-          <RouteBody route={selected} look={look} dim={dim} />
-        </div>
-      ) : null}
-      <AnimatePresence initial={false}>
-        {open ? (
-          <motion.ul
-            key="list"
-            role="radiogroup"
-            aria-label="Routes"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-            className="flex flex-col gap-1 overflow-hidden"
+    <section aria-label="Routes" className="flex flex-col gap-2">
+      <div className="flex items-center justify-between px-2">
+        <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Routes</span>
+        {updating ? <span className="font-mono text-[11px] text-muted-foreground">Updating…</span> : null}
+      </div>
+      {routes.length ? (
+        <div role="radiogroup" aria-label="Routes" className="flex flex-col gap-1">
+          <AnimatedBackground
+            defaultValue={selectedId}
+            onValueChange={(id) => id && onSelect(id)}
+            className="rounded-[20px] bg-secondary shadow-[inset_0_0_0_1.5px_var(--foreground)]"
+            transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
           >
             {routes.map((route) => {
-              const blocked = Boolean(route.conditions.find((c) => c.blocks));
-              const checked = route.id === selected?.id;
+              const blocked = route.conditions.find((c) => c.blocks);
+              const best = route.tags.includes("best");
+              const fees = route.costs.reduce((s, c) => s + c.usd, 0);
               return (
-                <li key={route.id}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={checked}
-                    disabled={blocked}
-                    onClick={() => onSelect(route.id)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-[18px] border px-3 py-2.5 text-left transition-colors",
-                      checked ? "border-foreground/80 bg-card" : "border-transparent enabled:hover:bg-card/70",
-                    )}
-                  >
-                    <RouteBody route={route} look={look} dim={dim} />
-                  </button>
-                </li>
+                <button key={route.id} data-id={route.id} type="button" role="radio" aria-checked={route.id === selectedId} disabled={Boolean(blocked)} className="w-full rounded-[20px] text-left disabled:cursor-not-allowed">
+                  <span className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-[20px] px-3.5 py-3 transition-opacity", updating && "opacity-60", blocked && "opacity-55")}>
+                    {best ? <BorderBeam size={90} duration={3.5} colorFrom="#ff5a1f" colorTo="#fdc830" transition={{ repeat: 1 }} /> : null}
+                    <RouteLegs route={route} size={30} muted={Boolean(blocked)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-medium">{routeName(route)}</span>
+                        {best ? <Pill tone="best">Best</Pill> : null}
+                        {route.tags.includes("fastest") ? <Pill tone="fast">Fastest</Pill> : null}
+                      </span>
+                      <span className="mt-1 flex items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground">
+                        {blocked ? (
+                          <span className="truncate">{blocked.copy}</span>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1">
+                              <Clock3 aria-hidden className="size-3" />
+                              {shortDuration(route.etaSeconds)}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Fuel aria-hidden className="size-3" />
+                              {formatUsd(fees) || "$0"}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <PenLine aria-hidden className="size-3" />
+                              {route.signatures + look.extraSignatures}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block font-mono text-[1.05rem] tabular-nums">{formatAmount(look.amountOf(route))}</span>
+                      <span className="block text-xs text-muted-foreground">{look.symbol}</span>
+                    </span>
+                  </span>
+                </button>
               );
             })}
-            {unavailable.map((item) => (
-              <UnavailableRow key={item.lane} item={item} symbol={fromSymbol} onUse={onUseAmount} />
-            ))}
-          </motion.ul>
-        ) : null}
-      </AnimatePresence>
-    </div>
+          </AnimatedBackground>
+        </div>
+      ) : asking ? (
+        <div className="flex items-center gap-3 rounded-[20px] border border-border px-3.5 py-3">
+          <span className="size-[30px] shrink-0 rounded-full bg-secondary" />
+          <span className="flex-1 space-y-1.5">
+            <span className="block text-sm text-muted-foreground">Asking Relay and QIE&apos;s bridge…</span>
+            <Skeleton className="h-2.5 w-2/3 rounded-full" />
+          </span>
+          <Skeleton className="h-5 w-16 rounded-lg" />
+        </div>
+      ) : null}
+      {unavailable.map((item) => (
+        <div key={item.id} className="flex items-center gap-3 rounded-[20px] border border-dashed border-border px-3.5 py-2.5">
+          <RouteLegs route={item} size={24} muted />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 text-sm">
+              <span className="truncate font-medium text-muted-foreground">{item.label}</span>
+              <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-secondary px-2 text-[11px]">{item.reason === "too-small" ? "Too small" : "Unavailable"}</span>
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">{item.minAmount ? `Needs at least ${item.minAmount} ${fromSymbol}` : item.copy}</span>
+          </span>
+          {item.minAmount ? (
+            <button type="button" onClick={() => onUseAmount(item.minAmount!)} className="h-8 shrink-0 rounded-full bg-card px-3 text-xs font-semibold ring-1 ring-border hover:bg-secondary">
+              Use {item.minAmount}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </section>
   );
-}
-
-/** Native QIE the route lands (18 decimals → number). */
-export function qieOf(route: Route): number {
-  return Number(formatUnits(route.qieOut, 18));
 }
