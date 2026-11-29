@@ -73,10 +73,11 @@ function readSlippage(): Slippage {
   }
 }
 
-export function useBridgeSettings(self: string | undefined) {
+export function useBridgeSettings(self: string | undefined, initialRecipient: string | null = null) {
   // The card renders only in the browser (inside the wallet layer), so the saved choice is read once, up front.
   const [slippage, setSlippageState] = useState<Slippage>(readSlippage);
-  const [recipientInput, setRecipientInput] = useState("");
+  // A link from Todoku names where the QIE lands (the person's Todoku wallet); they can still change it.
+  const [recipientInput, setRecipientInput] = useState(initialRecipient ?? "");
   const recipient = useRecipient(recipientInput, self);
 
   function setSlippage(next: Slippage) {
