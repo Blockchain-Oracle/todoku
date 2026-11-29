@@ -5,14 +5,14 @@ import type { ReactNode } from "react";
 import "./deck.css";
 
 /**
- * The team presentation for QIE Hackathon 3.0: twelve 16:9 slides that fill any window, scroll one at a time, and
+ * The team presentation for QIE Hackathon 3.0: thirteen 16:9 slides that fill any window, scroll one at a time, and
  * print one slide per page (Save as PDF at 1600 × 900). Every number is the same one the README and the docs state,
  * and every screen is a real capture of the test build.
  */
 
 export const metadata: Metadata = {
   title: "Deck",
-  description: "Todoku in twelve slides: buy Nigerian airtime, data, power and TV with QIE. Delivered, or your money back.",
+  description: "Todoku in thirteen slides: pay Nigerian bills with QIE, and bridge to QIE from ten chains. Delivered, or your money back.",
 };
 
 function Slide({ ink = false, label, children }: { ink?: boolean; label: string; children: ReactNode }) {
@@ -57,16 +57,19 @@ export default function DeckPage() {
           <div className="s-grow">
             <span className="s-mark">todoku</span>
             <h1 className="s-hero" style={{ marginTop: "5cqw" }}>
-              Buy Nigerian airtime, data, power and TV with QIE.
+              Pay Nigerian bills with QIE, and bridge to QIE from ten chains.
             </h1>
             <p className="s-motto">Delivered, or your money back.</p>
-            <p className="s-lead">An escrow contract on QIE holds every payment until the bill arrives, and sends it back if it doesn’t.</p>
+            <p className="s-lead">
+              An escrow contract on QIE mainnet holds every bill’s payment until it arrives. Todoku Bridge brings coins in from Ethereum, Base, BNB
+              Chain, Solana, Tron, TON and more, and takes them back out.
+            </p>
           </div>
           <div className="s-row" style={{ gap: "1.6cqw", alignItems: "flex-start" }}>
             <div style={{ marginTop: "4cqw" }}>
               <Phone src="pay-review" alt="Review payment: ₦500 MTN airtime, one price held for 60 seconds, our fee ₦0, QIEDEX swap 0.31%" />
             </div>
-            <Phone src="order-delivered" alt="A delivered ₦500 MTN airtime receipt with Payment and Release links on QIE" />
+            <Phone src="bridge" alt="Todoku Bridge: Bridge to QIE, and back, with a transfer from USDC on Base to native QIE" />
           </div>
         </div>
         <Foot n={1}>QIE Hackathon 3.0 · Commerce &amp; Real World · todokupay.xyz</Foot>
@@ -188,7 +191,44 @@ export default function DeckPage() {
         <Foot n={4}>From the test build: a local QIE test chain with the real contracts and VTpass’s sandbox. Times are Lagos time, 24 Nov 2026.</Foot>
       </Slide>
 
-      {/* 5 · What you can pay */}
+      {/* 5 · Todoku Bridge */}
+      <Slide label="Todoku Bridge">
+        <p className="s-kicker">The second product</p>
+        <div className="s-row s-grow" style={{ marginTop: "1cqw" }}>
+          <div className="s-grow">
+            <h2 className="s-title">Bridge to QIE from ten chains, and back.</h2>
+            <ul className="s-body" style={{ marginTop: "2.4cqw", display: "grid", gap: "1.1cqw" }}>
+              <li>
+                <b>Ten chains:</b> Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron and TON, into the QIE token you choose, and back out.
+              </li>
+              <li>
+                <b>Your own wallets:</b> the EVM wallet signs QIE Bridge’s release; a Solana, Tron or TON wallet connects beside it only when that chain is the source.
+              </li>
+              <li>
+                <b>From an exchange:</b> no wallet on that chain? Send to a deposit address.
+              </li>
+              <li>
+                <b>No sign-in, no fee from Todoku.</b> A capped fee-cover wallet sends gas to anyone who arrives with none.
+              </li>
+              <li>
+                <b>Into the bills app:</b> opened from Todoku, it lands QIE straight in your Todoku wallet.
+              </li>
+            </ul>
+            <p className="s-small" style={{ marginTop: "2cqw" }}>
+              Getting Todoku’s own first QIE took an hour and four tries: no cross-chain router lists QIE. The bridge is the way in we wanted.
+            </p>
+          </div>
+          <div className="s-row" style={{ gap: "1.6cqw", alignItems: "flex-start" }}>
+            <Phone src="bridge" alt="Todoku Bridge on a phone: a transfer from USDC on Base, moved to BNB Chain, released as QIE, landing on QIE" />
+            <div style={{ marginTop: "4cqw" }}>
+              <Phone src="bridge-card" alt="The bridge card: You send $10, pick a token; you get QIE on QIE, which pays gas there" />
+            </div>
+          </div>
+        </div>
+        <Foot n={5}>bridge.todokupay.xyz · Relay and QIE Bridge’s own lanes · first live transfer 29 Nov 2026: 0.341 USDC on Base → 1.7605 WQIE</Foot>
+      </Slide>
+
+      {/* 6 · What you can pay */}
       <Slide label="What you can pay">
         <p className="s-kicker">What you can pay</p>
         <h2 className="s-title">26 services from 22 Nigerian billers.</h2>
@@ -263,10 +303,10 @@ export default function DeckPage() {
         </table>
         <p className="s-lead" style={{ marginTop: "2.4cqw" }}>No sign-up, no bank account and no naira. Bills are delivered by VTpass.</p>
         </div>
-        <Foot n={5} />
+        <Foot n={6} />
       </Slide>
 
-      {/* 6 · Built on QIE */}
+      {/* 7 · Built on QIE */}
       <Slide label="Built on QIE">
         <p className="s-kicker">Built on QIE</p>
         <h2 className="s-title">Every QIE piece has a job in the payment.</h2>
@@ -337,10 +377,10 @@ export default function DeckPage() {
             </tr>
           </tbody>
         </table>
-        <Foot n={6}>The hackathon’s bonus list: QIE Wallet, QIE, QIE ID, QIEDEX, Oracles. Todoku uses all five, plus QUSDC and QIELend.</Foot>
+        <Foot n={7}>The hackathon’s bonus list: QIE Wallet, QIE, QIE ID, QIEDEX, Oracles. Todoku uses all five, plus QUSDC and QIELend.</Foot>
       </Slide>
 
-      {/* 7 · More than one bill */}
+      {/* 8 · More than one bill */}
       <Slide ink label="More than one bill">
         <p className="s-kicker">Around the one promise</p>
         <h2 className="s-title">Shops, drops, family abroad and AI apps all pay the same way.</h2>
@@ -348,10 +388,10 @@ export default function DeckPage() {
           {[
             ["Shops", "Sell to cash customers at the agent price, up to 20 numbers at once, with 58 or 80 mm printed receipts."],
             ["Drops", "Fund airtime for up to 500 people. Each claims with a free signature, no gas; the rest returns."],
-            ["Pay links", "Make a link for a bill without a wallet. Anyone, family abroad too, pays it with QIE."],
+            ["Pay links", "A link anyone pays, shared as a picture with its QR. Or send QIE to the bill’s own address from any wallet or exchange."],
             ["Borrow", "Borrow the bill in QUSDC on QIELend against your QIE, aiming for a loan health of 2."],
             ["QIE back", "Cashback in QIE on every delivered bill, up to 2× with a verified QIE ID."],
-            ["Invites", "25% of what Todoku earns on a friend’s bills, for 180 days, paid in QIE."],
+            ["One tap in", "A passkey or a guest account makes a wallet in seconds, and the first ₦100 bill is on us."],
             ["AI apps", "Claude, ChatGPT or Codex price a bill and show a card you pay from. The AI never holds money."],
             ["Scorecard", "Every order of the last 30 days, with the times, checked against the escrow’s own events."],
           ].map(([t, d]) => (
@@ -363,10 +403,10 @@ export default function DeckPage() {
             </div>
           ))}
         </div>
-        <Foot n={7}>Plus Telegram notices and renewal reminders, and an operator console with kill switches.</Foot>
+        <Foot n={8}>Plus Telegram notices and renewal reminders, and an operator console with kill switches.</Foot>
       </Slide>
 
-      {/* 8 · How it works */}
+      {/* 9 · How it works */}
       <Slide label="How it works">
         <p className="s-kicker">How it works</p>
         <div className="s-row s-grow" style={{ marginTop: "1cqw", alignItems: "center" }}>
@@ -388,17 +428,17 @@ export default function DeckPage() {
             <img
               className="s-picture"
               src="/docs/diagrams/system-light.png"
-              alt="Todoku’s system: the payer, shops and AI apps; the web app, MCP endpoint, worker and Postgres; TodokuEscrow with QIEDEX, the feed and QIE ID; VTpass, Fonbnk, the rate source and Telegram"
-              width={2974}
-              height={2172}
+              alt="Todoku’s system: you, any wallet or exchange, and AI apps; the web app and MCP price and sign; TodokuEscrow and PayInbox on QIE mainnet with QIEDEX, the oracle and QIE ID; the worker buys from VTpass and releases or refunds; Todoku Bridge brings QIE to your wallet"
+              width={1844}
+              height={1972}
               style={{ height: "44cqw", width: "auto", maxWidth: "100%" }}
             />
           </div>
         </div>
-        <Foot n={8} />
+        <Foot n={9} />
       </Slide>
 
-      {/* 9 · Built to keep the promise */}
+      {/* 10 · Built to keep the promise */}
       <Slide label="Built to keep the promise">
         <p className="s-kicker">Technical quality</p>
         <h2 className="s-title">Built so a refund never depends on goodwill.</h2>
@@ -409,7 +449,7 @@ export default function DeckPage() {
               <li>✓ Not upgradeable; EIP-712 signed prices, each order id used once</li>
               <li>✓ Caps: 100 QUSDC an order, 2,000 a payment, 20 lines</li>
               <li>✓ Pause never blocks a refund or a reclaim</li>
-              <li>✓ 39 Foundry tests: 4 invariants, and a fork of QIE mainnet swapping through the real QIEDEX router</li>
+              <li>✓ 49 Foundry tests: 4 invariants, the bill’s own address, and a fork of QIE mainnet through the real QIEDEX router</li>
             </ul>
           </div>
           <div className="s-card s-grow">
@@ -422,10 +462,10 @@ export default function DeckPage() {
             </ul>
           </div>
         </div>
-        <Foot n={9}>Invariants: the balance covers what it owes; what it owes equals held orders plus drop pots; each order ends exactly once.</Foot>
+        <Foot n={10}>Invariants: the balance covers what it owes; what it owes equals held orders plus drop pots; each order ends exactly once.</Foot>
       </Slide>
 
-      {/* 10 · Business */}
+      {/* 11 · Business */}
       <Slide label="The business">
         <p className="s-kicker">Business potential</p>
         <h2 className="s-title">Paid by the provider’s commission, not by a fee.</h2>
@@ -475,10 +515,10 @@ export default function DeckPage() {
             </div>
           </div>
         </div>
-        <Foot n={10}>Sources: vtpass.com/commissions (API column, 20 Nov 2026); Chainalysis, Sub-Saharan Africa crypto adoption 2026.</Foot>
+        <Foot n={11}>Sources: vtpass.com/commissions (API column, 20 Nov 2026); Chainalysis, Sub-Saharan Africa crypto adoption 2026.</Foot>
       </Slide>
 
-      {/* 11 · Status and next */}
+      {/* 12 · Status and next */}
       <Slide ink label="Where it stands">
         <p className="s-kicker">Where it stands</p>
         <h2 className="s-title">Built end to end. Now on QIE mainnet.</h2>
@@ -486,26 +526,26 @@ export default function DeckPage() {
           <div className="s-card s-grow">
             <h3>Live today</h3>
             <ul className="s-body" style={{ display: "grid", gap: "0.7cqw", marginTop: "0.8cqw" }}>
-              <li>✓ todokupay.xyz: the site, the app, the scorecard, 45 pages of docs</li>
-              <li>✓ The escrow and the naira feed on QIE mainnet, verified</li>
-              <li>✓ The Telegram bot and the MCP endpoint for AI apps</li>
-              <li>✓ Every flow walked on the test build with the real contracts</li>
+              <li>✓ todokupay.xyz: the app with passkey and guest sign-in, the free first bill, the scorecard, the docs</li>
+              <li>✓ bridge.todokupay.xyz: ten chains into QIE and back</li>
+              <li>✓ The escrow, the bill-address factory and the naira feed on QIE mainnet, verified</li>
+              <li>✓ Bills run on VTpass’s test system until live access; the QIE, escrow and releases are real mainnet</li>
             </ul>
           </div>
           <div className="s-card s-grow">
             <h3>Next</h3>
             <ol className="s-steps" style={{ marginTop: "0.8cqw" }}>
-              <li>VTpass switches on live API access (requested)</li>
-              <li>The first real ₦100 MTN airtime, released on mainnet</li>
+              <li>VTpass switches on live API access (requested): a change of keys</li>
+              <li>The first real ₦100 MTN airtime on live delivery</li>
               <li>First users from QIE Wallet, shops and drops</li>
               <li>Kenya and Ghana airtime when Fonbnk enables orders</li>
             </ol>
           </div>
         </div>
-        <Foot n={11}>Not audited; amounts are capped. Nigeria’s central bank rules (§9.13) name a route for small teams: a licensee’s agent.</Foot>
+        <Foot n={12}>Not audited; amounts are capped. Nigeria’s central bank rules (§9.13) name a route for small teams: a licensee’s agent.</Foot>
       </Slide>
 
-      {/* 12 · Team and links */}
+      {/* 13 · Team and links */}
       <Slide ink label="Team and links">
         <span className="s-mark">todoku</span>
         <div className="s-row s-grow" style={{ alignItems: "center" }}>
@@ -521,6 +561,10 @@ export default function DeckPage() {
               <tr>
                 <td>App</td>
                 <td className="s-mono">todokupay.xyz</td>
+              </tr>
+              <tr>
+                <td>Bridge</td>
+                <td className="s-mono">bridge.todokupay.xyz</td>
               </tr>
               <tr>
                 <td>Docs</td>
@@ -544,7 +588,7 @@ export default function DeckPage() {
         <p className="s-motto" style={{ marginTop: 0 }}>
           Delivered, or your money back.
         </p>
-        <Foot n={12}>届く · to arrive</Foot>
+        <Foot n={13}>届く · to arrive</Foot>
       </Slide>
     </main>
   );
