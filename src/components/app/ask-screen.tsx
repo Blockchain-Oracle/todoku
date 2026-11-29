@@ -6,7 +6,7 @@ import { ServiceGrid } from "./service-grid";
  */
 export function AskScreen() {
   return (
-    <div className="space-y-5 pb-6 pt-1">
+    <div className="space-y-5">
       <header>
         <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Ask someone to pay</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">Make a link for a bill. Anyone can pay it with QIE.</p>

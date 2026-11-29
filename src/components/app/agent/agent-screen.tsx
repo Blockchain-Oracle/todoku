@@ -1,21 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  BadgeCheck,
-  Check,
-  Copy,
-  Download,
-  Gem,
-  Layers,
-  Plus,
-  Settings2,
-  Share2,
-  Store,
-  X,
-} from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BadgeCheck, Check, Copy, Download, Gem, Layers, Plus, Settings2, Share2, Store, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -58,7 +44,7 @@ export function AgentScreen() {
   const wide = status === "connected" && session.signedIn && Boolean(agent.data?.profile);
 
   return (
-    <div data-wide className={cn("space-y-5 pb-4", !wide && "mx-auto w-full max-w-2xl")}>
+    <div data-wide className={cn("space-y-5 pb-4", !wide && status !== "connected" && "mx-auto w-full max-w-2xl")}>
       <header className="pt-2">
         <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Sell for others</h1>
         <p className="text-sm text-muted-foreground">
@@ -126,60 +112,61 @@ function Apply({ data }: { data: AgentResponse }) {
   });
   const example = exampleDiscount(data.discountShare);
 
+  // Desktop: the offer and what you need on the left, the form on the right; phones: one column in that order.
   return (
-    <div className="space-y-4">
-      <section className="rounded-[28px] bg-ink p-5 text-ink-foreground">
-        <span className="grid size-11 place-items-center rounded-full bg-mint text-success-ink">
-          <Store className="size-5" />
-        </span>
-        <p className="mt-4 font-display text-2xl font-semibold leading-tight tracking-[-0.04em]">
-          Sell bills. Keep {formatNaira(example, { kobo: !Number.isInteger(example) })} on every ₦1,000 of MTN airtime.
-        </p>
-        <p className="mt-2 text-sm opacity-75">
-          You pay the agent price in QIE; your customer pays you cash. Receipts carry your shop’s name and print on 58 or 80 mm
-          paper. If something doesn’t arrive, your money comes back on its own.
-        </p>
-      </section>
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+      <div className="space-y-4">
+        <section className="rounded-[28px] bg-ink p-5 text-ink-foreground sm:p-6">
+          <span className="grid size-11 place-items-center rounded-full bg-mint text-success-ink">
+            <Store className="size-5" />
+          </span>
+          <p className="mt-4 font-display text-2xl font-semibold leading-tight tracking-[-0.04em]">
+            Sell bills. Keep {formatNaira(example, { kobo: !Number.isInteger(example) })} on every ₦1,000 of MTN airtime.
+          </p>
+          <p className="mt-2 text-sm opacity-75">
+            You pay the agent price in QIE; your customer pays you cash. Receipts carry your shop’s name and print on 58 or 80 mm paper. If something
+            doesn’t arrive, your money comes back on its own.
+          </p>
+        </section>
 
-      <section aria-labelledby="needs" className="space-y-2 rounded-[28px] border border-border bg-card p-4">
-        <h2 id="needs" className="font-semibold">
-          What you need (one of these)
-        </h2>
-        <Requirement
-          ok={q.verified}
-          icon={BadgeCheck}
-          title="A verified QIE ID"
-          detail={q.verified ? "Your QIE ID is verified" : "Verify your identity on QIE ID"}
-        />
-        <Requirement
-          ok={Boolean(q.paidName)}
-          icon={Gem}
-          title="A paid .qie name"
-          detail={
-            q.paidName
-              ? `${q.qieName} is a paid name (checked on chain)`
-              : q.qieName
-                ? `${q.qieName} is a free name`
-                : "You don’t have a .qie name yet"
-          }
-        />
-        {!q.ok ? (
-          <a
-            href={QIE_APIS.qieIdApp}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline"
-          >
-            Get one on QIE ID <ArrowUpRight className="size-3.5" />
-          </a>
-        ) : null}
-        {!q.ok && q.qieName ? (
-          <p className="text-xs text-muted-foreground">Just verified? It can take up to 10 minutes to show here.</p>
-        ) : null}
-      </section>
+        <section aria-labelledby="needs" className="space-y-2 rounded-[28px] border border-border bg-card p-4">
+          <h2 id="needs" className="font-semibold">
+            What you need (one of these)
+          </h2>
+          <Requirement
+            ok={q.verified}
+            icon={BadgeCheck}
+            title="A verified QIE ID"
+            detail={q.verified ? "Your QIE ID is verified" : "Verify your identity on QIE ID"}
+          />
+          <Requirement
+            ok={Boolean(q.paidName)}
+            icon={Gem}
+            title="A paid .qie name"
+            detail={
+              q.paidName
+                ? `${q.qieName} is a paid name (checked on chain)`
+                : q.qieName
+                  ? `${q.qieName} is a free name`
+                  : "You don’t have a .qie name yet"
+            }
+          />
+          {!q.ok ? (
+            <a
+              href={QIE_APIS.qieIdApp}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 inline-flex items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline"
+            >
+              Get one on QIE ID <ArrowUpRight className="size-3.5" />
+            </a>
+          ) : null}
+          {!q.ok && q.qieName ? <p className="text-xs text-muted-foreground">Just verified? It can take up to 10 minutes to show here.</p> : null}
+        </section>
+      </div>
 
       <form
-        className={cn("space-y-4 rounded-3xl border border-border p-4", !q.ok && "opacity-60")}
+        className={cn("space-y-4 rounded-[28px] border border-border bg-card p-5", !q.ok && "opacity-60")}
         onSubmit={(event) => {
           event.preventDefault();
           apply.mutate();
@@ -228,17 +215,7 @@ function Apply({ data }: { data: AgentResponse }) {
   );
 }
 
-function Requirement({
-  ok,
-  icon: Icon,
-  title,
-  detail,
-}: {
-  ok: boolean;
-  icon: typeof BadgeCheck;
-  title: string;
-  detail: string;
-}) {
+function Requirement({ ok, icon: Icon, title, detail }: { ok: boolean; icon: typeof BadgeCheck; title: string; detail: string }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-wash p-3">
       <Icon className="size-5 shrink-0 text-success-ink" />
@@ -271,77 +248,71 @@ function Dashboard({ profile }: { profile: AgentProfile }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
       <div className="min-w-0 space-y-4">
-      <ShopCard profile={profile} onEdit={() => setEditing(true)} />
+        <ShopCard profile={profile} onEdit={() => setEditing(true)} />
 
-      {!profile.selling ? (
-        <section role="alert" className="flex gap-3 rounded-2xl bg-warning p-3 text-sm text-warning-foreground">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <div>
-            <p className="font-semibold">{profile.reason === "suspended" ? "Your shop is paused" : "No agent price right now"}</p>
-            <p>
-              {profile.reason === "suspended"
-                ? (profile.statusReason ?? "Todoku paused your shop.")
-                : "Your QIE ID no longer qualifies. Verify it, or hold a paid .qie name, to sell again."}
-            </p>
-          </div>
-        </section>
-      ) : null}
+        {!profile.selling ? (
+          <section role="alert" className="flex gap-3 rounded-2xl bg-warning p-3 text-sm text-warning-foreground">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <div>
+              <p className="font-semibold">{profile.reason === "suspended" ? "Your shop is paused" : "No agent price right now"}</p>
+              <p>
+                {profile.reason === "suspended"
+                  ? (profile.statusReason ?? "Todoku paused your shop.")
+                  : "Your QIE ID no longer qualifies. Verify it, or hold a paid .qie name, to sell again."}
+              </p>
+            </div>
+          </section>
+        ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Button size="lg" className="h-14 rounded-2xl" disabled={!profile.selling} onClick={() => setSelling(true)}>
-          <Plus className="size-5" /> New sale
-        </Button>
-        <Button
-          asChild={profile.selling}
-          size="lg"
-          variant="outline"
-          className="h-14 rounded-2xl"
-          disabled={!profile.selling}
-        >
-          {profile.selling ? (
-            <Link href="/app/agent/bulk">
-              <Layers className="size-5" /> Bulk sale
-            </Link>
-          ) : (
-            <span>
-              <Layers className="size-5" /> Bulk sale
-            </span>
-          )}
-        </Button>
-      </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Button size="lg" className="h-14 rounded-2xl" disabled={!profile.selling} onClick={() => setSelling(true)}>
+            <Plus className="size-5" /> New sale
+          </Button>
+          <Button asChild={profile.selling} size="lg" variant="outline" className="h-14 rounded-2xl" disabled={!profile.selling}>
+            {profile.selling ? (
+              <Link href="/app/agent/bulk">
+                <Layers className="size-5" /> Bulk sale
+              </Link>
+            ) : (
+              <span>
+                <Layers className="size-5" /> Bulk sale
+              </span>
+            )}
+          </Button>
+        </div>
 
-      <FloatCard />
+        <FloatCard />
 
-      {dashboard.data ? (
-        <>
-          <Today data={dashboard.data} />
-          <StorefrontCard profile={profile} data={dashboard.data} />
-          <ExportCard days={dashboard.data.days} />
-        </>
-      ) : dashboard.isPending ? (
-        <Skeleton className="h-24 w-full rounded-3xl" />
-      ) : null}
+        {dashboard.data ? (
+          <>
+            <Today data={dashboard.data} />
+            <StorefrontCard profile={profile} data={dashboard.data} />
+            <ExportCard days={dashboard.data.days} />
+          </>
+        ) : dashboard.isPending ? (
+          <Skeleton className="h-24 w-full rounded-3xl" />
+        ) : null}
       </div>
 
       <div className="min-w-0 space-y-4">
-      {dashboard.isPending ? (
-        <div className="space-y-3">
-          <Skeleton className="h-52 w-full rounded-3xl" />
-          <ListSkeleton rows={3} />
-        </div>
-      ) : dashboard.data ? (
-        <>
-          <SalesChart days={dashboard.data.days} />
-          <RecentSales data={dashboard.data} />
-        </>
-      ) : (
-        <section className="rounded-[28px] border border-border bg-card p-4 text-sm">
-          <p className="font-semibold">Couldn’t load your sales</p>
-          <Button variant="outline" size="sm" className="mt-2" onClick={() => dashboard.refetch()}>
-            Try again
-          </Button>
-        </section>
-      )}
+        {dashboard.isPending ? (
+          <div className="space-y-3">
+            <Skeleton className="h-52 w-full rounded-3xl" />
+            <ListSkeleton rows={3} />
+          </div>
+        ) : dashboard.data ? (
+          <>
+            <SalesChart days={dashboard.data.days} />
+            <RecentSales data={dashboard.data} />
+          </>
+        ) : (
+          <section className="rounded-[28px] border border-border bg-card p-4 text-sm">
+            <p className="font-semibold">Couldn’t load your sales</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => dashboard.refetch()}>
+              Try again
+            </Button>
+          </section>
+        )}
       </div>
 
       <ResponsiveSheet open={selling} onOpenChange={setSelling} title="New sale" description="Pick what your customer wants.">
@@ -420,9 +391,7 @@ function Today({ data }: { data: AgentDashboard }) {
       </div>
       {t.inProgress || t.refunded ? (
         <p className="px-1 text-xs text-muted-foreground">
-          {[t.inProgress ? `${t.inProgress} on the way` : null, t.refunded ? `${t.refunded} refunded to you` : null]
-            .filter(Boolean)
-            .join(" · ")}
+          {[t.inProgress ? `${t.inProgress} on the way` : null, t.refunded ? `${t.refunded} refunded to you` : null].filter(Boolean).join(" · ")}
         </p>
       ) : null}
     </section>
@@ -519,15 +488,14 @@ function StorefrontCard({ profile, data }: { profile: AgentProfile; data: AgentD
         </p>
       </div>
       <div className="flex items-center gap-2 rounded-2xl bg-wash p-2 pl-3">
-        <Link href={`/a/${profile.handle}`} translate="no" className="min-w-0 flex-1 truncate text-sm font-semibold underline-offset-4 hover:underline">
+        <Link
+          href={`/a/${profile.handle}`}
+          translate="no"
+          className="min-w-0 flex-1 truncate text-sm font-semibold underline-offset-4 hover:underline"
+        >
           {url.replace(/^https?:\/\//, "")}
         </Link>
-        <Button
-          size="sm"
-          variant="outline"
-          className="bg-background"
-          onClick={() => copy(url, "Shop link")}
-        >
+        <Button size="sm" variant="outline" className="bg-background" onClick={() => copy(url, "Shop link")}>
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy"}
         </Button>
         {canShare ? (
@@ -536,7 +504,9 @@ function StorefrontCard({ profile, data }: { profile: AgentProfile; data: AgentD
             variant="outline"
             className="bg-background"
             aria-label="Share"
-            onClick={() => navigator.share({ title: profile.shopName, text: `Buy airtime, data and bills at ${profile.shopName}`, url }).catch(() => undefined)}
+            onClick={() =>
+              navigator.share({ title: profile.shopName, text: `Buy airtime, data and bills at ${profile.shopName}`, url }).catch(() => undefined)
+            }
           >
             <Share2 className="size-4" />
           </Button>

@@ -39,18 +39,16 @@ export function RewardsScreen() {
   const summary = useQuery(rewardsQuery(address, session.signedIn));
 
   return (
-    <div className="space-y-5 pb-4">
+    <div data-wide className="space-y-6 pb-4">
       <header className="pt-2">
         <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Rewards</h1>
-        <p className="text-sm text-muted-foreground">QIE back on every bill that arrives.</p>
+        <p className="mt-1 text-muted-foreground">QIE back on every bill that arrives, and on your friends’ bills.</p>
       </header>
 
       {status !== "connected" ? (
         <section className="space-y-3 rounded-3xl bg-wash p-5">
           <p className="font-semibold">Connect to see your rewards</p>
-          <p className="text-sm text-muted-foreground">
-            Every delivered bill pays you QIE back, and friends you invite earn you more.
-          </p>
+          <p className="text-sm text-muted-foreground">Every delivered bill pays you QIE back, and friends you invite earn you more.</p>
           <Button onClick={open}>Sign in</Button>
         </section>
       ) : !session.signedIn || summary.error instanceof SignedOutError ? (
@@ -62,16 +60,20 @@ export function RewardsScreen() {
           <Skeleton className="h-44 w-full rounded-3xl" />
         </div>
       ) : summary.data ? (
-        <>
-          <Earned data={summary.data} />
-          <Rate data={summary.data} />
-          <Invite data={summary.data} />
-          <Recent data={summary.data} />
-          <p className="px-1 text-xs text-muted-foreground">
-            Rewards are paid in {qieSymbol} from Todoku’s rewards wallet once a bill is delivered, never on refunds. Up to{" "}
-            {formatNaira(summary.data.caps.perOrder)} per order and {formatNaira(summary.data.caps.perDay)} a day.
-          </p>
-        </>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+          <div className="space-y-5">
+            <Earned data={summary.data} />
+            <Rate data={summary.data} />
+            <p className="px-1 text-xs text-muted-foreground">
+              Rewards are paid in {qieSymbol} from Todoku’s rewards wallet once a bill is delivered, never on refunds. Up to{" "}
+              {formatNaira(summary.data.caps.perOrder)} per order and {formatNaira(summary.data.caps.perDay)} a day.
+            </p>
+          </div>
+          <div className="space-y-5">
+            <Invite data={summary.data} />
+            <Recent data={summary.data} />
+          </div>
+        </div>
       ) : (
         <LoadError onRetry={() => summary.refetch()} retrying={summary.isFetching}>
           Your rewards didn’t load.
@@ -156,8 +158,7 @@ function Rate({ data }: { data: RewardsSummary }) {
           <span className="flex items-center gap-2">
             <BadgeCheck className="size-4 text-success-ink" />
             <span>
-              <span className="font-semibold">{STEPS[current + 1].how}</span> to earn {STEPS[current + 1].multiplier}× on every
-              bill.
+              <span className="font-semibold">{STEPS[current + 1].how}</span> to earn {STEPS[current + 1].multiplier}× on every bill.
             </span>
           </span>
           <ArrowUpRight className="size-4 shrink-0" />
@@ -171,7 +172,11 @@ const subscribeNothing = () => () => {};
 
 function Invite({ data }: { data: RewardsSummary }) {
   const { copy: copyText, copied } = useCopy();
-  const canShare = useSyncExternalStore(subscribeNothing, () => "share" in navigator, () => false);
+  const canShare = useSyncExternalStore(
+    subscribeNothing,
+    () => "share" in navigator,
+    () => false,
+  );
   const handle = data.invite.name ?? data.invite.code;
   const link = `${clientEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/?ref=${encodeURIComponent(handle)}`;
   const share = Math.round(REWARDS.referralShare * 100);
@@ -311,4 +316,3 @@ function RowLink({ orderId, children }: { orderId: string | null; children: Reac
     </Link>
   );
 }
-

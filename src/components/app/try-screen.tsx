@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Clock, Gift, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Clock, Gift, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -98,24 +98,6 @@ export function TryScreen() {
         </section>
       ) : null}
 
-      <ol className="space-y-3">
-        {[
-          { icon: Gift, title: `You pay in ${qieSymbol}`, body: "One signature. The escrow swaps it on QIEDEX into an exact amount of QUSDC." },
-          { icon: ShieldCheck, title: "The escrow holds it", body: "Todoku buys the airtime from the provider while the money waits on QIE." },
-          { icon: Sparkles, title: "Delivered, or your money back", body: "Delivered: released to Todoku. Failed: back to your wallet, on QIE." },
-        ].map((step, i) => (
-          <li key={step.title} className="flex gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border text-sm font-semibold">
-              {i + 1}
-            </span>
-            <div>
-              <p className="font-semibold">{step.title}</p>
-              <p className="text-sm text-muted-foreground">{step.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
       {demo.data?.sandbox && mtn ? (
         <section className="space-y-3">
           <div>
@@ -146,14 +128,9 @@ export function TryScreen() {
         </section>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
-          <Link href="/scorecard">See the scorecard</Link>
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/app/orders">Your orders</Link>
-        </Button>
-      </div>
+      <Button asChild variant="outline" className="w-fit">
+        <Link href="/app/orders">Your activity</Link>
+      </Button>
 
       <ReviewSheet
         request={shown}
@@ -168,6 +145,40 @@ export function TryScreen() {
 }
 
 /** Home: one quiet line into the demo (only where there's something to try). */
+/** How a gift to the demo line moves, beside the page on desktop (after it on phones). */
+export function TrySteps() {
+  const steps = [
+    { title: `You pay in ${qieSymbol}`, body: "One signature. The escrow swaps it on QIEDEX into an exact amount of QUSDC." },
+    { title: "The escrow holds it", body: "Todoku buys the airtime from the provider while the money waits on QIE." },
+    { title: "Delivered, or your money back", body: "Delivered: released to Todoku. Failed: back to your wallet, on QIE." },
+  ];
+  return (
+    <aside className="space-y-4 lg:sticky lg:top-8">
+      <section className="rounded-[28px] bg-ink p-5 text-ink-foreground">
+        <h2 className="font-semibold">What happens when you pay</h2>
+        <ol className="mt-4 space-y-4">
+          {steps.map((step, i) => (
+            <li key={step.title} className="flex gap-3">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 font-mono text-xs font-semibold">{i + 1}</span>
+              <span>
+                <span className="block text-sm font-semibold">{step.title}</span>
+                <span className="block text-[13px] text-ink-foreground/65">{step.body}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <Link href="/scorecard" className="group flex items-center justify-between gap-3 rounded-[28px] border border-border bg-card p-5 transition-colors hover:bg-wash">
+        <span>
+          <span className="block text-sm text-muted-foreground">Every bill, counted in public</span>
+          <span className="block font-semibold">See the scorecard</span>
+        </span>
+        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+      </Link>
+    </aside>
+  );
+}
+
 export function TryCard() {
   const demo = useQuery(demoLineQuery());
   if (!demo.data?.line && !demo.data?.sandbox) return null;

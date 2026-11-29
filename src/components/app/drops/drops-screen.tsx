@@ -15,7 +15,7 @@ import { dropsQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
 import { useConnectSheet } from "../connect-sheet";
-import { GiftsTabs } from "../gifts-tabs";
+import { GiftsLayout } from "../gifts-tabs";
 import { SignInCard } from "../sign-in-card";
 import { NETWORK_LOGO, dropWhat, endsIn } from "./drop-parts";
 import { LoadError } from "../load-error";
@@ -37,8 +37,7 @@ export function DropsScreen() {
   const now = useNow(60_000);
 
   return (
-    <div className="space-y-5 pb-6 pt-1">
-      <GiftsTabs active="gifts" />
+    <GiftsLayout active="gifts">
       <header className="flex items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Group gifts</h1>
@@ -79,11 +78,22 @@ export function DropsScreen() {
             const pct = d.claims ? Math.min(100, (d.claimed / d.claims) * 100) : 0;
             return (
               <li key={d.id}>
-                <Link href={`/app/drops/${d.id}`} className="group block rounded-[26px] border border-border bg-card p-4 transition-colors hover:bg-muted">
+                <Link
+                  href={`/app/drops/${d.id}`}
+                  className="group block rounded-[26px] border border-border bg-card p-4 transition-colors hover:bg-muted"
+                >
                   <div className="flex items-start gap-3">
                     <span className="flex -space-x-1.5 pt-0.5">
                       {(d.network ? [d.network] : ["mtn", "airtel", "glo"]).map((n) => (
-                        <img width={32} height={32} decoding="async" key={n} src={NETWORK_LOGO[n]} alt="" className="size-8 rounded-full ring-2 ring-card" />
+                        <img
+                          width={32}
+                          height={32}
+                          decoding="async"
+                          key={n}
+                          src={NETWORK_LOGO[n]}
+                          alt=""
+                          className="size-8 rounded-full ring-2 ring-card"
+                        />
                       ))}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -112,7 +122,7 @@ export function DropsScreen() {
           })}
         </ul>
       )}
-    </div>
+    </GiftsLayout>
   );
 }
 

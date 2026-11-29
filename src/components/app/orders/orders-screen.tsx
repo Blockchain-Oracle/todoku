@@ -1,19 +1,13 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronDown, Download, Loader2, ReceiptText, RotateCw } from "lucide-react";
+import { Bell, ChevronDown, Download, Loader2, ReceiptText, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConnection } from "@/hooks/use-connection";
 import { useNow } from "@/hooks/use-now";
@@ -57,39 +51,115 @@ export function OrdersScreen() {
   const session = useWalletSession();
 
   return (
-    <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3 pt-2">
-        <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Orders</h1>
-        {session.signedIn ? (
-          <Button asChild variant="outline" size="sm">
-            <a href="/api/orders/export" download>
-              <Download className="size-3.5" /> CSV
-            </a>
-          </Button>
-        ) : null}
-      </header>
+    <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
+      <div className="min-w-0 space-y-5">
+        <header className="flex items-center justify-between gap-3 pt-2">
+          <div>
+            <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Activity</h1>
+            <p className="mt-1 text-muted-foreground">Every bill you paid, each with its receipt.</p>
+          </div>
+          {session.signedIn ? (
+            <Button asChild variant="outline" size="sm" className="lg:hidden">
+              <a href="/api/orders/export" download>
+                <Download className="size-3.5" /> CSV
+              </a>
+            </Button>
+          ) : null}
+        </header>
 
-      {status !== "connected" || !address ? (
-        <section className="rounded-3xl bg-wash p-5">
-          <p className="font-semibold">Sign in to see your orders</p>
-          <Button className="mt-4" onClick={open}>
-            Sign in
-          </Button>
-        </section>
-      ) : session.loading ? (
-        <ListSkeleton />
-      ) : !session.signedIn ? (
-        <SignInCard
-          title="Sign in to see your orders"
-          body="Your orders, tokens and saved numbers stay private to your wallet."
-        />
-      ) : (
-        // The service filter can come from the link ("Find a token" opens electricity); read in the browser only.
-        <Suspense fallback={<ListSkeleton />}>
-          <History wallet={address} />
-        </Suspense>
-      )}
+        {status !== "connected" || !address ? (
+          <section className="rounded-3xl bg-wash p-5">
+            <p className="font-semibold">Sign in to see your orders</p>
+            <Button className="mt-4" onClick={open}>
+              Sign in
+            </Button>
+          </section>
+        ) : session.loading ? (
+          <ListSkeleton />
+        ) : !session.signedIn ? (
+          <SignInCard title="Sign in to see your orders" body="Your orders, tokens and saved numbers stay private to your wallet." />
+        ) : (
+          // The service filter can come from the link ("Find a token" opens electricity); read in the browser only.
+          <Suspense fallback={<ListSkeleton />}>
+            <History wallet={address} />
+          </Suspense>
+        )}
+      </div>
+      {session.signedIn && address ? <ActivitySide wallet={address} /> : null}
     </div>
+  );
+}
+
+/**
+ * Beside the list: what your bills add up to (from the latest page, the same one Home reads), the CSV, and where
+ * tokens, PINs and help live. Each number opens the list filtered to it.
+ */
+function ActivitySide({ wallet }: { wallet: string }) {
+  const history = useInfiniteQuery(historyQuery(wallet, "all"));
+  const items = history.data?.pages.flatMap((p) => p.items) ?? [];
+  const delivered = items.filter((i) => i.status === "delivered" || i.status === "released");
+  const refunded = items.filter((i) => i.status === "refunded" || i.status === "reclaimed");
+  const moving = items.filter((i) => i.status === "awaiting_payment" || i.status === "held" || i.status === "delivering");
+  const spent = delivered.reduce((s, i) => s + i.amountLocal, 0);
+  const stats = [
+    { label: "Delivered", value: String(delivered.length), href: "/app/orders?status=delivered" },
+    { label: "On its way", value: String(moving.length), href: "/app/orders?status=active" },
+    { label: "Refunded", value: String(refunded.length), href: "/app/orders?status=refunded" },
+    { label: "Paid for", value: formatNaira(spent), href: null },
+  ];
+  return (
+    <aside className="hidden space-y-4 lg:sticky lg:top-8 lg:block">
+      <section className="rounded-[28px] bg-ink p-5 text-ink-foreground">
+        <h2 className="font-semibold">So far</h2>
+        {history.isPending ? (
+          <Skeleton className="mt-4 h-28 rounded-2xl bg-white/10" />
+        ) : (
+          <dl className="mt-4 grid grid-cols-2 gap-2">
+            {stats.map((s) => {
+              const body = (
+                <>
+                  <dt className="text-xs text-ink-foreground/60">{s.label}</dt>
+                  <dd className="amount mt-1 text-xl font-semibold">{s.value}</dd>
+                </>
+              );
+              return s.href ? (
+                <Link key={s.label} href={s.href} className="rounded-2xl bg-white/[0.07] p-3.5 transition-colors hover:bg-white/[0.12]">
+                  {body}
+                </Link>
+              ) : (
+                <div key={s.label} className="rounded-2xl bg-white/[0.07] p-3.5">
+                  {body}
+                </div>
+              );
+            })}
+          </dl>
+        )}
+      </section>
+      <ul className="overflow-hidden rounded-[28px] border border-border bg-card">
+        {[
+          { href: "/api/orders/export", icon: Download, title: "Download CSV", body: "Every bill, for your records or your books.", download: true },
+          {
+            href: "/app/orders?kind=electricity",
+            icon: ReceiptText,
+            title: "Find a token or PIN",
+            body: "Electricity tokens and exam PINs are on each receipt.",
+          },
+          { href: "/app/account#notifications", icon: Bell, title: "Receipts on Telegram", body: "Delivered, refunded and reminders, in a chat." },
+        ].map(({ href, icon: Icon, title, body, download }) => (
+          <li key={title} className="border-b border-border last:border-b-0">
+            <a href={href} download={download || undefined} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-wash">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-wash">
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{title}</span>
+                <span className="block text-xs text-muted-foreground">{body}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 
@@ -115,8 +185,7 @@ function History({ wallet }: { wallet: string }) {
   const history = useInfiniteQuery({
     ...historyQuery(wallet, filter, kind || undefined),
     // Orders still moving refresh on their own while the list is open.
-    refetchInterval: (query) =>
-      query.state.data?.pages.some((p) => p.items.some((i) => ACTIVE.has(i.status))) ? 5_000 : false,
+    refetchInterval: (query) => (query.state.data?.pages.some((p) => p.items.some((i) => ACTIVE.has(i.status))) ? 5_000 : false),
   });
   const items = history.data?.pages.flatMap((p) => p.items) ?? [];
   // `now` is 0 only during hydration, before any rows exist (history loads in the browser).
@@ -197,11 +266,7 @@ function History({ wallet }: { wallet: string }) {
               </ul>
             </section>
           ))}
-          <LoadMore
-            hasMore={Boolean(history.hasNextPage)}
-            loading={history.isFetchingNextPage}
-            onMore={() => history.fetchNextPage()}
-          />
+          <LoadMore hasMore={Boolean(history.hasNextPage)} loading={history.isFetchingNextPage} onMore={() => history.fetchNextPage()} />
         </>
       )}
     </div>
@@ -214,9 +279,12 @@ function LoadMore({ hasMore, loading, onMore }: { hasMore: boolean; loading: boo
   useEffect(() => {
     const node = ref.current;
     if (!node || !hasMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && !loading) onMore();
-    }, { rootMargin: "200px" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && !loading) onMore();
+      },
+      { rootMargin: "200px" },
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasMore, loading, onMore]);
@@ -240,9 +308,7 @@ function Empty({ filtered, onReset }: { filtered: boolean; onReset: () => void }
       </span>
       <p className="mt-1 font-semibold">{filtered ? "Nothing here" : "No orders yet"}</p>
       <p className="max-w-xs text-sm text-muted-foreground">
-        {filtered
-          ? "No orders match these filters."
-          : "Your airtime, data and bills will show here, with their receipts."}
+        {filtered ? "No orders match these filters." : "Your airtime, data and bills will show here, with their receipts."}
       </p>
       {filtered ? (
         <Button variant="outline" size="sm" className="mt-2" onClick={onReset}>
