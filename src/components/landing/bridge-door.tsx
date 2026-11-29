@@ -16,6 +16,8 @@ const SOURCES = [
   { name: "USDT on BNB Chain", logo: "https://coin-images.coingecko.com/coins/images/325/large/Tether.png", chain: "https://assets.relay.link/icons/currencies/bnb.png" },
   { name: "ETH on Ethereum", logo: "https://assets.relay.link/icons/currencies/eth.png", chain: "https://assets.relay.link/icons/1/light.png" },
   { name: "SOL on Solana", logo: "https://assets.relay.link/icons/currencies/sol.png", chain: "https://assets.relay.link/icons/792703809/light.png" },
+  { name: "TRX on Tron", logo: "https://assets.relay.link/icons/728126428/light.png", chain: "https://assets.relay.link/icons/728126428/light.png" },
+  { name: "TON on TON", logo: "https://assets.relay.link/icons/currencies/ton.png", chain: "https://assets.relay.link/icons/currencies/ton.png" },
 ];
 
 export function BridgeDoor({ bridgeUrl }: { bridgeUrl: string }) {
@@ -25,6 +27,8 @@ export function BridgeDoor({ bridgeUrl }: { bridgeUrl: string }) {
   const b = useRef<HTMLDivElement>(null);
   const c = useRef<HTMLDivElement>(null);
   const d = useRef<HTMLDivElement>(null);
+  const e = useRef<HTMLDivElement>(null);
+  const f = useRef<HTMLDivElement>(null);
   const [play, setPlay] = useState(0);
   const beam = {
     containerRef: container,
@@ -44,8 +48,8 @@ export function BridgeDoor({ bridgeUrl }: { bridgeUrl: string }) {
       <div className="space-y-6">
         <ol className="space-y-4 text-base text-body">
           {[
-            "Pick what you hold: USDC, USDT, ETH, BNB or SOL, on the chain it’s on.",
-            "Sign once in your own wallet. The bridge swaps it on the way.",
+            "Pick what you hold, on any of ten chains: Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron or TON.",
+            "Sign in your own wallet, or send from an exchange to a deposit address. The bridge swaps it on the way.",
             "QIE lands in your Todoku wallet, ready to pay a bill.",
           ].map((line, i) => (
             <li key={line} className="flex gap-3">
@@ -68,25 +72,30 @@ export function BridgeDoor({ bridgeUrl }: { bridgeUrl: string }) {
         ref={container}
         onPointerEnter={() => setPlay((n) => n + 1)}
         role="img"
-        aria-label="USDC, USDT, ETH and SOL from Base, BNB Chain, Ethereum and Solana stream into one QIE in your wallet."
+        aria-label="USDC, USDT, ETH, SOL, TRX and TON from Base, BNB Chain, Ethereum, Solana, Tron and TON stream into one QIE in your wallet, and go back out the same way."
         className="relative flex items-center justify-between rounded-[32px] border border-border bg-card px-6 py-10 shadow-[0_24px_60px_-36px_rgb(22_22_23/0.4)] sm:px-12"
       >
-        <div className="z-10 flex flex-col gap-5">
+        <div className="z-10 flex flex-col gap-4">
           <Source source={SOURCES[0]} nodeRef={a} />
           <Source source={SOURCES[1]} nodeRef={b} />
           <Source source={SOURCES[2]} nodeRef={c} />
           <Source source={SOURCES[3]} nodeRef={d} />
+          <Source source={SOURCES[4]} nodeRef={e} />
+          <Source source={SOURCES[5]} nodeRef={f} />
         </div>
         <div className="z-10 flex flex-col items-center gap-2">
           <div ref={target} className="grid size-20 place-items-center rounded-full bg-ink shadow-[0_16px_40px_-16px_rgb(255_106_51/0.7)] sm:size-24">
             <img src="/logos/qie-mark.png" alt="" width={64} height={64} className="size-12 rounded-full bg-white p-1 sm:size-14" />
           </div>
           <span className="text-sm font-semibold">QIE in your wallet</span>
+          <span className="max-w-[9rem] text-center text-xs text-muted-foreground">and back out to any of them</span>
         </div>
-        <AnimatedBeam {...beam} fromRef={a} curvature={-40} delay={0} />
-        <AnimatedBeam {...beam} fromRef={b} curvature={-14} delay={0.35} />
-        <AnimatedBeam {...beam} fromRef={c} curvature={14} delay={0.7} />
-        <AnimatedBeam {...beam} fromRef={d} curvature={40} delay={1.05} />
+        <AnimatedBeam {...beam} fromRef={a} curvature={-50} delay={0} />
+        <AnimatedBeam {...beam} fromRef={b} curvature={-30} delay={0.25} />
+        <AnimatedBeam {...beam} fromRef={c} curvature={-10} delay={0.5} />
+        <AnimatedBeam {...beam} fromRef={d} curvature={10} delay={0.75} />
+        <AnimatedBeam {...beam} fromRef={e} curvature={30} delay={1} />
+        <AnimatedBeam {...beam} fromRef={f} curvature={50} delay={1.25} />
       </div>
     </div>
   );

@@ -1,11 +1,12 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- local logos */
-import { Check, GraduationCap, Pause, Play, RotateCcw, ShieldCheck, Smartphone, Tv, Wifi, Zap } from "lucide-react";
+import { ArrowLeftRight, Check, GraduationCap, Pause, Play, RotateCcw, ShieldCheck, Smartphone, Tv, Wifi, Zap } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { BRIDGE_URL } from "@/lib/bridge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,9 +18,11 @@ import { cn } from "@/lib/utils";
  */
 
 export type ShowcaseKind = "airtime" | "data" | "electricity" | "tv" | "exam";
+/** The bills, and Todoku's other product: a coin from another chain bridged into QIE. */
+export type ShowcaseTile = ShowcaseKind | "bridge";
 
 export interface ShowcaseItem {
-  kind: ShowcaseKind;
+  kind: ShowcaseTile;
   logo: string | null;
   /** "₦1,000 MTN airtime". */
   title: string;
@@ -31,12 +34,27 @@ export interface ShowcaseItem {
   qie: string | null;
 }
 
-const TILES: { kind: ShowcaseKind; label: string; icon: typeof Zap; logos: string[] }[] = [
+const CHAIN_LOGOS = ["https://assets.relay.link/icons/8453/light.png", "https://assets.relay.link/icons/792703809/light.png", "https://assets.relay.link/icons/currencies/ton.png"];
+
+/** A transfer the bridge does every day, as the strip shows it: USDC on Base in, native QIE out. */
+export const BRIDGE_ITEM: ShowcaseItem = {
+  kind: "bridge",
+  logo: "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png",
+  title: "25 USDC on Base → QIE",
+  outcome: null,
+  took: "",
+  qie: null,
+};
+
+const logoSrc = (logo: string) => (logo.startsWith("http") ? logo : `/logos/${logo}`);
+
+const TILES: { kind: ShowcaseTile; label: string; icon: typeof Zap; logos: string[] }[] = [
   { kind: "airtime", label: "Airtime", icon: Smartphone, logos: ["mtn.png", "airtel.png", "glo.png"] },
   { kind: "data", label: "Data", icon: Wifi, logos: ["airtel.png", "mtn.png", "9mobile.png"] },
   { kind: "electricity", label: "Power", icon: Zap, logos: ["disco/ikedc.png", "disco/ekedc.png", "disco/aedc.png"] },
   { kind: "tv", label: "TV", icon: Tv, logos: ["dstv.png", "gotv.png", "startimes.png"] },
   { kind: "exam", label: "Exam PINs", icon: GraduationCap, logos: ["waec.png", "jamb.png"] },
+  { kind: "bridge", label: "Bridge", icon: ArrowLeftRight, logos: CHAIN_LOGOS },
 ];
 
 /** Each bill takes about 3.4 s: paid, held, then its outcome. */
@@ -70,7 +88,7 @@ export function HeroShowcase({ items }: { items: ShowcaseItem[] }) {
   const shown = running ? step : 2;
   const done = played >= ROUNDS * items.length;
 
-  const show = (kind: ShowcaseKind) => {
+  const show = (kind: ShowcaseTile) => {
     const i = items.findIndex((x) => x.kind === kind);
     if (i < 0) return;
     setTurn(i);
@@ -82,14 +100,14 @@ export function HeroShowcase({ items }: { items: ShowcaseItem[] }) {
   return (
     <div data-ui className="flex w-full flex-col gap-3 text-left">
       {/* What you can pay */}
-      <ul className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+      <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2.5">
         {TILES.map((tile) => {
           const active = item?.kind === tile.kind;
           const Icon = tile.icon;
           return (
             <li key={tile.kind}>
               <Link
-                href={`/app/pay/${tile.kind}`}
+                href={tile.kind === "bridge" ? `${BRIDGE_URL}/app` : `/app/pay/${tile.kind}`}
                 onMouseEnter={() => show(tile.kind)}
                 onFocus={() => show(tile.kind)}
                 className={cn(
@@ -122,7 +140,7 @@ export function HeroShowcase({ items }: { items: ShowcaseItem[] }) {
                   {tile.logos.map((logo) => (
                     <img
                       key={logo}
-                      src={`/logos/${logo}`}
+                      src={logoSrc(logo)}
                       alt=""
                       width={20}
                       height={20}
@@ -151,21 +169,42 @@ export function HeroShowcase({ items }: { items: ShowcaseItem[] }) {
             >
               <div className="flex min-w-0 items-center gap-3 sm:w-[15rem]">
                 {item.logo ? (
-                  <img src={`/logos/${item.logo}`} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full bg-white object-contain" />
+                  <img src={logoSrc(item.logo)} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full bg-white object-contain" />
                 ) : null}
                 <div className="min-w-0">
                   <p className="amount truncate text-[15px] font-semibold text-[#f6efe6]">{item.title}</p>
-                  <p className="truncate text-[13px] text-[#d9cfc5]">{item.outcome ? "Just finished on QIE" : "Priced at today’s rate"}</p>
+                  <p className="truncate text-[13px] text-[#d9cfc5]">
+                    {item.kind === "bridge" ? "Todoku Bridge · ten chains, both ways" : item.outcome ? "Just finished on QIE" : "Priced at today’s rate"}
+                  </p>
                 </div>
               </div>
 
-              <ol aria-label="Where the money is" className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-2 text-[13px] font-semibold sm:flex-nowrap">
-                <Stage on={shown >= 0} done={shown > 0} label={item.qie ? `Pay ${item.qie}` : "Paid in QIE"} />
-                <Rail on={shown > 0} />
-                <Stage on={shown >= 1} done={shown > 1} label="Held on QIE" icon={<ShieldCheck className="size-3" />} />
-                <Rail on={shown > 1} tone={item.outcome === "refunded" ? "refund" : "ok"} />
-                <Outcome on={shown >= 2} item={item} />
-              </ol>
+              {item.kind === "bridge" ? (
+                <ol aria-label="Where the coins are" className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-2 text-[13px] font-semibold sm:flex-nowrap">
+                  <Stage on={shown >= 0} done={shown > 0} label="Sent on Base" />
+                  <Rail on={shown > 0} />
+                  <Stage on={shown >= 1} done={shown > 1} label="Released by QIE Bridge" icon={<ArrowLeftRight className="size-3" />} />
+                  <Rail on={shown > 1} />
+                  <li className="shrink-0">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold transition-[opacity,background-color,color] duration-300",
+                        shown >= 2 ? "bg-[#dbe9d4] text-[#1e6b45]" : "bg-white/10 text-[#d9cfc5] opacity-70",
+                      )}
+                    >
+                      <Check className="size-3" /> QIE in your wallet
+                    </span>
+                  </li>
+                </ol>
+              ) : (
+                <ol aria-label="Where the money is" className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-2 text-[13px] font-semibold sm:flex-nowrap">
+                  <Stage on={shown >= 0} done={shown > 0} label={item.qie ? `Pay ${item.qie}` : "Paid in QIE"} />
+                  <Rail on={shown > 0} />
+                  <Stage on={shown >= 1} done={shown > 1} label="Held on QIE" icon={<ShieldCheck className="size-3" />} />
+                  <Rail on={shown > 1} tone={item.outcome === "refunded" ? "refund" : "ok"} />
+                  <Outcome on={shown >= 2} item={item} />
+                </ol>
+              )}
             </motion.div>
           </AnimatePresence>
           {!reduce && items.length > 0 ? (

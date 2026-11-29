@@ -7,7 +7,7 @@ import { BridgeDoor } from "@/components/landing/bridge-door";
 import { Anywhere } from "@/components/landing/anywhere";
 import { Head, Section } from "@/components/landing/frame";
 import { Hero, HeroStatsFallback, heroStats } from "@/components/landing/hero";
-import { HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components/landing/hero-showcase";
+import { BRIDGE_ITEM, HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components/landing/hero-showcase";
 import { Moments } from "@/components/landing/moments";
 import { PayWindow } from "@/components/landing/pay-window";
 import { WaysTabs } from "@/components/landing/ways-tabs";
@@ -109,7 +109,7 @@ async function LiveShowcase() {
         if (!s) return [];
         return [{ kind: s.kind, logo: s.logo, title: `${formatNaira(naira)} ${s.name} ${KIND_WORD[s.kind]}`, outcome: null, took: "", qie: qieText(naira, perQie) }];
       });
-  return <HeroShowcase items={items} />;
+  return <HeroShowcase items={[...items, BRIDGE_ITEM]} />;
 }
 
 async function LivePayWindow() {
@@ -155,7 +155,7 @@ export default function Landing() {
           </Suspense>
         }
         showcase={
-          <Suspense fallback={<HeroShowcase items={[]} />}>
+          <Suspense fallback={<HeroShowcase items={[BRIDGE_ITEM]} />}>
             <LiveShowcase />
           </Suspense>
         }
@@ -177,18 +177,20 @@ export default function Landing() {
         </Suspense>
       </Section>
 
+<Section id="bridge" ground="surface" phoneScreens={2}>
+        <Head title="Bridge to QIE from ten chains, and back.">
+          <p>Todoku Bridge takes the coins you already hold on Ethereum, Base, BNB Chain, Solana, Tron, TON and four more, and sends QIE to your wallet. Or takes it back out. No account, no fee from us.</p>
+        </Head>
+        <BridgeDoor bridgeUrl={bridgeLink({ to: "QIE" })} />
+      </Section>
+
       <How />
       <Suspense fallback={<RecordSection numbers={null} outcomes={null} now={0} />}>
         <LiveRecord />
       </Suspense>
       <AiApps />
 
-      <Section id="bridge" ground="surface" phoneScreens={2}>
-        <Head title="Bridge to QIE from ten chains, and back.">
-          <p>Todoku Bridge takes the coins you already hold on Ethereum, Base, BNB Chain, Solana, Tron, TON and four more, and sends QIE to your wallet. Or takes it back out. No account, no fee from us.</p>
-        </Head>
-        <BridgeDoor bridgeUrl={bridgeLink({ to: "QIE" })} />
-      </Section>
+
 
       <Section id="more" phoneScreens={3}>
         <Head title="More ways to pay with QIE.">
