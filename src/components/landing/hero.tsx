@@ -74,8 +74,10 @@ export function Hero({ badge, showcase, shelf }: { badge: ReactNode; showcase: R
       showcase={showcase}
       shelf={shelf}
       navItems={LINKS}
-      signUp={{ label: "Pay a bill", href: "/app" }}
-      primaryAction={{ label: "Pay a bill", href: "/app" }}
+      // S3: a stranger's first click gets a real bill delivered free (passkey account, no QIE); holders open the app.
+      signUp={{ label: "Open the app", href: "/app" }}
+      primaryAction={{ label: "Try it free", href: "/app/try" }}
+      secondaryAction={{ label: "Open the app", href: "/app" }}
       locale="en-NG"
       fonts={{
         sans: "var(--font-funnel-display), ui-sans-serif, system-ui, sans-serif",

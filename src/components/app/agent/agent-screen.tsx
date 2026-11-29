@@ -61,12 +61,17 @@ export function AgentScreen() {
     <div data-wide className={cn("space-y-5 pb-4", !wide && "mx-auto w-full max-w-2xl")}>
       <header className="pt-2">
         <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Sell for others</h1>
-        <p className="text-sm text-muted-foreground">Airtime, data, power and TV for your customers, at the agent price.</p>
+        <p className="text-sm text-muted-foreground">
+          Airtime, data, power and TV for your customers, at the agent price.{" "}
+          <Link href="/shops" className="font-semibold text-foreground underline-offset-4 hover:underline">
+            See every shop
+          </Link>
+        </p>
       </header>
 
       {status !== "connected" ? (
         <section className="space-y-3 rounded-[28px] bg-butter p-5">
-          <p className="font-semibold">Connect to open your shop</p>
+          <p className="font-semibold">Sign in to open your shop</p>
           <p className="text-sm text-muted-foreground">Agents sell to customers who pay cash, and keep part of what Todoku earns.</p>
           <Button onClick={open}>Sign in</Button>
         </section>

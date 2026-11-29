@@ -633,3 +633,14 @@ export async function setAgentStatus(wallet: string, status: "active" | "suspend
     .returning({ wallet: agents.wallet });
   return updated.length > 0;
 }
+
+/** Every active shop, newest first, for the public directory (`/shops`): name, area and storefront handle only. */
+export async function shopDirectory(): Promise<{ handle: string; shopName: string; area: string; since: string }[]> {
+  const rows = await db()
+    .select({ handle: agents.handle, shopName: agents.shopName, area: agents.area, createdAt: agents.createdAt })
+    .from(agents)
+    .where(eq(agents.status, "active"))
+    .orderBy(desc(agents.createdAt))
+    .limit(200);
+  return rows.map((r) => ({ handle: r.handle, shopName: r.shopName, area: r.area, since: r.createdAt.toISOString() }));
+}

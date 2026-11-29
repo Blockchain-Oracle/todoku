@@ -15,6 +15,7 @@ import { dropsQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
 import { useConnectSheet } from "../connect-sheet";
+import { GiftsTabs } from "../gifts-tabs";
 import { SignInCard } from "../sign-in-card";
 import { NETWORK_LOGO, dropWhat, endsIn } from "./drop-parts";
 import { LoadError } from "../load-error";
@@ -37,9 +38,10 @@ export function DropsScreen() {
 
   return (
     <div className="space-y-5 pb-6 pt-1">
+      <GiftsTabs active="gifts" />
       <header className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Drops</h1>
+          <h1 className="font-display text-[2.1rem] font-semibold leading-none tracking-[-0.045em]">Group gifts</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">Airtime or data for a group, claimed with a signature.</p>
         </div>
         <Button asChild>

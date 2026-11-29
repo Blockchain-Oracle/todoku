@@ -98,7 +98,7 @@ function isFocused(pathname: string) {
 
 /** Public share pages (`/p`, `/r`, `/a`, `/d`) show public facts only: no app frame (rule 9). */
 function isPublic(pathname: string) {
-  return /^\/(p|r|a|d)\//.test(pathname);
+  return /^\/(p|r|a|d)\//.test(pathname) || pathname === "/shops";
 }
 
 const ShellContext = createContext<{ openReceive: () => void } | null>(null);

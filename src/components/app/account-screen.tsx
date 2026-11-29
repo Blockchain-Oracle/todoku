@@ -1,9 +1,10 @@
 "use client";
 
-import { BadgeCheck, BookOpen, ChevronRight, ExternalLink, Gauge, Gem, Laptop, LogOut, Moon, ShieldCheck, Sun, Wrench } from "lucide-react";
+import { BadgeCheck, BookOpen, ChevronRight, ExternalLink, Gauge, Gem, KeyRound, Laptop, LogOut, Moon, ShieldCheck, Sun, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { useSyncExternalStore } from "react";
+import { useExportWallet, useWallets } from "@privy-io/react-auth";
+import { useState, useSyncExternalStore } from "react";
 
 import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
@@ -81,6 +82,10 @@ function HelpCard() {
 function WalletCard({ address, walletName }: { address: `0x${string}`; walletName: string }) {
   const { signOut } = useWalletSession();
   const { data } = useIdentity(address);
+  // A passkey account's wallet was made by Todoku's sign-in (Privy): its key can be exported, it's the person's own.
+  const { wallets } = useWallets();
+  const { exportWallet } = useExportWallet();
+  const embedded = wallets.some((w) => w.walletClientType === "privy" && w.address.toLowerCase() === address.toLowerCase());
   return (
     <section className="rounded-3xl bg-wash p-5">
       <div className="flex items-center gap-3">
@@ -108,11 +113,58 @@ function WalletCard({ address, walletName }: { address: `0x${string}`; walletNam
             View on explorer <ExternalLink className="size-3.5" />
           </a>
         </Button>
+        {embedded ? (
+          <Button variant="outline" size="sm" onClick={() => void exportWallet()}>
+            <KeyRound className="size-3.5" /> Export key
+          </Button>
+        ) : null}
         <Button variant="ghost" size="sm" onClick={() => void signOut()}>
           <LogOut className="size-3.5" /> Sign out
         </Button>
       </div>
+      <DeleteMyData />
     </section>
+  );
+}
+
+/** Delete my data: saved numbers, Telegram, reminders and AI-app connections go; orders stay as anonymised records. */
+function DeleteMyData() {
+  const { signOut } = useWalletSession();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  if (done) return <p className="mt-4 text-sm text-muted-foreground">Deleted. You’re signed out.</p>;
+  return (
+    <div className="mt-4 border-t border-border pt-4">
+      {confirm ? (
+        <div role="alertdialog" aria-label="Delete my data" className="space-y-2 rounded-2xl bg-danger-surface p-3 text-sm text-destructive">
+          <p>Delete your saved numbers, Telegram link, reminders and AI-app connections? Orders stay as records. This can’t be undone.</p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="destructive"
+              loading={busy}
+              onClick={async () => {
+                setBusy(true);
+                await fetch("/api/account/delete", { method: "POST" }).catch(() => undefined);
+                await signOut();
+                setBusy(false);
+                setDone(true);
+              }}
+            >
+              Delete
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setConfirm(true)} className="text-sm font-semibold text-destructive underline-offset-4 hover:underline">
+          Delete my data
+        </button>
+      )}
+    </div>
   );
 }
 
