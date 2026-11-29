@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { getAddress, isAddress } from "viem";
 import { z } from "zod";
 
+import { isVmAddress, vmOf } from "@/engine/vm";
 import { quoteRoutes } from "@/server/quote";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
@@ -19,7 +20,10 @@ const body = z.object({
   to: token,
   amount: z.string().regex(/^\d{1,40}$/),
   user: z.string().refine((v) => isAddress(v)).optional(),
-  recipient: z.string().refine((v) => isAddress(v)).optional(),
+  /** Someone else (or, on a Solana/Tron/TON destination, the address there): checked against that chain's VM below. */
+  recipient: z.string().max(80).optional(),
+  /** The sending wallet on a Solana, Tron or TON source. */
+  origin: z.string().max(80).optional(),
   slippageBps: z.number().int().min(10).max(200).nullable().default(null),
 });
 
@@ -37,7 +41,17 @@ export async function POST(request: Request): Promise<Response> {
   if (!limited.ok) return json({ error: "Too many quotes, try again in a moment" }, { status: 429, headers: { "retry-after": String(limited.retryAfterSeconds) } });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "Bad quote request" }, { status: 400 });
-  const input = { ...parsed.data, user: parsed.data.user ? getAddress(parsed.data.user) : undefined, recipient: parsed.data.recipient ? getAddress(parsed.data.recipient) : undefined };
+  const b = parsed.data;
+  const toVm = vmOf(b.to.chainId);
+  const fromVm = vmOf(b.from.chainId);
+  if (b.recipient && !isVmAddress(toVm, b.recipient)) return json({ error: "That address isn't on the chain you're sending to" }, { status: 400 });
+  if (b.origin && (fromVm === "evm" || !isVmAddress(fromVm, b.origin))) return json({ error: "Bad sending wallet" }, { status: 400 });
+  const input = {
+    ...b,
+    user: b.user ? getAddress(b.user) : undefined,
+    recipient: b.recipient ? (toVm === "evm" ? getAddress(b.recipient) : b.recipient.trim()) : undefined,
+    origin: b.origin?.trim(),
+  };
   try {
     return json(await quoteRoutes(input, AbortSignal.timeout(15_000), clientIp(request)));
   } catch (error) {

@@ -61,7 +61,7 @@ export function dexBands(impactPct: number, input: { from: Token; amount: bigint
 /** An ERC-20 approve before QIEDEX's router takes a token. */
 const APPROVE_GAS = 46_000n;
 
-export async function quoteLocal(input: { from: Token; to: Token; amount: bigint; user?: Address; recipient?: Address; slippageBps: number | null; ip: string | null }, signal: AbortSignal): Promise<QuoteResult> {
+export async function quoteLocal(input: { from: Token; to: Token; amount: bigint; user?: Address; recipient?: string; slippageBps: number | null; ip: string | null }, signal: AbortSignal): Promise<QuoteResult> {
   const { from, to, amount } = input;
   const blocked = localBlock(from, to);
   const plain = planFor(from, to);

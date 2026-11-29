@@ -13,6 +13,7 @@ import { qieBridgeV1Abi } from "@/engine/lanes";
 import { type BridgeAction, ETH_USDT, FAR, laneOfPlan, type PlanLeg, QIE_SIDE, qusdcBridgeAbi, qusdVaultAbi, stableBridgeAbi, WUSDC_QIE } from "@/engine/pairs";
 import type { RouterStep } from "@/engine/routers/types";
 import { isNative, type Token } from "@/engine/tokens";
+import { vmOf } from "@/engine/vm";
 import { readClient } from "@/features/balances/clients";
 import { wagmiConfig } from "@/features/wallets/config";
 import { formatAmount } from "@/lib/format";
@@ -23,7 +24,8 @@ import { api, type ServerTransfer } from "./api";
 import { coverSteps } from "@/engine/cover";
 
 import { coverNeed, ensureGas, gasNeeded } from "./gas";
-import { permitDeposit, signAndPost } from "./relay-steps";
+import { depositSeen, permitDeposit, signAndPost } from "./relay-steps";
+import { sendSolana, sendTon, sendTron, type SolanaWallet, type TronWallet } from "./vm-steps";
 import type { StepView } from "./use-runner";
 
 /**
@@ -106,6 +108,9 @@ export interface PlanHooks {
   ensureChain: (chainId: number) => Promise<void>;
   setTransfer: (t: ServerTransfer) => void;
   slippageBps: number | null;
+  /** The other wallets a Solana or Tron first leg signs with (TON goes through TON Connect). */
+  solanaWallet?: SolanaWallet;
+  tronWallet?: TronWallet;
 }
 
 export interface PlanRun {
@@ -127,6 +132,8 @@ export interface PlanRun {
   gas: GasLine[] | null;
   /** Someone else gets what lands (a final Relay leg pays them, or a final send leg forwards it). */
   recipient: Address | null;
+  /** The sending wallet when the first leg leaves Solana, Tron or TON. */
+  origin?: string;
 }
 
 
@@ -286,12 +293,12 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             const keep = isNative(leg.from) ? (await readClient(leg.from.chainId).getGasPrice()) * 400_000n : 0n;
             const spend = lesser(carry, held > keep ? held - keep : 0n);
             if (spend <= 0n) throw new Error(`No ${leg.from.symbol} from this transfer is in your wallet on ${chainName(leg.from.chainId)}`);
-            const quote = await api.relayQuote({ from: leg.from, to: leg.to, amount: spend.toString(), user: h.user, recipient: leg.toRecipient ? run.recipient : null, slippageBps: h.slippageBps });
+            const quote = await api.relayQuote({ from: leg.from, to: leg.to, amount: spend.toString(), user: h.user, origin: i === 0 ? run.origin : undefined, recipient: leg.toRecipient ? run.recipient : null, slippageBps: h.slippageBps });
             steps = quote.steps;
             requestId = quote.requestId;
             expect = quote.amountOut ? BigInt(quote.amountOut) : 1n;
           }
-          if (!isNative(leg.from) && steps.some((st) => st.tx)) {
+          if (!isNative(leg.from) && steps.some((st) => st.tx) && vmOf(leg.from.chainId) === "evm") {
             // A first leg spends what the person holds (the fee cover is proved by that holding); a later leg spends
             // what the bridge leg brought (proved by that leg). A gasless permit needs neither.
             if (i === 0) await gasFor(leg.from.chainId, leg.from.address, sign);
@@ -299,6 +306,25 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
           }
           before = await balanceOf(lands, owner);
           h.patch(sign, { state: "active", startedAt: Date.now() });
+          // Solana, Tron or TON: that chain's wallet sends it; Relay's record of the deposit is this leg's tx.
+          const vmSteps = steps.filter((st) => st.svm || st.tvm || st.ton);
+          for (const [n, st] of vmSteps.entries()) {
+            if (!run.origin) throw new Error("Connect the wallet you're sending from");
+            h.patch(sign, { state: "active", note: vmSteps.length > 1 ? `Signature ${n + 1} of ${vmSteps.length}` : undefined, startedAt: Date.now() });
+            if (st.svm) {
+              if (!h.solanaWallet) throw new Error("Connect your Solana wallet");
+              await sendSolana(st, run.origin, h.solanaWallet);
+            } else if (st.tvm) {
+              if (!h.tronWallet) throw new Error("Connect your Tron wallet");
+              await sendTron(st, run.origin, h.tronWallet);
+            } else await sendTon(st);
+            if (n === vmSteps.length - 1) {
+              if (!requestId) throw new Error("Relay gave this leg no request to follow");
+              h.patch(sign, { state: "progress", note: "Waiting for Relay to see it", startedAt: Date.now() });
+              tx = (await depositSeen(requestId)) as Hash;
+              saveMemo(run.id, i, { tx, before: before.toString(), expect: expect.toString(), requestId });
+            }
+          }
           const signSteps = steps.filter((st) => st.sign);
           const txSteps = steps.filter((st) => st.tx);
           for (const st of signSteps) {

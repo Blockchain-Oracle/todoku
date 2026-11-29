@@ -8,6 +8,7 @@ import { QIE_CHAIN_ID } from "@/config/qie";
 import { chainById } from "@/engine/chains";
 import type { Condition, GasLine } from "@/engine/graph";
 import { isNative, NATIVE, QIE_FAMILY, type Token } from "@/engine/tokens";
+import { vmOf } from "@/engine/vm";
 import { publicClient } from "@/server/chain/clients";
 import { coverGate, evaluateStepDrip, gasNeed } from "@/server/drip/policy";
 import { feeText, maxText } from "@/engine/amounts";
@@ -78,6 +79,11 @@ export async function gasPlan(steps: SignStep[], ctx: { user?: Address; ip: stri
   const conditions: Condition[] = [];
   for (const step of byChain(steps)) {
     const chain = chainById(step.chainId);
+    // Solana, Tron and TON: the fee is read from that wallet at signing (and covered there, R4 fee cover).
+    if (vmOf(step.chainId) !== "evm") {
+      lines.push({ chainId: step.chainId, symbol: chain.native.symbol, how: step.nativeIn !== undefined ? "keeps" : "held", need: "0", usd: null, have: null });
+      continue;
+    }
     const { wei: need, price } = await gasNeed(step.chainId, step.units);
     const line: GasLine = { chainId: step.chainId, symbol: chain.native.symbol, how: "held", need: need.toString(), usd: price === null ? null : Number(formatEther(need)) * price, have: null };
     lines.push(line);

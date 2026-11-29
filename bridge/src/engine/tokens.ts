@@ -3,6 +3,7 @@ import { zeroAddress } from "viem";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 
 import { BSC_LANE, ETH_LANE } from "./lanes";
+import { isNonEvmNative } from "./vm";
 
 /** A token on a chain. Natives use the zero address (Relay's convention). */
 export interface Token {
@@ -24,8 +25,9 @@ export function tokenKey(t: Pick<Token, "chainId" | "address">): string {
   return `${t.chainId}:${t.address.toLowerCase()}`;
 }
 
+/** The chain's own coin: the zero address on EVM chains (Relay's convention), Relay's ids on Solana, Tron and TON. */
 export function isNative(t: Pick<Token, "address">): boolean {
-  return t.address.toLowerCase() === NATIVE;
+  return t.address.toLowerCase() === NATIVE || isNonEvmNative(t.address);
 }
 
 /**

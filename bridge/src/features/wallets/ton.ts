@@ -1,0 +1,62 @@
+"use client";
+
+import type { TonConnectUI } from "@tonconnect/ui-react";
+import { useSyncExternalStore } from "react";
+
+/**
+ * TON wallets through TON Connect (AppKit's TON adapter can't connect remotely: context/bridge/08 §3.5). Loaded on
+ * first use, or at start when this browser already has a TON session (TON Connect keeps it in localStorage), so the
+ * EVM-only path never downloads it.
+ */
+
+const SESSION_KEY = "ton-connect-storage_bridge-connection";
+
+let ui: Promise<TonConnectUI> | null = null;
+let address: string | null = null;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+/** The friendly, non-bounceable form ("UQ…") that wallets show and Relay takes. */
+async function friendly(raw: string): Promise<string> {
+  const { Address } = await import("@ton/core");
+  return Address.parse(raw).toString({ bounceable: false, urlSafe: true });
+}
+
+export function tonConnect(): Promise<TonConnectUI> {
+  ui ??= import("@tonconnect/ui-react").then(({ TonConnectUI }) => {
+    const instance = new TonConnectUI({ manifestUrl: `${window.location.origin}/tonconnect-manifest.json` });
+    instance.onStatusChange(async (wallet) => {
+      address = wallet?.account.address ? await friendly(wallet.account.address) : null;
+      emit();
+    });
+    return instance;
+  });
+  return ui;
+}
+
+/** Open TON Connect's wallet list. */
+export async function connectTon(): Promise<void> {
+  const instance = await tonConnect();
+  if (!instance.connected) await instance.openModal();
+}
+
+export async function disconnectTon(): Promise<void> {
+  if (!ui) return;
+  await (await ui).disconnect();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  // A session from an earlier visit: restore it now (TON Connect reconnects on its own once loaded).
+  if (!ui && typeof window !== "undefined" && window.localStorage.getItem(SESSION_KEY)) void tonConnect();
+  return () => listeners.delete(listener);
+}
+
+/** The connected TON wallet's address, or null. */
+export function useTonAddress(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => address,
+    () => null,
+  );
+}

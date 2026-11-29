@@ -23,7 +23,9 @@ export const COPY = {
   dexTooLarge: (pct: string) => `Too large for QIEDEX's pool: about ${pct}% would go to price`,
   samePair: "Pick two different tokens",
   minimumWhy: "Relay's fees and the gas for the next step come out of it.",
-  pickerEmpty: (q: string) => `No token matches “${q}”. Todoku moves tokens on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche and QIE.`,
+  twoWallets: (vm: string) => `Your ${vm} wallet sends it; your EVM wallet receives it on BNB Chain and signs QIE's release.`,
+  destWallet: (vm: string) => `It lands in your ${vm} wallet: connect it so Relay pays that address.`,
+  pickerEmpty: (q: string) => `No token matches “${q}”. Todoku moves tokens on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron, TON and QIE.`,
   noPair: "No route between these two tokens",
 
   // Gas, per chain a person signs on (rule 2: answered before Review, never a dead end).

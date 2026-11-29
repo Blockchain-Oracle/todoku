@@ -12,6 +12,12 @@ export interface RouterSign {
   post: { endpoint: string; method: string; body: Record<string, unknown> };
 }
 
+export interface SvmInstruction {
+  programId: string;
+  keys: { pubkey: string; isSigner: boolean; isWritable: boolean }[];
+  data: string;
+}
+
 export interface RouterStep {
   id: string;
   kind: "transaction" | "signature";
@@ -19,6 +25,12 @@ export interface RouterStep {
   tx?: { to: `0x${string}`; data: `0x${string}`; value: string; gas?: string };
   /** A signature step: sign this, then post it (the person pays no gas). */
   sign?: RouterSign;
+  /** Solana: instructions to put in a v0 transaction (with these address lookup tables). */
+  svm?: { instructions: SvmInstruction[]; addressLookupTableAddresses: string[] };
+  /** Tron: a contract call to build on a full node, sign in the wallet and broadcast. */
+  tvm?: { type: string; parameter: { owner_address: string; contract_address: string; data: string; call_value?: number } };
+  /** TON: messages for TON Connect's sendTransaction. */
+  ton?: { messages: { to: string; value: string; body?: string; bounce?: boolean; mode?: number }[] };
   /** Relay's status endpoint for the step, when it has one. */
   check?: { endpoint: string; method: string };
 }

@@ -2,6 +2,8 @@ import { connection } from "next/server";
 import { getAddress, isAddress, isHash } from "viem";
 import { z } from "zod";
 
+import { vmOf } from "@/engine/vm";
+
 import { verifySourceTx } from "@/server/transfers/chain-reads";
 import { relayStatus } from "@/server/transfers/relay-status";
 import { getTransfer, insertTransfer, listForAddress, listRecent, publicTransfer } from "@/server/transfers/store";
@@ -16,7 +18,8 @@ const createBody = z.object({
   requestId: z.string().max(100).nullable(),
   quotedQie: z.string().regex(/^\d{1,40}$/),
   minQie: z.string().regex(/^\d{1,40}$/),
-  sourceTx: z.string().refine((v) => isHash(v)),
+  /** A 0x hash on EVM chains; a Solana signature, Tron txid or TON hash on those (as Relay recorded the deposit). */
+  sourceTx: z.string().min(16).max(128),
   deliver: z.enum(["qie", "wqie"]).default("qie"),
   recipient: z.string().refine(isAddress).nullable().optional(),
   /** Every route that isn't "anything → native QIE": the target token and the legs, in order. */
@@ -43,7 +46,11 @@ export async function POST(request: Request): Promise<Response> {
   // A wallet may replace the deposit (speed up, resubmit), so the hash it reported never lands. Relay's record of the
   // request names the deposit that did: accept that one when it is the user's.
   let sourceTx: string = b.sourceTx;
-  if (!(await verifySourceTx(b.from.chainId, sourceTx as `0x${string}`, user))) {
+  if (vmOf(b.from.chainId) !== "evm") {
+    // Solana, Tron or TON: Relay's own record of this request must name exactly this deposit.
+    const status = b.requestId ? await relayStatus(b.requestId).catch(() => null) : null;
+    if (!status?.inTx || status.inTx.toLowerCase() !== sourceTx.toLowerCase()) return Response.json({ error: "Relay hasn't seen that deposit yet" }, { status: 422 });
+  } else if (!isHash(sourceTx) || !(await verifySourceTx(b.from.chainId, sourceTx as `0x${string}`, user))) {
     const status = b.requestId ? await relayStatus(b.requestId).catch(() => null) : null;
     const seen = status?.inTx;
     if (!seen || !(await verifySourceTx(b.from.chainId, seen as `0x${string}`, user))) return Response.json({ error: "That transaction isn't yours or isn't on chain yet" }, { status: 422 });

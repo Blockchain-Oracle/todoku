@@ -62,3 +62,15 @@ export async function permitDeposit(requestId: string): Promise<Hash> {
   }
   throw new Error("Relay hasn't picked up your signature yet. Nothing has left your wallet; try again.");
 }
+
+/** After a Solana, Tron or TON send: the deposit as Relay recorded it (that hash is the transfer's source tx). */
+export async function depositSeen(requestId: string): Promise<string> {
+  const until = Date.now() + PERMIT_SEEN_MS;
+  while (Date.now() < until) {
+    const seen = await relaySeen(requestId);
+    if (seen.inTx) return seen.inTx;
+    if (seen.refunded) throw new Error("Relay sent it back on the chain it came from.");
+    await sleep(POLL_MS);
+  }
+  throw new Error("Relay hasn't seen your deposit yet. If your wallet sent it, it will show up: try again in a minute.");
+}

@@ -32,6 +32,10 @@ import { SettingsPopover } from "@/features/settings/settings-popover";
 import { SLIPPAGE_OPTIONS, useBridgeSettings } from "@/features/settings/use-settings";
 import { StatusPopover } from "@/features/status/status-popover";
 import { usePopularTokens } from "@/features/tokens/use-tokens";
+import { useVmHoldings } from "@/features/balances/use-vm-holdings";
+import { NON_EVM_TOKENS } from "@/engine/non-evm-tokens";
+import { SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID, vmOf } from "@/engine/vm";
+import { useConnectVm, useVmAccounts } from "@/features/wallets/use-vm-accounts";
 import { useWalletGuard } from "@/features/wallets/use-wallet-guard";
 
 import { adjustPick, type Notice } from "./adjust";
@@ -43,7 +47,9 @@ import { cn } from "@/lib/utils";
 /** Quote 300 ms after the last keystroke (Hashi's timing, context/bridge/05 §3.1). */
 const QUOTE_DEBOUNCE_MS = 300;
 const RESERVE = Number(formatUnits(QIE_GAS_RESERVE, 18));
-const PICKER_CHAINS = [QIE_CHAIN_ID, ...EVM_SOURCE_CHAINS.map((c) => c.id)];
+const PICKER_CHAINS = [QIE_CHAIN_ID, ...EVM_SOURCE_CHAINS.map((c) => c.id), SOLANA_CHAIN_ID, TRON_CHAIN_ID, TON_CHAIN_ID];
+/** What Max keeps back on a Solana, Tron or TON coin for that chain's fee (TRX pays energy for a contract call). */
+const NON_EVM_KEEP: Record<number, number> = { [SOLANA_CHAIN_ID]: 0.005, [TRON_CHAIN_ID]: 20, [TON_CHAIN_ID]: 0.1 };
 const QIE_NATIVE = QIE_SIDE[0];
 
 /** A token amount as typed text: no exponent, at most 8 decimals (and never more than the token has). */
@@ -102,9 +108,16 @@ export default function CardInner() {
   const popular = usePopularTokens();
   const tokens = useMemo(() => {
     const seen = new Set(QIE_SIDE.map(tokenKey));
-    return [...QIE_SIDE, ...(popular.data ?? []).filter((t) => t.chainId !== QIE_CHAIN_ID && !seen.has(tokenKey(t)))];
+    return [...QIE_SIDE, ...NON_EVM_TOKENS, ...(popular.data ?? []).filter((t) => t.chainId !== QIE_CHAIN_ID && !seen.has(tokenKey(t)))];
   }, [popular.data]);
-  const { holdings, loading, known } = useEvmHoldings(address, tokens);
+  const evmHeld = useEvmHoldings(address, tokens);
+  // Every wallet the person connected: Solana, Tron and TON holdings rank with the EVM ones by USD.
+  const accounts = useVmAccounts();
+  const connectVm = useConnectVm();
+  const vmHeld = useVmHoldings(accounts);
+  const holdings = useMemo(() => [...evmHeld.holdings, ...vmHeld.holdings].sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0)), [evmHeld.holdings, vmHeld.holdings]);
+  const loading = evmHeld.loading || vmHeld.loading;
+  const known = useCallback((t: Token) => (vmOf(t.chainId) === "evm" ? evmHeld.known(t) : vmHeld.known(t)), [evmHeld, vmHeld]);
   const settings = useBridgeSettings(address);
   const runner = useRunner();
   const activity = useActivity(address);
@@ -195,8 +208,15 @@ export default function CardInner() {
   const payee = settings.recipient.status === "ok" ? { address: settings.recipient.address, name: settings.recipient.name } : null;
   // The lane engine sends to someone after it lands (no quote change); every other pair prices the send itself.
   const laneQuote = to ? isLanePair(to, from) : false;
+  // A Solana/Tron/TON source sends from that wallet; a Solana/Tron/TON destination is paid to the wallet there.
+  const fromVm = from ? vmOf(from.chainId) : "evm";
+  const toVm = to ? vmOf(to.chainId) : "evm";
+  const origin = fromVm !== "evm" ? accounts[fromVm] : undefined;
+  const destAddress = toVm !== "evm" ? (accounts[toVm] ?? null) : null;
   const quote = useRoutes(
-    from && to && direction && settledRaw ? { from, to, amount: settledRaw, user: address, recipient: !laneQuote ? (payee?.address ?? null) : null, slippageBps: settings.slippageBps } : null,
+    from && to && direction && settledRaw
+      ? { from, to, amount: settledRaw, user: address, origin, recipient: toVm !== "evm" ? destAddress : !laneQuote ? (payee?.address ?? null) : null, slippageBps: settings.slippageBps }
+      : null,
   );
   const routes = useMemo(() => quote.data?.routes ?? [], [quote.data]);
   const unavailable = quote.data?.unavailable ?? [];
@@ -289,13 +309,15 @@ export default function CardInner() {
     minimum: minimum ? { amount: minimum, usd: usdEach !== null ? formatUsd(Number(minimum) * usdEach) : null } : null,
     unavailableRows: unavailable.length,
     notice: quote.data?.notices[0] ?? null,
+    source: { vm: fromVm, connected: fromVm === "evm" || Boolean(origin) },
+    dest: { vm: toVm, address: destAddress },
   });
 
   /** What a rung's button (or a notice's fix) does. */
   function run(act: Act) {
     switch (act.kind) {
       case "connect":
-        return void open({ view: "Connect", namespace: "eip155" });
+        return act.vm && act.vm !== "evm" ? connectVm(act.vm) : void open({ view: "Connect", namespace: "eip155" });
       case "review":
         return setReviewing(true);
       case "amount":
@@ -320,7 +342,13 @@ export default function CardInner() {
     // A native coin keeps this chain's network fee back: the route's own figure when there is one, else 2% (QIE: twice
     // its reserve), which is far above any of these chains' fees today.
     const line = route?.gas.find((g) => g.chainId === from.chainId);
-    const keep = !isNative(from) ? 0 : line ? Number(formatUnits(BigInt(line.need), from.decimals)) * 1.2 : Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0);
+    const keep = !isNative(from)
+      ? 0
+      : NON_EVM_KEEP[from.chainId] !== undefined
+        ? Math.max(holding.amount * 0.02, NON_EVM_KEEP[from.chainId])
+        : line && line.need !== "0"
+          ? Number(formatUnits(BigInt(line.need), from.decimals)) * 1.2
+          : Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0);
     setTyped(tokenText(Math.max(0, holding.amount - keep), from.decimals));
     setUsdMode(false);
     setMaxSet(true);
@@ -534,8 +562,10 @@ export default function CardInner() {
           }}
           onConfirm={(fresh: Route) => {
             setReviewing(false);
-            if (fresh.kind === "plan") runner.startPlan(fresh, from, to, amount, raw, settings.slippageBps, recipient);
-            else runner.start(fresh, from, amount, raw, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
+            // A Solana/Tron/TON destination is paid to the wallet there; otherwise to the recipient set in settings.
+            const payTo = toVm !== "evm" && destAddress ? { address: destAddress, name: null } : recipient;
+            if (fresh.kind === "plan") runner.startPlan(fresh, from, to, amount, raw, settings.slippageBps, payTo, origin);
+            else runner.start(fresh, from, amount, raw, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null, origin });
           }}
         />
       ) : null}

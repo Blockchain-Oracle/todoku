@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { type Address, BaseError, erc20Abi, formatUnits, type Hash, parseAbi, parseEther, UserRejectedRequestError } from "viem";
+import { useAppKitProvider } from "@reown/appkit/react";
 import { useConnection } from "wagmi";
 import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 
@@ -24,7 +25,8 @@ import { api, type ServerTransfer } from "./api";
 import { coverNeed, ensureGas, gasNeeded } from "./gas";
 import { type LocalTransfer, newTransferId, saveLocal } from "./local-store";
 import { amountText, PlanError, type PlanRun, planSteps, runPlan } from "./plan-exec";
-import { permitDeposit, relaySeen, signAndPost } from "./relay-steps";
+import { depositSeen, permitDeposit, relaySeen, signAndPost } from "./relay-steps";
+import { sendSolana, sendTon, sendTron, type SolanaWallet, type TronWallet } from "./vm-steps";
 
 /**
  * The step runner (fidelity flows §3.1): source signatures → Relay's fill → fee cover if needed → the user's release
@@ -157,6 +159,9 @@ type Ctx = { route: Route | null; local: LocalTransfer; meta: TransferMeta; quot
 
 export function useRunner() {
   const { address, chainId: walletChain, connector } = useConnection();
+  // The other wallets a Solana or Tron source signs with (TON goes through TON Connect).
+  const { walletProvider: solanaWallet } = useAppKitProvider<SolanaWallet>("solana");
+  const { walletProvider: tronWallet } = useAppKitProvider<TronWallet>("tron");
   const [steps, setSteps] = useState<StepView[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -240,6 +245,28 @@ export function useRunner() {
           if (local.doneSteps.includes(step.id)) continue;
           currentStep = step.id;
           patch(step.id, { state: "active", startedAt: Date.now() });
+          if (step.svm || step.tvm || step.ton) {
+            // Solana, Tron or TON: that chain's wallet sends it; Relay's record of the deposit is the source tx.
+            if (!local.origin) throw new Error("Connect the wallet you're sending from");
+            if (step.svm) {
+              if (!solanaWallet) throw new Error("Connect your Solana wallet");
+              await sendSolana(step, local.origin, solanaWallet);
+            } else if (step.tvm) {
+              if (!tronWallet) throw new Error("Connect your Tron wallet");
+              await sendTron(step, local.origin, tronWallet);
+            } else await sendTon(step);
+            if (step === route.steps.at(-1)) {
+              patch(step.id, { state: "progress", note: "Waiting for Relay to see it", startedAt: Date.now() });
+              if (!local.requestId) throw new Error("Relay gave this route no request to follow");
+              local.sourceTx = await depositSeen(local.requestId);
+              await saveLocal({ ...local, state: "started" });
+              patch(step.id, { tx: local.sourceTx, note: undefined });
+            }
+            local.doneSteps.push(step.id);
+            await saveLocal(local);
+            patch(step.id, { state: "done" });
+            continue;
+          }
           await ensureChain(step.chainId);
           if (step.sign) {
             // Gasless USDC: sign a message, Relay moves the USDC and pays the gas; its deposit is the source tx.
@@ -375,7 +402,7 @@ export function useRunner() {
     } finally {
       running.current = false;
     }
-  }, [address, connector, ensureChain, ensureRecorded, patch, waitFor]);
+  }, [address, connector, ensureChain, ensureRecorded, patch, waitFor, solanaWallet, tronWallet]);
 
   /** A plan route (every QIE bridge route but anything → native QIE): legs run in the user's wallet, read from chain. */
   const runPlanned = useCallback(async () => {
@@ -386,7 +413,7 @@ export function useRunner() {
     setError(null);
     const wallet = connector?.name ?? "your wallet";
     try {
-      const { arrived } = await runPlan(p, { user: address, wallet, patch, ensureChain, setTransfer, slippageBps: p.slippageBps });
+      const { arrived } = await runPlan(p, { user: address, wallet, patch, ensureChain, setTransfer, slippageBps: p.slippageBps, solanaWallet, tronWallet });
       setMeta((m) => (m ? { ...m, qie: arrived } : m));
       setPhase("done");
     } catch (e) {
@@ -398,16 +425,16 @@ export function useRunner() {
     } finally {
       running.current = false;
     }
-  }, [address, connector, ensureChain, patch]);
+  }, [address, connector, ensureChain, patch, solanaWallet, tronWallet]);
 
   const startPlan = useCallback(
-    (route: Route, from: Token, to: Token, text: string, rawAmount: bigint, slippageBps: number | null, recipient: { address: string; name: string | null } | null = null) => {
+    (route: Route, from: Token, to: Token, text: string, rawAmount: bigint, slippageBps: number | null, recipient: { address: string; name: string | null } | null = null, origin?: string) => {
       // The legs this route was priced on (QIE can leave on either lane; a recipient adds who's paid): never re-derived.
       const legs = route.plan ?? planFor(from, to);
       if (!address || !legs) return;
       const id = newTransferId();
       ctx.current = null;
-      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps, gas: route.gas, recipient: (recipient?.address as Address | undefined) ?? null };
+      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps, gas: route.gas, recipient: (recipient?.address as Address | undefined) ?? null, origin };
       setMeta({ id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: text, qie: route.qieOut, deliver: "qie", recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
       setTransfer(null);
       setSteps(planSteps(legs));
@@ -436,7 +463,7 @@ export function useRunner() {
 
   /** Start a new transfer for this route. */
   const start = useCallback(
-    (route: Route, from: Token, amountText: string, rawAmount: bigint, options: { deliver: "qie" | "wqie"; recipient: string | null; recipientName: string | null }) => {
+    (route: Route, from: Token, amountText: string, rawAmount: bigint, options: { deliver: "qie" | "wqie"; recipient: string | null; recipientName: string | null; origin?: string }) => {
       if (!address) return;
       const local: LocalTransfer = {
         id: newTransferId(),
@@ -458,9 +485,10 @@ export function useRunner() {
         deliver: options.deliver,
         recipient: options.recipient,
         recipientName: options.recipientName,
+        origin: options.origin,
         state: "signing",
       };
-      const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: route.qieOut, ...options };
+      const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: route.qieOut, deliver: options.deliver, recipient: options.recipient, recipientName: options.recipientName };
       ctx.current = { route, local, meta: m, quotedAt: Date.now() };
       setMeta(m);
       setTransfer(null);

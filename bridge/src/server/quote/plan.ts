@@ -11,12 +11,14 @@ import { type BridgeAction, type PlanLeg, plansFor } from "@/engine/pairs";
 import { conditionsFor, type Condition, ETH_LANE_MARGIN, ETH_LANE_MAX_PER_TX, formatDuration, type Leg, rankRoutes, type Route, sizeFix } from "@/engine/route";
 import type { RouterQuote } from "@/engine/routers/types";
 import { isNative, type Token } from "@/engine/tokens";
+import { PRICE_ONLY_ADDRESS, vmOf } from "@/engine/vm";
 import { publicClient } from "@/server/chain/clients";
 import { laneSnapshot, laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 
 import { signaturesFor } from "./approvals";
 import { gasPlan, type SignStep, sizeOf, sourceStep, wantsPermit } from "./gas";
+import { originOf } from "./addresses";
 import type { QuoteResult, Unavailable } from "./index";
 import { dexBands, dexQuote, quoteLocal } from "./local";
 import { relayQuote, RouterError } from "./relay";
@@ -73,7 +75,8 @@ export interface PlanInput {
   to: Token;
   amount: bigint;
   user?: Address;
-  recipient?: Address;
+  recipient?: string;
+  origin?: string;
   placeholder: Address;
   slippageBps: number | null;
   ip: string | null;
@@ -86,7 +89,8 @@ const APPROVE_GAS = 46_000n;
 export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<QuoteResult> {
   // Both sides on QIE: a wrap, an unwrap or a QIEDEX swap (no bridge step).
   if (input.from.chainId === QIE_CHAIN_ID && input.to.chainId === QIE_CHAIN_ID) return quoteLocal(input, signal);
-  const all = plansFor(input.from, input.to, Boolean(input.recipient));
+  // A Solana, Tron or TON destination is always paid by Relay to an address there (never the EVM signer).
+  const all = plansFor(input.from, input.to, Boolean(input.recipient) || vmOf(input.to.chainId) !== "evm");
   if (!all.length) return { routes: [], unavailable: [], notices: [COPY.noPair], quotedAt: Date.now() };
   const settled = await Promise.allSettled(all.map((legs) => quoteLegs(input, legs, signal)));
   const done = settled.filter((r): r is PromiseFulfilledResult<QuoteResult> => r.status === "fulfilled").map((r) => r.value);
@@ -132,11 +136,12 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
   // Gasless USDC for a first Relay leg when the person lacks the source chain's coin.
   const usePermit = legs[0].kind === "relay" ? await wantsPermit(input.from, input.user).catch(() => false) : false;
 
-  const relayCall = async (from: Token, to: Token, amount: bigint, first: boolean, payee: Address = user) =>
+  const relayCall = async (from: Token, to: Token, amount: bigint, first: boolean, payee: string = user) =>
     relayQuote(
       {
         user,
         recipient: payee,
+        origin: first ? originOf(input) : undefined,
         originChainId: from.chainId,
         originCurrency: from.address,
         destinationChainId: to.chainId,
@@ -185,7 +190,9 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
       const far = afterFee(bridgeIn, bridge.feeBps);
       if (relayLeg) {
         const farKeep = isNative(relayLeg.from) ? await nativeReserve(relayLeg.from.chainId, 150_000n) : 0n;
-        relay = await relayCall(relayLeg.from, relayLeg.to, far > farKeep ? far - farKeep : 0n, false, relayLeg.toRecipient && input.recipient ? input.recipient : user);
+        const toVm = vmOf(relayLeg.to.chainId);
+        const payee = relayLeg.toRecipient ? (input.recipient ?? (toVm === "evm" ? user : PRICE_ONLY_ADDRESS[toVm])) : user;
+        relay = await relayCall(relayLeg.from, relayLeg.to, far > farKeep ? far - farKeep : 0n, false, payee);
         out = relay.amountOut;
         outMin = relay.amountOutMin;
       } else {

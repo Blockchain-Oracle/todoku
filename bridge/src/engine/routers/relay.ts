@@ -31,7 +31,21 @@ const signData = z.object({
   }),
   post: z.object({ endpoint: z.string(), method: z.string(), body: z.record(z.string(), z.unknown()) }),
 });
-const itemData = z.union([signData, txData]);
+/** Solana: instructions (hex data) and lookup tables, for a v0 transaction. */
+const svmData = z.object({
+  instructions: z.array(z.object({ programId: z.string(), keys: z.array(z.object({ pubkey: z.string(), isSigner: z.boolean(), isWritable: z.boolean() })), data: z.string() })),
+  addressLookupTableAddresses: z.array(z.string()).default([]),
+});
+/** Tron: a TriggerSmartContract call. */
+const tvmData = z.object({
+  type: z.string(),
+  parameter: z.object({ owner_address: z.string(), contract_address: z.string(), data: z.string(), call_value: z.number().optional() }),
+});
+/** TON: TON Connect messages. */
+const tonData = z.object({
+  messages: z.array(z.object({ to: z.string(), value: z.union([z.string(), z.number()]).transform(String), body: z.string().optional(), bounce: z.boolean().optional(), mode: z.number().optional() })),
+});
+const itemData = z.union([signData, txData, svmData, tvmData, tonData]);
 const stepSchema = z.object({
   id: z.string(),
   kind: z.enum(["transaction", "signature"]),
@@ -62,7 +76,7 @@ export const relayQuoteSchema = z.object({
 const usd = (v: string | null | undefined): number => (v ? Number(v) : 0);
 const usdOrNull = (v: string | null | undefined): number | null => (v ? Number(v) : null);
 
-export function parseRelayQuote(json: unknown, lane: LaneId): RouterQuote {
+export function parseRelayQuote(json: unknown, lane: LaneId, origin = 0): RouterQuote {
   const q = relayQuoteSchema.parse(json);
   const steps: RouterStep[] = q.steps.flatMap((s) => {
     const parts = s.items?.length ? s.items.map((i) => ({ data: i.data, check: i.check })) : [{ data: s.data, check: s.check }];
@@ -74,11 +88,16 @@ export function parseRelayQuote(json: unknown, lane: LaneId): RouterQuote {
         return { id, kind: "signature", chainId, sign: { domain: sign.domain, types: sign.types, primaryType: sign.primaryType, value: sign.value, post }, check: p.check ?? undefined };
       }
       const d = p.data;
+      // Non-EVM steps carry no chain id of their own: they run on the quote's origin chain.
+      if (d && "instructions" in d) return { id, kind: s.kind, chainId: origin, svm: d, check: p.check ?? undefined };
+      if (d && "parameter" in d) return { id, kind: s.kind, chainId: origin, tvm: d, check: p.check ?? undefined };
+      if (d && "messages" in d) return { id, kind: s.kind, chainId: origin, ton: d, check: p.check ?? undefined };
+      const tx = d && "to" in d ? d : null;
       return {
         id,
         kind: s.kind,
-        chainId: d?.chainId ?? 0,
-        tx: d ? { to: d.to as `0x${string}`, data: d.data as `0x${string}`, value: d.value, gas: d.gas } : undefined,
+        chainId: tx?.chainId ?? 0,
+        tx: tx ? { to: tx.to as `0x${string}`, data: tx.data as `0x${string}`, value: tx.value, gas: tx.gas } : undefined,
         check: p.check ?? undefined,
       };
     });

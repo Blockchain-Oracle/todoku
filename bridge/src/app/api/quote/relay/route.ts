@@ -3,6 +3,7 @@ import { getAddress, isAddress } from "viem";
 import { z } from "zod";
 
 import { ETHEREUM_CHAIN_ID } from "@/engine/lanes";
+import { isVmAddress, vmOf } from "@/engine/vm";
 import { wantsPermit } from "@/server/quote/gas";
 import { relayQuote, RouterError } from "@/server/quote/relay";
 import { clientIp, rateLimit } from "@/server/rate-limit";
@@ -14,7 +15,9 @@ const body = z.object({
   amount: z.string().regex(/^\d{1,40}$/),
   user: z.string().refine((v) => isAddress(v)),
   /** The route's last leg, sent to someone else: Relay pays them (never the browser's choice of anyone else). */
-  recipient: z.string().refine((v) => isAddress(v)).nullable().optional(),
+  recipient: z.string().max(80).nullable().optional(),
+  /** The sending wallet when this leg leaves Solana, Tron or TON. */
+  origin: z.string().max(80).optional(),
   slippageBps: z.number().int().min(10).max(200).nullable().default(null),
 });
 
@@ -36,7 +39,8 @@ export async function POST(request: Request): Promise<Response> {
     const quote = await relayQuote(
       {
         user,
-        recipient: b.recipient ? getAddress(b.recipient) : user,
+        recipient: b.recipient ? (vmOf(b.to.chainId) === "evm" ? getAddress(b.recipient) : b.recipient) : user,
+        origin: b.origin && vmOf(b.from.chainId) !== "evm" && isVmAddress(vmOf(b.from.chainId), b.origin) ? b.origin : undefined,
         originChainId: b.from.chainId,
         originCurrency: b.from.address,
         destinationChainId: b.to.chainId,

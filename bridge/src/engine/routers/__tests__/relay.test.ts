@@ -39,3 +39,25 @@ describe("Relay gasless USDC (usePermit, real response 2026-11-29)", () => {
     expect(q.fees.gasUsd).toBe(0);
   });
 });
+
+import solFixture from "../__fixtures__/relay-solana-sol.json";
+import tonFixture from "../__fixtures__/relay-ton.json";
+import tronFixture from "../__fixtures__/relay-tron-usdt.json";
+
+describe("Relay from Solana, Tron and TON (real responses 2026-11-29)", () => {
+  it("Solana: one deposit with instructions and lookup tables, on the origin chain", () => {
+    const [step] = parseRelayQuote(solFixture, "bsc", 792703809).steps;
+    expect(step.chainId).toBe(792703809);
+    expect(step.svm?.instructions.length).toBeGreaterThan(0);
+    expect(step.tx).toBeUndefined();
+  });
+  it("Tron: an approve and a deposit as contract calls", () => {
+    const steps = parseRelayQuote(tronFixture, "bsc", 728126428).steps;
+    expect(steps.map((s) => s.id)).toEqual(["approve", "deposit"]);
+    expect(steps.every((s) => s.tvm?.type === "TriggerSmartContract")).toBe(true);
+  });
+  it("TON: one deposit as TON Connect messages", () => {
+    const [step] = parseRelayQuote(tonFixture, "bsc", 224235520).steps;
+    expect(step.ton?.messages[0].value).toBe("5000000000");
+  });
+});

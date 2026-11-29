@@ -23,6 +23,8 @@ export interface RelayQuoteInput {
   topupGasUsd6: number | null;
   slippageBps: number | null;
   lane: LaneId;
+  /** The sending wallet on a Solana, Tron or TON origin (the EVM `user` still receives and signs the release). */
+  origin?: string;
   /** Gasless USDC (EIP-3009): the person signs a message and Relay pays the origin gas (config/gas.ts GASLESS_USDC). */
   usePermit?: boolean;
 }
@@ -47,10 +49,10 @@ export function parseMinimum(message: string): string | null {
 export async function relayQuote(input: RelayQuoteInput, signal: AbortSignal): Promise<RouterQuote> {
   const key = serverEnv().RELAY_API_KEY;
   const body: Record<string, unknown> = {
-    user: input.user,
+    user: input.origin ?? input.user,
     recipient: input.recipient,
     // A refund lands where the money came from, never on the lane chain (critique #5).
-    refundTo: input.user,
+    refundTo: input.origin ?? input.user,
     refundOnOrigin: true,
     originChainId: input.originChainId,
     destinationChainId: input.destinationChainId,
@@ -80,7 +82,7 @@ export async function relayQuote(input: RelayQuoteInput, signal: AbortSignal): P
     const code = body?.errorCode ?? null;
     throw new RouterError(message, response.status, code, code === "AMOUNT_TOO_LOW" || /too (low|small)/i.test(message) ? parseMinimum(message) : null);
   }
-  return parseRelayQuote(json, input.lane);
+  return parseRelayQuote(json, input.lane, input.originChainId);
 }
 
 /** Relay's permit endpoints, the only places a signature step may post to (quote/v3 uses /execute/permits/v2). */

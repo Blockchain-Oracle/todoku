@@ -24,6 +24,8 @@ export interface LocalTransfer {
   fromToken: string;
   fromUsd: number | null;
   router: "relay" | "lifi" | "debridge";
+  /** The sending wallet on a Solana, Tron or TON source (the EVM `user` receives and signs the release). */
+  origin?: string;
   requestId: string | null;
   /** Which of the router's source steps are done (by id). */
   doneSteps: string[];

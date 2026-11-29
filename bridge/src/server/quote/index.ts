@@ -14,6 +14,7 @@ import { laneSnapshot, laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 import { rateLimit } from "@/server/rate-limit";
 
+import { originOf } from "./addresses";
 import { gasPlan, sizeOf, sourceStep, wantsPermit } from "./gas";
 import { roomyMinimum } from "./minimum";
 import { quotePlan } from "./plan";
@@ -54,8 +55,10 @@ export interface QuoteInput {
   to: Token;
   amount: string;
   user?: Address;
-  /** Someone else gets what lands (every pair can: rule 1). */
-  recipient?: Address;
+  /** Someone else gets what lands (every pair can: rule 1). On a Solana, Tron or TON destination, their address there. */
+  recipient?: string;
+  /** The sending wallet when the source is Solana, Tron or TON (the EVM `user` receives on BNB Chain). */
+  origin?: string;
   /** null = Auto (Relay decides per route). */
   slippageBps: number | null;
 }
@@ -111,7 +114,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: st
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   if (!rateLimit("router:relay", RELAY_PER_MINUTE, 60_000).ok) return { routes: [], unavailable: [], notices: [COPY.routerDown("Relay")], quotedAt: Date.now() };
   if (!isLanePair(input.to, input.from)) {
-    const value = await quotePlan({ from: input.from, to: input.to, amount: BigInt(input.amount), user: input.user, recipient: input.recipient, placeholder: PLACEHOLDER_USER, slippageBps: input.slippageBps, ip }, signal);
+    const value = await quotePlan({ from: input.from, to: input.to, amount: BigInt(input.amount), user: input.user, recipient: input.recipient, origin: input.origin, placeholder: PLACEHOLDER_USER, slippageBps: input.slippageBps, ip }, signal);
     cache.set(key, { at: Date.now(), value });
     return value;
   }
@@ -136,6 +139,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: st
             slippageBps: input.slippageBps,
             lane,
             usePermit,
+            origin: originOf(input),
           },
           signal,
         );

@@ -2,6 +2,7 @@ import { COPY } from "@/config/copy";
 import { blocks, type ConditionId, type Fix } from "@/engine/graph";
 import type { Route } from "@/engine/route";
 import type { Token } from "@/engine/tokens";
+import { type Vm, VM_NAME } from "@/engine/vm";
 
 /**
  * The card's button ladder (Hashi's use-swap rungs, rebuilt on the availability graph): the first missing thing wins,
@@ -9,7 +10,7 @@ import type { Token } from "@/engine/tokens";
  * that fix. Only Review is in the primary colour (rule 5). Pure, so every rung is testable.
  */
 
-export type Act = { kind: "connect" } | { kind: "review" } | Fix;
+export type Act = { kind: "connect"; vm?: Vm } | { kind: "review" } | Fix;
 
 export interface Rung {
   label: string;
@@ -41,6 +42,10 @@ export interface LadderInput {
   /** Dashed rows already on screen (their reason isn't repeated in the note: bug B15). */
   unavailableRows: number;
   notice: string | null;
+  /** A Solana, Tron or TON source: its own wallet sends (the EVM wallet still receives and signs the release). */
+  source?: { vm: Vm; connected: boolean };
+  /** A Solana, Tron or TON destination: the address there that gets it (a connected wallet). */
+  dest?: { vm: Vm; address: string | null };
 }
 
 /** Short button words per refusal; the full reason goes in the note. */
@@ -63,6 +68,11 @@ export function ladder(i: LadderInput): Rung {
   if (!i.walletOk) return { label: "This wallet can't use QIE's bridge", disabled: true, tone: "idle", note: { tone: "error", text: COPY.contractWallet } };
   if (!i.from) return { label: "Pick a token to send", act: { kind: "pick", label: "Pick a token to send", side: "from" }, tone: "fix" };
   if (!i.to) return { label: "Pick what you get", act: { kind: "pick", label: "Pick what you get", side: "to" }, tone: "fix" };
+  // Two wallets: the chain you send from, and (always) the EVM wallet that receives on BNB Chain and signs the release.
+  if (i.source && i.source.vm !== "evm" && !i.source.connected)
+    return { label: `Connect a ${VM_NAME[i.source.vm]} wallet to send`, act: { kind: "connect", vm: i.source.vm }, tone: "primary", note: { tone: "info", text: COPY.twoWallets(VM_NAME[i.source.vm]) } };
+  if (i.dest && i.dest.vm !== "evm" && !i.dest.address)
+    return { label: `Connect a ${VM_NAME[i.dest.vm]} wallet to receive`, act: { kind: "connect", vm: i.dest.vm }, tone: "primary", note: { tone: "info", text: COPY.destWallet(VM_NAME[i.dest.vm]) } };
   if (!i.raw || i.raw === 0n) return { label: "Enter an amount", disabled: true, tone: "idle" };
 
   // A balance not read yet (or a failed read) is unknown, never zero.
