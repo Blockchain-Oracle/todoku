@@ -9,11 +9,15 @@ import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables } from
 import { renderSVG } from "uqr";
 import { formatUnits, type Hex, parseUnits } from "viem";
 
+import type { TonAccount, TonApp, TonMessage } from "./ton";
 import type { Connected } from "./wallet";
 
 /** The wallet's code (WalletConnect) loads only when someone connects, or comes back to a session they have. */
 let walletCode: Promise<typeof import("./wallet")> | null = null;
 const loadWallet = () => (walletCode ??= import("./wallet"));
+/** TON Connect loads only when a TON source is picked, or this sandbox already has a TON session. */
+let tonCode: Promise<typeof import("./ton")> | null = null;
+const loadTon = () => (tonCode ??= import("./ton"));
 
 // ── what the server sends ──
 type Chain = { id: number; key: string; name: string; kind: string; logo: string; native: string; explorer: string; txPath: string };
@@ -45,7 +49,7 @@ type Route = {
   tags: string[];
 };
 type Quote = { routes: Route[]; unavailable: { id: string; label: string; copy: string; minAmount: string | null }[]; notices: string[]; quotedAt: number };
-type QuoteCard = { mode: "quote"; from: Tok; to: Tok; amount: string; user: string | null; recipient: string | null; link: string; quote: Quote };
+type QuoteCard = { mode: "quote"; from: Tok; to: Tok; amount: string; user: string | null; recipient: string | null; origin?: string | null; link: string; quote: Quote };
 type Transfer = {
   id: string;
   state: "started" | "filled" | "burned" | "done" | "refunded" | "failed" | "partial" | "stalled";
@@ -65,7 +69,7 @@ type Transfer = {
 type TrackCard = { mode: "track"; transfer: Transfer; page: string };
 type Tokens = { tokens: Tok[]; qie: Tok[]; nonEvm: Tok[] };
 
-type View = "loading" | "main" | "pick" | "connect" | "review" | "deposit" | "run";
+type View = "loading" | "main" | "pick" | "connect" | "ton" | "review" | "deposit" | "run";
 type StepState = "todo" | "now" | "done" | "failed" | "skipped" | "refund";
 type StepView = { id: string; label: string; chainId: number; who: "you" | "wait"; state: StepState; tx?: string; note?: string; eta?: number };
 type Phase = "idle" | "running" | "waiting" | "done" | "refunded" | "failed";
@@ -134,6 +138,12 @@ let searchSeq = 0;
 let deposit: { address: string; requestId: string; wqieOut: string; wqieMin: string } | null = null;
 /** A Solana or Tron source: the person's own address there, where Relay sends a refund. */
 let refundOn = "";
+/** A TON source: the TON wallet that sends it (TON Connect), and the one the current price was made for. */
+let ton: TonAccount | null = null;
+let pricedTon: string | null = null;
+let tonApp: TonApp = "tonkeeper";
+let tonLink = "";
+let tonError = "";
 let steps: StepView[] = [];
 let phase: Phase = "idle";
 let runError = "";
@@ -157,6 +167,7 @@ const chainName = (id: number) => chainOf(id)?.name ?? "";
 const isEvm = (id: number) => chainOf(id)?.kind === "evm";
 /** Solana and Tron send by scanning a deposit address (Relay has none on TON). */
 const scansIn = (id: number) => ["svm", "tvm"].includes(chainOf(id)?.kind ?? "");
+const isTon = (id: number) => chainOf(id)?.kind === "ton";
 /** The chain's own coin, as Relay names it on Solana (System Program) and Tron. */
 const NON_EVM_NATIVE = ["11111111111111111111111111111111", "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb"];
 /** Roughly the address a chain uses (the server checks it properly). */
@@ -275,7 +286,7 @@ const blocking = (r: Route | null) => r?.conditions.find((c) => c.blocks) ?? nul
 /** Why this transfer can't be signed in the card (it finishes on Todoku Bridge's page), or null when it can. */
 function elsewhere(r: Route | null): string | null {
   if (!from) return null;
-  if (!isEvm(from.chainId) && !scansIn(from.chainId)) return `${chainName(from.chainId)} wallets connect on Todoku Bridge’s page. It opens with ${r?.usdIn ? `${usd(r.usdIn)} of ` : ""}${to?.symbol ?? "QIE"} to get; pick ${from.symbol} on ${chainName(from.chainId)} there.`;
+  if (!isEvm(from.chainId) && !scansIn(from.chainId) && !isTon(from.chainId)) return `${chainName(from.chainId)} wallets connect on Todoku Bridge’s page. It opens with ${r?.usdIn ? `${usd(r.usdIn)} of ` : ""}${to?.symbol ?? "QIE"} to get; pick ${from.symbol} on ${chainName(from.chainId)} there.`;
   if (r?.kind === "plan") return "This route has more legs than the card runs. Todoku Bridge’s page runs it, step by step.";
   if (recipient) return "Sending to someone else finishes on Todoku Bridge’s page.";
   return null;
@@ -307,7 +318,8 @@ function samePriced(): boolean {
 }
 /** A route can be signed only when its price is for exactly this amount, this wallet, and still fresh. */
 function signable(): boolean {
-  return Boolean(quote && !quoting && me && quotedFor && quotedFor.toLowerCase() === me.address.toLowerCase() && samePriced() && Date.now() - quotedAt <= FRESH_MS);
+  const tonReady = !from || !isTon(from.chainId) || Boolean(ton && pricedTon === ton.raw);
+  return Boolean(quote && !quoting && me && tonReady && quotedFor && quotedFor.toLowerCase() === me.address.toLowerCase() && samePriced() && Date.now() - quotedAt <= FRESH_MS);
 }
 
 async function requote(): Promise<boolean> {
@@ -330,10 +342,14 @@ async function requote(): Promise<boolean> {
     toToken: to.address,
     ...(me ? { user: me.address } : {}),
     ...(recipient ? { recipient } : {}),
+    ...(ton && isTon(from.chainId) ? { origin: ton.raw } : {}),
   });
   if (seq !== quoteSeq) return false;
   quoting = false;
-  if (r.ok && r.data?.mode === "quote") applyQuote(r.data);
+  if (r.ok && r.data?.mode === "quote") {
+    applyQuote(r.data);
+    pricedTon = r.data.origin && ton && isTon(from.chainId) ? ton.raw : null;
+  }
   else quoteError = r.ok ? "No price came back. Try again." : r.error;
   render();
   return r.ok;
@@ -480,7 +496,7 @@ function save(r: Run): void {
 }
 
 async function signSource(route: Route, r: Run): Promise<void> {
-  const source = route.gas.find((g) => g.chainId === r.from.chainId);
+  const source = isEvm(r.from.chainId) ? route.gas.find((g) => g.chainId === r.from.chainId) : undefined;
   if (source?.how === "cover") {
     const both = LANE[r.lane].chainId === r.from.chainId;
     const got = await haveGas(r.from.chainId, BigInt(source.need), async () => {
@@ -491,6 +507,24 @@ async function signSource(route: Route, r: Run): Promise<void> {
   }
   for (const step of route.steps) {
     if (r.done.includes(step.id)) continue;
+    if (step.ton) {
+      // TON: the TON wallet approves Relay's messages; Relay's record of the deposit is the source transaction.
+      patch(step.id, { state: "now", note: `Open ${ton?.name ?? "your TON wallet"} to approve` });
+      await (await loadTon()).send((step.ton as { messages: TonMessage[] }).messages);
+      r.sent = true;
+      save(r);
+      if (step === route.steps.at(-1)) {
+        patch(step.id, { note: "Waiting for Relay to see it" });
+        if (!r.requestId) throw new Error("Relay gave this route no request to follow.");
+        r.sourceTx = await relaySaw(r.requestId, 15 * 60_000);
+        save(r);
+        patch(step.id, { tx: r.sourceTx });
+      }
+      r.done.push(step.id);
+      save(r);
+      patch(step.id, { state: "done", note: undefined });
+      continue;
+    }
     patch(step.id, { state: "now", note: `Open ${me!.name} to approve` });
     if (step.sign) {
       const signature = await (await loadWallet()).signTypedData(config, r.user, step.chainId, step.sign);
@@ -652,7 +686,8 @@ async function startRun(): Promise<void> {
     return;
   }
   try {
-    await sameAddress([from.chainId, LANE[route.lane].chainId]);
+    // A TON source sends from the TON wallet; the EVM wallet signs only the release.
+    await sameAddress(isEvm(from.chainId) ? [from.chainId, LANE[route.lane].chainId] : [LANE[route.lane].chainId]);
   } catch (error) {
     quoteError = (error as Error).message;
     view = "main";
@@ -661,7 +696,7 @@ async function startRun(): Promise<void> {
   }
   const amount = num(amountRaw, from.decimals);
   run = { id: newId(), user: me.address, from, amount: amountRaw, usd: route.usdIn, router: route.router, lane: route.lane, requestId: route.requestId, quotedQie: route.qieOut, minQie: route.qieOutMin, done: [] };
-  const coverFirst = route.gas.find((g) => g.chainId === from!.chainId)?.how === "cover";
+  const coverFirst = isEvm(from.chainId) && route.gas.find((g) => g.chainId === from!.chainId)?.how === "cover";
   steps = [
     ...(coverFirst ? [{ id: "gas-source", label: `Todoku sends a little ${chainOf(from.chainId)?.native ?? ""} for the fee`, chainId: from.chainId, who: "wait" as const, state: "todo" as StepState }] : []),
     ...route.steps.map((s) => ({ id: s.id, label: sourceLabel(s, from!, amount), chainId: s.chainId, who: "you" as const, state: "todo" as StepState })),
@@ -941,6 +976,11 @@ function mainView(): string {
     actions = me
       ? `<button class="primary" data-act="deposit" ${best && !block && !quoting && samePriced() ? "" : "disabled"}>${quoting || !samePriced() ? "Pricing…" : `Send from any ${chain} wallet`}</button><p class="hint">Scan with your ${chain} wallet or send from an exchange. The QIE lands at ${esc(short(me.address))}, which signs one release.</p>`
       : `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">You’ll send the ${esc(from.symbol)} by scanning from any ${chain} wallet or exchange. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.</p>`;
+  } else if (isTon(from.chainId) && !out()) {
+    // TON: a TON wallet sends it (TON Connect), and the EVM wallet receives it and signs the one release.
+    if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">Then a TON wallet (Tonkeeper, Telegram Wallet…) sends the ${esc(from.symbol)}. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.</p>`;
+    else if (!ton) actions = `<button class="primary" data-act="ton-connect" ${best && !block ? "" : "disabled"}>Connect a TON wallet</button><p class="hint">Tonkeeper, Telegram Wallet or MyTonWallet sends the ${esc(from.symbol)}. The QIE lands at ${esc(short(me.address))}.</p>`;
+    else actions = `<div class="who-ton">TON: ${esc(ton.name)}<button class="x" data-act="ton-disconnect" aria-label="Disconnect the TON wallet" title="Disconnect">${CROSS}</button></div><button class="primary" data-act="review" ${best && !block && !quoting && samePriced() && pricedTon === ton.raw ? "" : "disabled"}>${quoting || !samePriced() || pricedTon !== ton.raw ? "Pricing…" : "Review"}</button>`;
   } else if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect wallet</button>`;
   else {
     const canDeposit = Boolean(best && !out() && isEvm(from.chainId) && to.chainId === QIE.id && to.symbol === "QIE");
@@ -986,6 +1026,54 @@ function connectView(): string {
     <div class="qrbox"><span class="wallets">${logos}</span>${code}
     <button class="ghost" data-act="copy-uri" ${wcUri ? "" : "disabled"} style="width:auto;min-height:38px">${COPY}${copied === "uri" ? "Copied" : "Copy link"}</button></div>
     <div class="watch">${connectError ? `<span class="error">${esc(connectError)}</span>` : '<span class="ping" aria-hidden="true"></span>Waiting for your wallet'}</div></div>`;
+}
+
+/** TON Connect: a QR per wallet app (a phone camera opens Tonkeeper's or Telegram's link; any wallet's scanner reads tc://). */
+function tonView(): string {
+  const tab = (id: TonApp, label: string) => `<button class="chip${tonApp === id ? " on" : ""}" data-act="ton-app" data-app="${id}" aria-pressed="${tonApp === id}">${label}</button>`;
+  const code = tonLink
+    ? qr(tonLink, "Scan to connect your TON wallet")
+    : tonError
+      ? `<button class="ghost" data-act="ton-connect" style="width:auto">New code</button>`
+      : '<div class="qr" style="display:grid;place-items:center"><span class="spin" style="color:#161617"></span></div>';
+  const how = tonApp === "any" ? "Open your TON wallet’s own scanner (MyTonWallet, Tonhub…) and scan." : "Scan with your phone’s camera: it opens the wallet. Approve the connection there.";
+  return `<div class="sheet">${sheetHead("Connect your TON wallet", "back-main", how)}
+    <div class="qrbox"><span class="chips">${tab("tonkeeper", "Tonkeeper")}${tab("telegram", "Telegram Wallet")}${tab("any", "Other")}</span>${code}
+    <button class="ghost" data-act="copy-ton" ${tonLink ? "" : "disabled"} style="width:auto;min-height:38px">${COPY}${copied === "ton" ? "Copied" : "Copy link"}</button></div>
+    <div class="watch">${tonError ? `<span class="error">${esc(tonError)}</span>` : '<span class="ping" aria-hidden="true"></span>Waiting for your TON wallet'}</div></div>`;
+}
+
+async function connectTon(): Promise<void> {
+  view = "ton";
+  tonLink = "";
+  tonError = "";
+  render();
+  try {
+    const t = await loadTon();
+    const account = await t.connect(
+      config.origin,
+      tonApp,
+      (link) => {
+        tonLink = link;
+        render();
+      },
+      tonGone,
+    );
+    ton = account;
+    tellModel(`The person connected the TON wallet ${account.name} in the Todoku Bridge card.`);
+    if (view === "ton") view = "main";
+    await requote();
+  } catch (error) {
+    if (view !== "ton") return;
+    tonLink = "";
+    tonError = /reject|declin|cancel/i.test(String((error as Error)?.message ?? "")) ? "You declined the connection in your wallet." : "Your TON wallet didn’t connect. Try a new code.";
+    render();
+  }
+}
+function tonGone(): void {
+  ton = null;
+  pricedTon = null;
+  render();
 }
 
 const GAS_TEXT: Record<Gas["how"], (g: Gas) => string> = {
@@ -1095,6 +1183,7 @@ function render(): void {
   else if (view === "main") body = mainView();
   else if (view === "pick") body = pickView();
   else if (view === "connect") body = connectView();
+  else if (view === "ton") body = tonView();
   else if (view === "review") body = reviewView();
   else if (view === "deposit") body = depositView();
   else body = runView();
@@ -1167,6 +1256,17 @@ root.addEventListener("click", (event) => {
       return void startRun();
     case "deposit":
       return void startDeposit();
+    case "ton-connect":
+      return void connectTon();
+    case "ton-app":
+      tonApp = (el.dataset.app as TonApp) ?? "tonkeeper";
+      return void connectTon();
+    case "copy-ton":
+      return void copy(tonLink, "ton");
+    case "ton-disconnect":
+      void loadTon().then((t) => t.disconnect());
+      tonGone();
+      return void requote();
     case "deposit-go": {
       if (!from) return;
       const typed = (document.getElementById("refund") as HTMLInputElement | null)?.value.trim() ?? refundOn;
@@ -1297,6 +1397,14 @@ render();
 await app.connect();
 const context = app.getHostContext();
 if (context) app.onhostcontextchanged?.(context);
+// A TON Connect session this sandbox already has (a TON source picked before) comes back the same way.
+try {
+  if (Object.keys(localStorage).some((k) => k.startsWith("ton-connect"))) {
+    ton = await (await loadTon()).restore(config.origin, tonGone);
+  }
+} catch {
+  // No storage: connect fresh.
+}
 // A WalletConnect session this chat app's sandbox already has comes back without a new code.
 try {
   if (Object.keys(localStorage).some((k) => k.startsWith("wc@2"))) {

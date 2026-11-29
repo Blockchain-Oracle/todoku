@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { type Address, encodeFunctionData, erc20Abi, formatEther, formatUnits, getAddress, isAddress } from "viem";
+import { Address as TonAddress } from "@ton/core";
 import { z } from "zod";
 
 import { clientEnv } from "@/config/env";
@@ -54,8 +55,10 @@ function cardCsp() {
     "https://verify.walletconnect.org",
     "https://verify.walletconnect.com",
   ];
+  // TON Connect's bridges, for a TON source (Tonkeeper, Telegram Wallet, MyTonWallet, Tonhub).
+  const tonConnect = ["https://bridge.tonapi.io", "https://walletbot.me", "https://tonconnectbridge.mytonwallet.org", "https://connect.tonhubapi.com"];
   return {
-    connectDomains: [origin(), ...walletConnect],
+    connectDomains: [origin(), ...walletConnect, ...tonConnect],
     resourceDomains: [origin(), "https://assets.relay.link", "https://coin-images.coingecko.com", "https://static.tronscan.org", "https://upload.wikimedia.org"],
     frameDomains: ["https://verify.walletconnect.org", "https://verify.walletconnect.com"],
   };
@@ -131,6 +134,15 @@ const prefill = (to: Token, usd: number | null, recipient?: string | null) => {
 const LANE_ADDR = { bsc: { bridge: BSC_LANE.bscBridge, wqie: BSC_LANE.bscWqie }, eth: { bridge: ETH_LANE.vault, wqie: ETH_LANE.ethWqie } } as const;
 
 const evmAddress = z.string().refine((v) => isAddress(v), "An EVM address");
+
+function tonFriendly(address: string): string {
+  if (!/^-?\d+:[0-9a-fA-F]{64}$/.test(address)) return address;
+  try {
+    return TonAddress.parse(address).toString({ bounceable: false, urlSafe: true });
+  } catch {
+    return address;
+  }
+}
 const transferId = z.string().regex(/^t_[a-z0-9]{12,32}$/);
 
 /** One server per request (stateless). `ip` keeps the bridge's own per-visitor limits per chat-app caller. */
@@ -173,6 +185,7 @@ export function createBridgeMcpServer(ip: string, connectorUrl: string, forClaud
         toToken: z.string().default("QIE").describe(`What lands: on QIE one of ${QIE_SIDE.map((t) => t.symbol).join(", ")} (default QIE)`),
         user: evmAddress.optional().describe("The person's EVM address, if known (the card fills it once a wallet connects)"),
         recipient: z.string().max(80).optional().describe("Someone else who should receive it (an address on the destination chain)"),
+        origin: z.string().max(80).optional().describe("Card only: the TON wallet sending it, once connected (Relay builds the TON messages for it)"),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
       _meta: CARD_META,
@@ -185,13 +198,15 @@ export function createBridgeMcpServer(ip: string, connectorUrl: string, forClaud
         if (!toChain) return failure(`Unknown chain "${input.toChain}". Use one of ${CHAIN_KEYS.join(", ")}.`);
         const [from, to] = await Promise.all([tokenFor(fromChain, input.fromToken), tokenFor(toChain, input.toToken)]);
         const amount = baseUnits(input.amount, from);
+        // A TON wallet names itself in raw form ("0:…"); Relay takes the friendly one ("UQ…").
+        const sender = input.origin ? tonFriendly(input.origin.trim()) : undefined;
         const answer = await bridgeApi.quote<WireQuote>(
-          { from, to, amount, user: input.user, recipient: input.recipient, slippageBps: null },
+          { from, to, amount, user: input.user, recipient: input.recipient, origin: sender, slippageBps: null },
           ip,
         );
         if (!answer.ok) return failure(answer.error);
         const link = prefill(to, answer.data.routes[0]?.usdIn ?? null, input.recipient);
-        return result({ mode: "quote", from, to, amount, user: input.user ?? null, recipient: input.recipient ?? null, link, quote: answer.data }, quoteText(from, to, amount, answer.data, link));
+        return result({ mode: "quote", from, to, amount, user: input.user ?? null, recipient: input.recipient ?? null, origin: sender ?? null, link, quote: answer.data }, quoteText(from, to, amount, answer.data, link));
       } catch (error) {
         return failureFor(error);
       }
