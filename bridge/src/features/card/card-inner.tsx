@@ -34,7 +34,7 @@ import { StatusPopover } from "@/features/status/status-popover";
 import { usePopularTokens } from "@/features/tokens/use-tokens";
 import { useVmHoldings } from "@/features/balances/use-vm-holdings";
 import { NON_EVM_TOKENS } from "@/engine/non-evm-tokens";
-import { SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID, vmOf } from "@/engine/vm";
+import { isVmAddress, SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID, vmOf } from "@/engine/vm";
 import { useConnectVm, useVmAccounts } from "@/features/wallets/use-vm-accounts";
 import { useWalletGuard } from "@/features/wallets/use-wallet-guard";
 
@@ -212,7 +212,9 @@ export default function CardInner() {
   const fromVm = from ? vmOf(from.chainId) : "evm";
   const toVm = to ? vmOf(to.chainId) : "evm";
   const origin = fromVm !== "evm" ? accounts[fromVm] : undefined;
-  const destAddress = toVm !== "evm" ? (accounts[toVm] ?? null) : null;
+  // A typed address for that chain (settings) wins over the connected wallet there; both are checked for the VM.
+  const typedDest = toVm !== "evm" && isVmAddress(toVm, settings.recipientInput) ? settings.recipientInput.trim() : null;
+  const destAddress = toVm !== "evm" ? (typedDest ?? accounts[toVm] ?? null) : null;
   const quote = useRoutes(
     from && to && direction && settledRaw
       ? { from, to, amount: settledRaw, user: address, origin, recipient: toVm !== "evm" ? destAddress : !laneQuote ? (payee?.address ?? null) : null, slippageBps: settings.slippageBps }
@@ -301,7 +303,11 @@ export default function CardInner() {
     balance,
     chainName: fromChain?.name ?? "",
     // Every pair can pay someone else (a final Relay leg, or a send after what lands), so only the name's own state matters.
-    recipient: { status: settings.recipient.status === "self" ? "none" : settings.recipient.status, reason: settings.recipient.status === "bad" ? settings.recipient.reason : undefined },
+    // On a Solana, Tron or TON destination the field holds that chain's address (checked above), not an EVM one.
+    recipient:
+      toVm !== "evm" || settings.recipient.status === "self"
+        ? { status: "none" }
+        : { status: settings.recipient.status, reason: settings.recipient.status === "bad" ? settings.recipient.reason : undefined },
     route,
     stale,
     fetching: quote.isFetching,
@@ -384,7 +390,7 @@ export default function CardInner() {
           <h2 className="text-[1.0625rem] font-medium">Bridge</h2>
           <div className="flex items-center gap-0.5">
             <StatusPopover />
-            <SettingsPopover settings={settings} open={settingsOpen} onOpenChange={setSettingsOpen} />
+            <SettingsPopover settings={settings} open={settingsOpen} onOpenChange={setSettingsOpen} destVm={toVm} />
           </div>
         </div>
 

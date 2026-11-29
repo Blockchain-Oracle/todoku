@@ -3,14 +3,15 @@ import "server-only";
 import { type Address, formatEther, formatUnits } from "viem";
 
 import { COPY } from "@/config/copy";
-import { GAS, isGaslessUsdc } from "@/config/gas";
+import { GAS, isGaslessUsdc, VM_COVER_NEED } from "@/config/gas";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { chainById } from "@/engine/chains";
 import type { Condition, GasLine } from "@/engine/graph";
 import { isNative, NATIVE, QIE_FAMILY, type Token } from "@/engine/tokens";
-import { vmOf } from "@/engine/vm";
+import { NON_EVM_NATIVE, vmOf } from "@/engine/vm";
 import { publicClient } from "@/server/chain/clients";
-import { coverGate, evaluateStepDrip, gasNeed } from "@/server/drip/policy";
+import { coverGate, evaluateStepDrip, evaluateVmStepDrip, gasNeed } from "@/server/drip/policy";
+import { vmBalances } from "@/server/vm/balances";
 import { feeText, maxText } from "@/engine/amounts";
 
 /**
@@ -36,6 +37,8 @@ export interface SignStep {
   spends?: string;
   /** A step after an earlier leg lands (the cover's proof comes then): only the gate is asked now. */
   later?: boolean;
+  /** The signing wallet on a Solana, Tron or TON chain (unset for a price only: nothing is judged then). */
+  owner?: string;
 }
 
 export interface GasPlan {
@@ -69,6 +72,7 @@ function byChain(steps: SignStep[]): SignStep[] {
       prev.covered = prev.covered && s.covered === prev.covered ? prev.covered : undefined;
       prev.spends = prev.spends ?? s.spends;
       prev.later = prev.later && s.later;
+      prev.owner = prev.owner ?? s.owner;
     }
   }
   return out;
@@ -79,9 +83,27 @@ export async function gasPlan(steps: SignStep[], ctx: { user?: Address; ip: stri
   const conditions: Condition[] = [];
   for (const step of byChain(steps)) {
     const chain = chainById(step.chainId);
-    // Solana, Tron and TON: the fee is read from that wallet at signing (and covered there, R4 fee cover).
-    if (vmOf(step.chainId) !== "evm") {
-      lines.push({ chainId: step.chainId, symbol: chain.native.symbol, how: step.nativeIn !== undefined ? "keeps" : "held", need: "0", usd: null, have: null });
+    // Solana, Tron and TON: read the sending wallet there. A native coin keeps its own fee; a token needs the chain's
+    // coin (held, or Todoku's fee cover on Solana and Tron), else a refusal with the way to get some.
+    const vm = vmOf(step.chainId);
+    if (vm !== "evm") {
+      const need = VM_COVER_NEED[step.chainId] ?? 0n;
+      const line: GasLine = { chainId: step.chainId, symbol: chain.native.symbol, how: step.nativeIn !== undefined ? "keeps" : "held", need: need.toString(), usd: null, have: null };
+      lines.push(line);
+      if (step.nativeIn !== undefined || !step.owner || !step.spends || need === 0n) continue;
+      const held = await vmBalances(vm, step.owner).catch(() => null);
+      const have = held ? BigInt(held[NON_EVM_NATIVE[step.chainId]] ?? "0") : null;
+      line.have = have === null ? null : have.toString();
+      if (have === null || have >= need) continue;
+      const verdict = await evaluateVmStepDrip({ user: step.owner, chainId: step.chainId, token: step.spends, ip: ctx.ip }).catch(() => null);
+      if (verdict?.ok) {
+        line.how = "cover";
+        continue;
+      }
+      line.how = "short";
+      const native = nativeOf(step.chainId);
+      const amount = vm === "svm" ? "0.003" : "25";
+      conditions.push({ id: "gas-short", copy: COPY.noSourceGas(amount, native.symbol, chain.name), blocks: true, fix: { kind: "pair", label: COPY.getGas(native.symbol, chain.name), from: QIE_FAMILY[0], to: native } });
       continue;
     }
     const { wei: need, price } = await gasNeed(step.chainId, step.units);
@@ -140,9 +162,10 @@ export async function wantsPermit(from: Token, user: Address | undefined): Promi
 }
 
 /** The first signature on the source chain, as the gas planner sees it. */
-export function sourceStep(from: Token, amount: bigint, steps: { kind: string }[]): SignStep {
+export function sourceStep(from: Token, amount: bigint, steps: { kind: string }[], owner?: string): SignStep {
   const native = isNative(from);
   return {
+    owner,
     chainId: from.chainId,
     units: native ? GAS.relayNative : GAS.relaySource,
     nativeIn: native ? amount : undefined,

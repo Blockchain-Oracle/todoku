@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { formatEther } from "viem";
 
 import { DRIP } from "@/config/drip";
@@ -9,11 +9,28 @@ import { publicClient } from "@/server/chain/clients";
 import { dripAccount, sendNative, transferGas } from "@/server/chain/signer";
 import { db } from "@/server/db/client";
 import { drips } from "@/server/db/schema";
+import { sendSol, sendTrx } from "@/server/vm/send";
+import { vmOf } from "@/engine/vm";
 
 /** The worker's drip job: send the queued cover once (the ledger makes it idempotent) and warn when the wallet runs low. */
 export async function runDrip(dripId: number): Promise<void> {
   const [row] = await db().select().from(drips).where(eq(drips.id, dripId)).limit(1);
   if (!row || row.status !== "queued") return;
+  const vm = vmOf(row.chainId);
+  if (vm === "svm" || vm === "tvm") {
+    // Solana and Tron aren't in the EVM signer's ledger: claim the row first so a retry can never pay twice.
+    const [claimed] = await db().update(drips).set({ status: "sending" }).where(and(eq(drips.id, dripId), eq(drips.status, "queued"))).returning({ id: drips.id });
+    if (!claimed) return;
+    try {
+      const hash = vm === "svm" ? await sendSol(row.toAddress, BigInt(row.amountWei)) : await sendTrx(row.toAddress, BigInt(row.amountWei));
+      await db().update(drips).set({ status: "sent", txHash: hash }).where(eq(drips.id, dripId));
+    } catch (error) {
+      // It may have gone out before the error (a confirmation timeout): "failed" still counts toward today's limit.
+      await db().update(drips).set({ status: "failed" }).where(eq(drips.id, dripId));
+      console.warn(`[drip] ${chainById(row.chainId).name}`, error instanceof Error ? error.message : error);
+    }
+    return;
+  }
   const client = publicClient(row.chainId);
   const balance = await client.getBalance({ address: dripAccount().address });
   const amount = BigInt(row.amountWei);

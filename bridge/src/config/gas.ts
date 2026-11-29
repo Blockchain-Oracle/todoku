@@ -59,3 +59,14 @@ export const GASLESS_USDC: Record<number, string> = {
 };
 
 export const isGaslessUsdc = (chainId: number, address: string) => GASLESS_USDC[chainId] === address.toLowerCase();
+
+/**
+ * Fee cover on Solana and Tron (revamp R4), in the chain's base units: what a token sender there needs for one route's
+ * signatures. Solana: fee + priority + a token account's rent (0.003 SOL). Tron: energy for USDT approve + deposit
+ * burned as TRX (about 100k energy at 100 sun, plus bandwidth: 25 TRX). TON needs none: Relay takes native TON only,
+ * and a native input keeps its own fee.
+ */
+export const VM_COVER_NEED: Record<number, bigint> = {
+  792703809: 3_000_000n, // lamports
+  728126428: 25_000_000n, // sun
+};

@@ -23,7 +23,7 @@ import { ATOMIC_LEGS, legState } from "@/engine/legs";
 import { api, type ServerTransfer } from "./api";
 import { coverSteps } from "@/engine/cover";
 
-import { coverNeed, ensureGas, gasNeeded } from "./gas";
+import { coverNeed, ensureGas, ensureVmGas, gasNeeded } from "./gas";
 import { depositSeen, permitDeposit, signAndPost } from "./relay-steps";
 import { sendSolana, sendTon, sendTron, type SolanaWallet, type TronWallet } from "./vm-steps";
 import type { StepView } from "./use-runner";
@@ -308,6 +308,10 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
           h.patch(sign, { state: "active", startedAt: Date.now() });
           // Solana, Tron or TON: that chain's wallet sends it; Relay's record of the deposit is this leg's tx.
           const vmSteps = steps.filter((st) => st.svm || st.tvm || st.ton);
+          const vmLine = run.gas?.find((g) => g.chainId === leg.from.chainId);
+          if (vmSteps.length && vmLine?.how === "cover" && run.origin) {
+            await ensureVmGas({ chainId: leg.from.chainId, owner: run.origin, token: leg.from.address, need: BigInt(vmLine.need), onCover: () => h.patch(sign, { state: "progress", note: COPY.gasCover, startedAt: Date.now() }) });
+          }
           for (const [n, st] of vmSteps.entries()) {
             if (!run.origin) throw new Error("Connect the wallet you're sending from");
             h.patch(sign, { state: "active", note: vmSteps.length > 1 ? `Signature ${n + 1} of ${vmSteps.length}` : undefined, startedAt: Date.now() });

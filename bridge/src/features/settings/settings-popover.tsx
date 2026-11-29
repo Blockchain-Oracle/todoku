@@ -4,6 +4,7 @@ import { Check, LoaderCircle, Settings2 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { isVmAddress, type Vm, VM_NAME } from "@/engine/vm";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -12,8 +13,10 @@ import { type BridgeSettings, SLIPPAGE_OPTIONS, type Slippage } from "./use-sett
 
 /** The card's gear (Hashi's settings popover): max slippage, and who gets the QIE. The gear lights up when changed. */
 /** `open`/`onOpenChange` let the card open it as a fix ("Check the recipient" → Open settings). */
-export function SettingsPopover({ settings, open, onOpenChange }: { settings: BridgeSettings; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function SettingsPopover({ settings, open, onOpenChange, destVm = "evm" }: { settings: BridgeSettings; open?: boolean; onOpenChange?: (open: boolean) => void; destVm?: Vm }) {
   const { recipient } = settings;
+  // Sending to Solana, Tron or TON: the field takes an address on that chain (checked for that VM, not as EVM).
+  const vmDest = destVm !== "evm" && settings.recipientInput.trim() ? (isVmAddress(destVm, settings.recipientInput) ? "ok" : "bad") : null;
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
@@ -50,19 +53,23 @@ export function SettingsPopover({ settings, open, onOpenChange }: { settings: Br
                 id="recipient"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="0x… or name.qie"
+                placeholder="0x…, name.qie, or a Solana, Tron or TON address"
                 value={settings.recipientInput}
                 onChange={(e) => settings.setRecipientInput(e.target.value)}
                 className="h-11 rounded-2xl pr-9 font-mono text-sm"
-                aria-invalid={recipient.status === "bad"}
+                aria-invalid={vmDest ? vmDest === "bad" : recipient.status === "bad"}
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2">
                 {recipient.status === "checking" ? <LoaderCircle aria-hidden className="size-4 animate-spin text-muted-foreground" /> : null}
                 {recipient.status === "ok" ? <Check aria-hidden className="size-4 text-success-ink" /> : null}
               </span>
             </div>
-            <p className={cn("text-xs", recipient.status === "bad" ? "text-destructive" : "text-muted-foreground")}>
-              {recipient.status === "bad"
+            <p className={cn("text-xs", (vmDest ? vmDest === "bad" : recipient.status === "bad") ? "text-destructive" : "text-muted-foreground")}>
+              {vmDest === "ok"
+                ? `${shortAddress(settings.recipientInput.trim())} on ${VM_NAME[destVm]} gets what lands`
+                : vmDest === "bad"
+                  ? `Not a ${VM_NAME[destVm]} address`
+                  : recipient.status === "bad"
                 ? recipient.reason
                 : recipient.status === "ok"
                   ? `${recipient.name ? `${recipient.name} · ` : ""}${shortAddress(recipient.address)} gets what lands, on any route`

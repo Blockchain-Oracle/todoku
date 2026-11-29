@@ -13,6 +13,7 @@ import { findChain } from "@/engine/chains";
 import { BSC_LANE, ETH_LANE, qieBridgeV1Abi } from "@/engine/lanes";
 import { LANE_INFO, type Route, ROUTER_NAME } from "@/engine/route";
 import type { RouterId } from "@/engine/routers/types";
+import { vmOf } from "@/engine/vm";
 import type { Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
 import type { CoverStep } from "@/config/gas";
@@ -22,7 +23,7 @@ import { formatAmount, shortAddress } from "@/lib/format";
 import { logoFor, planFor, planVia } from "@/engine/pairs";
 
 import { api, type ServerTransfer } from "./api";
-import { coverNeed, ensureGas, gasNeeded } from "./gas";
+import { coverNeed, ensureGas, ensureVmGas, gasNeeded } from "./gas";
 import { type LocalTransfer, newTransferId, saveLocal } from "./local-store";
 import { amountText, PlanError, type PlanRun, planSteps, runPlan } from "./plan-exec";
 import { depositSeen, permitDeposit, relaySeen, signAndPost } from "./relay-steps";
@@ -228,7 +229,18 @@ export function useRunner() {
       if (route && !local.sourceTx) {
         // Gas on the source chain first, when the route says Todoku covers it (read again now: it may have arrived).
         const source = route.gas.find((g) => g.chainId === local.fromChainId);
-        if (source?.how === "cover") {
+        if (source?.how === "cover" && vmOf(local.fromChainId) !== "evm" && local.origin) {
+          // Solana or Tron: Todoku's fee cover sends the chain's coin to the sending wallet first.
+          currentStep = "gas-source";
+          const got = await ensureVmGas({
+            chainId: local.fromChainId,
+            owner: local.origin,
+            token: local.fromToken,
+            need: BigInt(source.need),
+            onCover: () => patch("gas-source", { state: "progress", startedAt: Date.now() }),
+          });
+          patch("gas-source", got === "held" ? { state: "skipped", note: "You have it" } : { state: "done" });
+        } else if (source?.how === "cover") {
           currentStep = "gas-source";
           // One cover a day per chain: when the release is on this same chain, it pays for that too.
           const steps: CoverStep[] = lane.chainId === local.fromChainId ? ["source", "burn"] : ["source"];

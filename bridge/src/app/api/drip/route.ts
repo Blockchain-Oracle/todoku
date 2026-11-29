@@ -5,7 +5,8 @@ import { z } from "zod";
 import { COVER_UNITS, type CoverStep, coverUnits } from "@/config/gas";
 import { db } from "@/server/db/client";
 import { drips } from "@/server/db/schema";
-import { evaluateBurnDrip, evaluatePlanDrip, evaluateStepDrip, stepCoverKey } from "@/server/drip/policy";
+import { isVmAddress, vmOf } from "@/engine/vm";
+import { evaluateBurnDrip, evaluatePlanDrip, evaluateStepDrip, evaluateVmStepDrip, stepCoverKey } from "@/server/drip/policy";
 import { enqueueDrip } from "@/server/jobs/queues";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { getTransfer } from "@/server/transfers/store";
@@ -18,8 +19,9 @@ const body = z.union([
     /** Every step this route signs on that chain (a cover is once a day per chain, so it pays for all of them). */
     steps: z.array(z.enum(Object.keys(COVER_UNITS) as [CoverStep, ...CoverStep[]])).min(1).max(4),
     chainId: z.number().int(),
-    user: z.string().refine((v) => isAddress(v)),
-    token: z.string().refine((v) => isAddress(v)),
+    /** On Solana or Tron, that chain's own address forms (checked against the chain's VM below). */
+    user: z.string().max(80),
+    token: z.string().max(80),
   }),
 ]);
 
@@ -41,10 +43,21 @@ export async function POST(request: Request): Promise<Response> {
     key = t.id;
     to = t.userAddress;
   } else {
-    const user = getAddress(parsed.data.user);
-    verdict = await evaluateStepDrip({ user, chainId: parsed.data.chainId, token: parsed.data.token, units: coverUnits(parsed.data.steps), ip });
-    key = stepCoverKey(user, parsed.data.chainId);
-    to = user.toLowerCase();
+    const { chainId, token, steps } = parsed.data;
+    const vm = vmOf(chainId);
+    if (!isVmAddress(vm, parsed.data.user) || (vm === "evm" ? !isAddress(token) : !isVmAddress(vm, token))) return Response.json({ error: "Bad request" }, { status: 400 });
+    if (vm === "evm") {
+      const user = getAddress(parsed.data.user);
+      verdict = await evaluateStepDrip({ user, chainId, token, units: coverUnits(steps), ip });
+      key = stepCoverKey(user, chainId);
+      to = user.toLowerCase();
+    } else {
+      // Solana and Tron addresses are case-sensitive: kept exactly as given.
+      const user = parsed.data.user.trim();
+      verdict = await evaluateVmStepDrip({ user, chainId, token, ip });
+      key = `cover:${user}:${chainId}:${new Date().toISOString().slice(0, 10)}`;
+      to = user;
+    }
   }
   if (!verdict.ok) return Response.json({ error: verdict.copy }, { status: verdict.status });
   const [row] = await db()

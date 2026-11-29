@@ -174,7 +174,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: st
         const route = composeRoute(q, lanes, sizeOf(input.from, amount));
         // Gas on every chain signed on: the source (approve + deposit, or a gasless signature), then the release.
         const plan = await gasPlan(
-          [sourceStep(input.from, amount, q.steps), { chainId: LANE_INFO[q.lane].chainId, units: LANE_INFO[q.lane].burnGas, covered: q.gasTopup ? "relay" : undefined, later: true }],
+          [sourceStep(input.from, amount, q.steps, input.origin), { chainId: LANE_INFO[q.lane].chainId, units: LANE_INFO[q.lane].burnGas, covered: q.gasTopup ? "relay" : undefined, later: true }],
           { user: input.user, ip },
         );
         return { ...route, gas: plan.lines, conditions: [...route.conditions, ...plan.conditions] };

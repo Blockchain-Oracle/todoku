@@ -14,8 +14,11 @@ const serverSchema = z.object({
   /** Router keys (server only; the browser never sees them). */
   RELAY_API_KEY: optionalSecret,
   LIFI_API_KEY: optionalSecret,
-  /** The fee-cover (drip) wallet: one key, one chain-scoped ledger. */
+  /** The fee-cover (drip) wallet: one key, one chain-scoped ledger (its Tron address is the same key). */
   DRIP_KEY: hexKey.optional(),
+  /** The fee-cover wallet on Solana: the secret key as a JSON array (servers), or a file holding it (local). */
+  DRIP_SOLANA_SECRET: optionalSecret,
+  DRIP_SOLANA_KEYPAIR_FILE: optionalSecret,
   /** Send-only ops alerts through Todoku's bot (no second poller). */
   TELEGRAM_BOT_TOKEN: optionalSecret,
   TELEGRAM_OPS_CHAT_ID: z.string().optional(),

@@ -12,6 +12,7 @@ import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
 import type { GasLine } from "@/engine/graph";
+import { VM_NAME, vmOf } from "@/engine/vm";
 import { LANE_INFO, type Route } from "@/engine/route";
 import { QIE_FAMILY, type Token } from "@/engine/tokens";
 import { duration, RouteLegs } from "@/features/routes/route-row";
@@ -118,6 +119,8 @@ export function ReviewSheet({
   const symbol = plan ? to.symbol : choice.deliver === "wqie" ? "WQIE" : "QIE";
   const lane = LANE_INFO[route.lane];
   const viaName = findChain(route.viaChainId)?.name ?? lane.name;
+  const sourceVm = vmOf(from.chainId);
+  const sourceSigs = sourceVm === "evm" ? 0 : route.steps.filter((st) => st.chainId === from.chainId).length || 1;
 
   async function onStart() {
     setStarting(true);
@@ -159,7 +162,10 @@ export function ReviewSheet({
             </span>
           </Row>
           <Row label="Signatures">
-            {route.signatures + choice.extraSignatures} in {connector?.name ?? "your wallet"}
+            {/* Two wallets on a Solana, Tron or TON source: that wallet sends, the EVM wallet signs the rest. */}
+            {sourceVm !== "evm"
+              ? `${sourceSigs} in your ${VM_NAME[sourceVm]} wallet · ${route.signatures + choice.extraSignatures - sourceSigs} in ${connector?.name ?? "your EVM wallet"}`
+              : `${route.signatures + choice.extraSignatures} in ${connector?.name ?? "your wallet"}`}
           </Row>
           {route.gas.map((g) => (
             <Row key={g.chainId} label={`Gas on ${findChain(g.chainId)?.name ?? ""}`}>

@@ -6,19 +6,23 @@ import { type Address, erc20Abi, formatEther, formatUnits } from "viem";
 import { COPY } from "@/config/copy";
 import { DRIP } from "@/config/drip";
 import { serverEnv } from "@/config/env";
-import { GAS } from "@/config/gas";
+import { GAS, VM_COVER_NEED } from "@/config/gas";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { chainById, findChain } from "@/engine/chains";
 import { legState } from "@/engine/legs";
 import { LANE_INFO } from "@/engine/route";
 import type { LaneId } from "@/engine/routers/types";
+import { NON_EVM_TOKENS } from "@/engine/non-evm-tokens";
 import { isNative } from "@/engine/tokens";
+import { NON_EVM_NATIVE, vmOf } from "@/engine/vm";
 import { dripAccount } from "@/server/chain/signer";
 import { publicClient } from "@/server/chain/clients";
 import { db } from "@/server/db/client";
 import { drips } from "@/server/db/schema";
 import { prices } from "@/server/prices";
 import type { TransferRow } from "@/server/transfers/store";
+import { vmBalances } from "@/server/vm/balances";
+import { solanaDripAddress, tronDripAddress } from "@/server/vm/send";
 
 /**
  * Fee cover: may Todoku's fee-cover wallet send this person a little gas on this chain? Only for a reason the chain
@@ -105,16 +109,57 @@ export async function coverGate(g: GateInput): Promise<DripVerdict> {
   // The wallet keeps enough for its own send.
   if (mine < amountWei * 2n) return { ok: false, copy: COPY.dripEmpty, status: 409 };
 
+  const limited = await limits(g.user.toLowerCase(), g.chainId, g.ip);
+  return limited ?? { ok: true, chainId: g.chainId, amountWei, reason: "" };
+}
+
+/** Once per address per chain per day, a daily cap per chain, a cap per visitor: null when within all three. */
+async function limits(address: string, chainId: number, ip: string | null): Promise<DripVerdict | null> {
   const since = new Date(Date.now() - DAY_MS);
   const live = ne(drips.status, "refused");
   const [[byAddress], [byChain], [byIp]] = await Promise.all([
-    db().select({ n: count() }).from(drips).where(and(eq(drips.toAddress, g.user.toLowerCase()), eq(drips.chainId, g.chainId), gte(drips.createdAt, since), live)),
-    db().select({ n: count() }).from(drips).where(and(eq(drips.chainId, g.chainId), gte(drips.createdAt, since), live)),
-    g.ip ? db().select({ n: count() }).from(drips).where(and(eq(drips.ip, g.ip), gte(drips.createdAt, since), live)) : Promise.resolve([{ n: 0 }]),
+    db().select({ n: count() }).from(drips).where(and(eq(drips.toAddress, address), eq(drips.chainId, chainId), gte(drips.createdAt, since), live)),
+    db().select({ n: count() }).from(drips).where(and(eq(drips.chainId, chainId), gte(drips.createdAt, since), live)),
+    ip ? db().select({ n: count() }).from(drips).where(and(eq(drips.ip, ip), gte(drips.createdAt, since), live)) : Promise.resolve([{ n: 0 }]),
   ]);
-  if (byAddress.n > 0) return { ok: false, copy: COPY.dripUsed(chain.name), status: 429 };
+  if (byAddress.n > 0) return { ok: false, copy: COPY.dripUsed(chainById(chainId).name), status: 429 };
   if (byChain.n >= DRIP.dailyCapPerChain || byIp.n >= DRIP.perIpPerDay) return { ok: false, copy: COPY.dripEmpty, status: 429 };
-  return { ok: true, chainId: g.chainId, amountWei, reason: "" };
+  return null;
+}
+
+/**
+ * Gas before a token send from Solana or Tron (revamp R4): the sender holds enough of that token there (Tron asks
+ * more: its cover costs more) and too little of the chain's coin. Read through the same readers as the balances API;
+ * sent from Todoku's Solana keypair or the fee-cover key's Tron address.
+ */
+export async function evaluateVmStepDrip(input: { user: string; chainId: number; token: string; ip: string | null }): Promise<DripVerdict> {
+  const vm = vmOf(input.chainId);
+  const need = VM_COVER_NEED[input.chainId];
+  const disabled = (serverEnv().DRIP_DISABLED_CHAINS ?? "").split(",").map((x) => Number(x.trim()));
+  if ((vm !== "svm" && vm !== "tvm") || need === undefined || disabled.includes(input.chainId)) return { ok: false, copy: COPY.dripEmpty, status: 409 };
+  if (isNative({ address: input.token })) return { ok: false, copy: COPY.gasHeld, status: 409 };
+  const native = NON_EVM_NATIVE[input.chainId];
+  const token = NON_EVM_TOKENS.find((t) => t.chainId === input.chainId && t.address === input.token);
+  const [held, price, nativePrice] = await Promise.all([
+    vmBalances(vm, input.user).catch(() => null),
+    tokenUsd(input.chainId, input.token).catch(() => null),
+    tokenUsd(input.chainId, native).catch(() => null),
+  ]);
+  if (!held || !token || price === null) return { ok: false, copy: COPY.dripEmpty, status: 409 };
+  const usd = Number(formatUnits(BigInt(held[input.token] ?? "0"), token.decimals)) * price;
+  const min = DRIP.minReasonUsdByChain[input.chainId] ?? DRIP.minReasonUsd;
+  if (usd < min) return { ok: false, copy: COPY.coverMin(min), status: 409 };
+  const have = BigInt(held[native] ?? "0");
+  if (have >= need) return { ok: false, copy: COPY.gasHeld, status: 409 };
+  const amount = need - have;
+  const decimals = vm === "svm" ? 9 : 6;
+  if (nativePrice !== null && Number(formatUnits(amount, decimals)) * nativePrice > (DRIP.maxUsd[input.chainId] ?? 0)) return { ok: false, copy: COPY.dripEmpty, status: 409 };
+  // The wallet keeps enough for its own send.
+  const wallet = vm === "svm" ? await solanaDripAddress().catch(() => null) : tronDripAddress();
+  const mine = wallet ? await vmBalances(vm, wallet).then((b) => BigInt(b[native] ?? "0")).catch(() => 0n) : 0n;
+  if (mine < amount * 2n) return { ok: false, copy: COPY.dripEmpty, status: 409 };
+  const limited = await limits(input.user, input.chainId, input.ip);
+  return limited ?? { ok: true, chainId: input.chainId, amountWei: amount, reason: `holds $${usd.toFixed(2)} of ${token.symbol} on ${chainById(input.chainId).name}` };
 }
 
 /**

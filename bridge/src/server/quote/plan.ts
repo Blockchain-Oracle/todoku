@@ -306,7 +306,7 @@ function signSteps(input: PlanInput, legs: PlanLeg[], bridge: BridgeAction, rela
     // Forwarding to the recipient: a native coin that just landed pays its own send; a token needs the chain's coin.
     if (leg.kind === "send") return isNative(leg.token) ? { chainId: leg.token.chainId, units: GAS.qie.send, arrives: true } : { chainId: leg.token.chainId, units: GAS.qie.send, later: true };
     if (leg.kind === "relay") {
-      if (first) return sourceStep(input.from, input.amount, relay?.steps ?? []);
+      if (first) return sourceStep(input.from, input.amount, relay?.steps ?? [], input.origin);
       return isNative(leg.from) ? { chainId: leg.from.chainId, units: GAS.relayNative, arrives: true } : { chainId: leg.from.chainId, units: GAS.relaySource, later: true };
     }
     if (leg.kind === "bridge") {
