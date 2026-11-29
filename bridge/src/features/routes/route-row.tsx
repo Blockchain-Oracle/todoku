@@ -12,7 +12,7 @@ import type { Leg, Route } from "@/engine/route";
 import { formatAmount, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const PROVIDER_LOGO: Record<string, string> = { Relay: "/providers/relay.webp", "QIE Bridge": "/providers/qie-bridge.webp" };
+const PROVIDER_LOGO: Record<string, string> = { Relay: "/providers/relay.webp", "QIE Bridge": "/providers/qie-bridge.webp", QIEDEX: "/providers/qiedex.png", WQIE: "/tokens/qie.webp" };
 
 /** A route that can't take this amount, and the fix when there is one (Hashi's dashed row). */
 export interface UnavailableRoute {

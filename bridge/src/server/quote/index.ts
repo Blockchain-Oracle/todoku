@@ -105,7 +105,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   if (!rateLimit("router:relay", RELAY_PER_MINUTE, 60_000).ok) return { routes: [], unavailable: [], notices: [COPY.routerDown("Relay")], quotedAt: Date.now() };
-  if (!isLanePair(input.to)) {
+  if (!isLanePair(input.to, input.from)) {
     const value = await quotePlan({ from: input.from, to: input.to, amount: BigInt(input.amount), user: input.user, placeholder: PLACEHOLDER_USER, slippageBps: input.slippageBps }, signal);
     cache.set(key, { at: Date.now(), value });
     return value;

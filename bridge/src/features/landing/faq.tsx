@@ -21,12 +21,16 @@ const QUESTIONS = [
     a: "If Relay can't fill, it refunds you on the chain you sent from. Everything else waits for you: Activity shows the transfer on any device, and Continue picks it up.",
   },
   {
+    q: "Can I swap between QIE's own tokens?",
+    a: "Yes, on QIE itself. QIE and WQIE wrap and unwrap 1:1, and QIE, WQIE, QUSDC, wUSDC.eth and wUSDT.eth swap through QIEDEX. WBNB and WETH have no QIEDEX pool yet, so the app sends them home to BNB Chain or Ethereum instead.",
+  },
+  {
     q: "Which wallets and chains?",
     a: "Any EVM wallet (QIE Wallet, MetaMask, Rabby, WalletConnect) on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon and Avalanche. Solana, Tron, TON and Bitcoin are next.",
   },
 ] as const;
 
-/** Five questions, one open at a time. */
+/** Six questions, one open at a time. */
 export function Faq() {
   return (
     <section id="faq" className="wrap scroll-mt-24 py-20 sm:py-28">

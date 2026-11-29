@@ -66,4 +66,10 @@ export const api = {
   relayQuote: (body: { from: { chainId: number; address: string }; to: { chainId: number; address: string }; amount: string; user: string; slippageBps: number | null }) =>
     call<{ steps: import("@/engine/routers/types").RouterStep[]; requestId: string | null }>("/api/quote/relay", { method: "POST", body: JSON.stringify(body) }),
   qieName: (name: string) => call<{ address: string | null }>(`/api/qie-id?name=${encodeURIComponent(name)}`),
+  /** A QIEDEX swap on QIE, built for the user's wallet (the approval first when one is needed). */
+  dexSwap: (body: { tokenIn: string; tokenOut: string; amount: string; user: string; slippageBps: number }) =>
+    call<{ amountOut: string; minAmountOut: string; approval: { to: string; data: string; value: string } | null; tx: { to: string; data: string; value: string } }>("/api/dex/swap", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

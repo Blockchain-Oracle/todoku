@@ -13,6 +13,7 @@ import { publicClient } from "@/server/chain/clients";
 import { prices } from "@/server/prices";
 
 import type { QuoteResult, Unavailable } from "./index";
+import { quoteLocal } from "./local";
 import { relayQuote, RouterError } from "./relay";
 import { roomyMinimum } from "./minimum";
 
@@ -73,6 +74,8 @@ export interface PlanInput {
 }
 
 export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<QuoteResult> {
+  // Both sides on QIE: a wrap, an unwrap or a QIEDEX swap (no bridge step).
+  if (input.from.chainId === QIE_CHAIN_ID && input.to.chainId === QIE_CHAIN_ID) return quoteLocal(input, signal);
   const legs = planFor(input.from, input.to);
   if (!legs) return { routes: [], unavailable: [], notices: ["No route between these two tokens"], quotedAt: Date.now() };
   const bridge = legs.find((l): l is Extract<PlanLeg, { kind: "bridge" }> => l.kind === "bridge")!.action;

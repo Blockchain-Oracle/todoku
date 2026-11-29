@@ -126,11 +126,16 @@ export type PlanLeg =
   | { kind: "relay"; from: Token; to: Token; /** quoted again when it runs (it follows a bridge step) */ later: boolean }
   | { kind: "bridge"; action: BridgeAction }
   | { kind: "unwrap" }
+  /** QIE → WQIE on QIE (WQIE's own deposit). */
+  | { kind: "wrap" }
+  /** One token for another on QIE, through QIEDEX (its Swap API builds the transaction; the user signs it). */
+  | { kind: "dex"; from: Token; to: Token }
   /** WUSDC → QUSDC in QIE's vault (approve + depositAndMint), and back (burnAndWithdraw). */
   | { kind: "qusdc-mint" }
   | { kind: "qusdc-redeem" };
 
-export type Direction = "in" | "out";
+/** "local": both sides on QIE (a wrap, an unwrap or a QIEDEX swap). */
+export type Direction = "in" | "out" | "local";
 
 export function isQieSide(t: Pick<Token, "chainId">): boolean {
   return t.chainId === QIE_CHAIN_ID;
@@ -139,7 +144,23 @@ export function isQieSide(t: Pick<Token, "chainId">): boolean {
 export function directionOf(from: Pick<Token, "chainId">, to: Pick<Token, "chainId">): Direction | null {
   if (!isQieSide(from) && isQieSide(to)) return "in";
   if (isQieSide(from) && !isQieSide(to)) return "out";
+  if (isQieSide(from) && isQieSide(to)) return "local";
   return null;
+}
+
+/**
+ * QIE-side tokens with a QIEDEX pool (WQIE paired with QUSDC, wUSDC.eth and wUSDT.eth; context/bridge/04 §4.1, checked
+ * again 2026-11-29). WBNB and WETH have none on QIE: QIEDEX answers "no route". The live quote still decides.
+ */
+const DEX_TOKENS = new Set([NATIVE, QIE_CONTRACTS.wqie, QIE_CONTRACTS.qusdc, QIE_CONTRACTS.wusdcEth, QIE_CONTRACTS.wusdtEth].map((a) => a.toLowerCase()));
+
+export const hasDexPool = (t: Pick<Token, "address">) => DEX_TOKENS.has(t.address.toLowerCase());
+
+/** Why two QIE-side tokens can't swap on QIE (null when they can). */
+export function localBlock(from: Token, to: Token): string | null {
+  if (!isQieSide(from) || !isQieSide(to)) return null;
+  const stuck = [from, to].find((t) => !DEX_TOKENS.has(t.address.toLowerCase()));
+  return stuck ? `No QIEDEX pool for ${stuck.symbol} yet. Send it home instead.` : null;
 }
 
 const same = (a: Pick<Token, "chainId" | "address">, b: Pick<Token, "chainId" | "address">) => tokenKey(a) === tokenKey(b);
@@ -150,6 +171,13 @@ const same = (a: Pick<Token, "chainId" | "address">, b: Pick<Token, "chainId" | 
  */
 export function planFor(from: Token, to: Token): PlanLeg[] | null {
   const dir = directionOf(from, to);
+  if (dir === "local") {
+    if (same(from, to) || localBlock(from, to)) return null;
+    const wqie = QIE_CONTRACTS.wqie.toLowerCase();
+    if (isNative(from) && to.address.toLowerCase() === wqie) return [{ kind: "wrap" }];
+    if (from.address.toLowerCase() === wqie && isNative(to)) return [{ kind: "unwrap" }];
+    return [{ kind: "dex", from, to }];
+  }
   if (dir === "in") {
     const symbol = to.address.toLowerCase();
     let action: BridgeAction | null = null;
@@ -187,8 +215,9 @@ export function planFor(from: Token, to: Token): PlanLeg[] | null {
   return null;
 }
 
-/** "Anything → native QIE or WQIE on QIE" runs on the lane engine (Relay → WQIE → burn → release). */
-export function isLanePair(to: Pick<Token, "chainId" | "address">): boolean {
+/** "Anything off QIE → native QIE or WQIE on QIE" runs on the lane engine (Relay → WQIE → burn → release). */
+export function isLanePair(to: Pick<Token, "chainId" | "address">, from?: Pick<Token, "chainId"> | null): boolean {
+  if (from && isQieSide(from)) return false;
   return to.chainId === QIE_CHAIN_ID && (isNative(to) || to.address.toLowerCase() === QIE_CONTRACTS.wqie.toLowerCase());
 }
 

@@ -14,7 +14,7 @@ import { TokenLogo } from "@/components/ui/token-logo";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
-import { directionOf, isLanePair, isQieSide, QIE_SIDE } from "@/engine/pairs";
+import { directionOf, hasDexPool, isLanePair, isQieSide, QIE_SIDE } from "@/engine/pairs";
 import type { Route } from "@/engine/route";
 import { isNative, type Token, tokenKey } from "@/engine/tokens";
 import { useActivity } from "@/features/activity/use-activity";
@@ -185,7 +185,7 @@ export default function CardInner() {
   const stale = quote.isFetching || settledRaw !== raw;
 
   // The lane engine lands native QIE; WQIE is one wrap after it. Plans land their own token.
-  const lane = to ? isLanePair(to) : false;
+  const lane = to ? isLanePair(to, from) : false;
   const deliver = to && lane && !isNative(to) ? "wqie" : "qie";
   const recipient = settings.recipient.status === "ok" ? { address: settings.recipient.address, name: settings.recipient.name } : null;
   const extraSignatures = lane ? (deliver === "wqie" ? 1 : 0) + (recipient ? 1 : 0) : 0;
@@ -222,10 +222,13 @@ export default function CardInner() {
     }
   }
 
-  /** One side is always QIE: picking QIE on both sides (or neither) swaps the other side over. */
+  /**
+   * At least one side is on QIE: both on QIE is a swap there (wrap, unwrap or QIEDEX); neither on QIE swaps the other
+   * side over. The same token on both sides clears the other side.
+   */
   function pick(side: "from" | "to", token: Token) {
     const other = side === "from" ? to : from;
-    const clash = other && isQieSide(other) === isQieSide(token);
+    const clash = other && !isQieSide(other) && !isQieSide(token);
     const replacement = clash ? (side === "from" ? from : to) : other;
     const next = { from: side === "from" ? token : replacement, to: side === "to" ? token : replacement };
     if (next.from && next.to && tokenKey(next.from) === tokenKey(next.to)) next[side === "from" ? "to" : "from"] = null;
@@ -486,6 +489,12 @@ export default function CardInner() {
         holdings={holdings}
         current={picking === "to" ? to : from}
         onSelect={(t) => picking && pick(picking, t)}
+        blockedReason={(t) => {
+          const other = picking === "to" ? from : to;
+          if (!other || !isQieSide(t) || !isQieSide(other) || tokenKey(t) === tokenKey(other)) return null;
+          if (!hasDexPool(t)) return "No QIEDEX pool yet";
+          return hasDexPool(other) ? null : `No QIEDEX pool with ${other.symbol}`;
+        }}
       />
     </div>
   );

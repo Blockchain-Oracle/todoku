@@ -14,7 +14,7 @@ export const systemHeartbeat = pgTable("system_heartbeat", {
  */
 export interface PlanLegRecord {
   id: string;
-  kind: "relay" | "bridge" | "unwrap" | "qusdc-mint" | "qusdc-redeem";
+  kind: "relay" | "bridge" | "unwrap" | "wrap" | "dex" | "qusdc-mint" | "qusdc-redeem";
   chainId: number;
   label: string;
   state: "pending" | "done";

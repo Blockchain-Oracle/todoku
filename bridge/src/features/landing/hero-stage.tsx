@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { LogoImage, TokenLogo } from "@/components/ui/token-logo";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
+import { QIE_SIDE } from "@/engine/pairs";
 import { cn } from "@/lib/utils";
 
 import type { SampleQuote } from "@/server/landing";
@@ -225,7 +226,7 @@ export function HeroStage({ sample }: { sample: SampleQuote }) {
           )}
           style={{ left: "77%", top: "50%" }}
         >
-          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Arrives as</span>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Lands as you pick</span>
           <span className="mt-2 flex items-center gap-2.5">
             <LogoImage src="/tokens/qie.webp" symbol="QIE" size={40} />
             <span>
@@ -233,8 +234,18 @@ export function HeroStage({ sample }: { sample: SampleQuote }) {
               <span className="mt-1 block text-xs text-muted-foreground">Native, pays its own gas</span>
             </span>
           </span>
+          <span className="mt-3 flex items-center gap-1.5">
+            <span className="flex -space-x-1.5">
+              {QIE_SIDE.slice(1, 5).map((t) => (
+                <span key={t.symbol} title={t.symbol} className="rounded-full ring-2 ring-card">
+                  <TokenLogo logo={t.logo} symbol={t.symbol} size={20} wrapped={t.wrapped} />
+                </span>
+              ))}
+            </span>
+            <span className="text-[11px] text-muted-foreground">or WQIE, QUSDC and more</span>
+          </span>
           <span className={cn("mt-3 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors", phase === "landed" ? "bg-mint text-success-ink" : "bg-secondary text-muted-foreground")}>
-            <Check aria-hidden className="size-3.5" /> Not WQIE, not WBNB
+            <Check aria-hidden className="size-3.5" /> In your own wallet
           </span>
         </div>
       </div>

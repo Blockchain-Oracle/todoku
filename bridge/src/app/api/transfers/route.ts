@@ -23,7 +23,7 @@ const createBody = z.object({
   kind: z.enum(["lane", "plan"]).default("lane"),
   to: z.object({ chainId: z.number().int(), token: z.string().max(64), symbol: z.string().max(24), decimals: z.number().int().min(0).max(36) }).optional(),
   legs: z
-    .array(z.object({ id: z.string().max(40), kind: z.enum(["relay", "bridge", "unwrap", "qusdc-mint", "qusdc-redeem"]), chainId: z.number().int(), label: z.string().max(120) }))
+    .array(z.object({ id: z.string().max(40), kind: z.enum(["relay", "bridge", "unwrap", "wrap", "dex", "qusdc-mint", "qusdc-redeem"]), chainId: z.number().int(), label: z.string().max(120) }))
     .max(8)
     .optional(),
 });

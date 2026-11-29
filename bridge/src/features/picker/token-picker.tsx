@@ -1,7 +1,7 @@
 "use client";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { BadgeCheck, Check, ChevronDown, Search } from "lucide-react";
+import { Ban, BadgeCheck, Check, ChevronDown, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -49,6 +49,7 @@ export function TokenPicker({
   holdings,
   current,
   onSelect,
+  blockedReason,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,6 +60,8 @@ export function TokenPicker({
   /** The token already on this side (ticked in the list). */
   current?: Token | null;
   onSelect: (token: Token) => void;
+  /** Why a token can't pair with the other side (shown on its row, greyed and not clickable); null when it can. */
+  blockedReason?: (token: Token) => string | null;
 }) {
   const [query, setQuery] = useState("");
   const [chainFilter, setChainFilter] = useState<number | null>(null);
@@ -182,7 +185,7 @@ export function TokenPicker({
                     {row.kind === "header" ? (
                       <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">{row.label}</p>
                     ) : (
-                      <TokenRow token={row.token} holding={row.holding} selected={tokenKey(row.token) === currentKey} onClick={() => choose(row.token)} />
+                      <TokenRow token={row.token} holding={row.holding} selected={tokenKey(row.token) === currentKey} blocked={blockedReason?.(row.token) ?? null} onClick={() => choose(row.token)} />
                     )}
                   </div>
                 );
@@ -195,10 +198,21 @@ export function TokenPicker({
   );
 }
 
-function TokenRow({ token, holding, selected, onClick }: { token: Token; holding?: Holding; selected: boolean; onClick: () => void }) {
+function TokenRow({ token, holding, selected, blocked, onClick }: { token: Token; holding?: Holding; selected: boolean; blocked: string | null; onClick: () => void }) {
   const chain = findChain(token.chainId);
   return (
-    <button type="button" onClick={onClick} aria-current={selected || undefined} className={cn("flex h-16 w-full items-center gap-3 rounded-2xl px-2 text-left hover:bg-secondary focus-visible:bg-secondary", selected && "bg-secondary")}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={Boolean(blocked)}
+      title={blocked ?? undefined}
+      aria-current={selected || undefined}
+      className={cn(
+        "flex h-16 w-full items-center gap-3 rounded-2xl px-2 text-left hover:bg-secondary focus-visible:bg-secondary disabled:cursor-not-allowed disabled:hover:bg-transparent",
+        selected && "bg-secondary",
+        blocked && "[&>*:not(.blocked-why)]:opacity-40",
+      )}
+    >
       <TokenLogo logo={token.logo} symbol={token.symbol} chain={chain} wrapped={token.wrapped} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1">
@@ -210,7 +224,12 @@ function TokenRow({ token, holding, selected, onClick }: { token: Token; holding
           {!isNative(token) && !token.official ? ` · ${shortAddress(token.address)}` : ""}
         </span>
       </span>
-      {holding ? (
+      {blocked ? (
+        <span className="blocked-why flex max-w-[11rem] items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-right text-[11px] font-medium leading-tight text-muted-foreground">
+          <Ban aria-hidden className="size-3.5 shrink-0" />
+          {blocked}
+        </span>
+      ) : holding ? (
         <span className="text-right">
           <span className="block text-sm font-medium">{formatUsd(holding.usd)}</span>
           <span className="block font-mono text-xs text-muted-foreground">{formatAmount(holding.amount)}</span>

@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, Check, Clock, Fuel, PenLine, X } from "lucide-react";
+import { ArrowRight, Check, Clock, Fuel, PenLine, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -7,6 +7,8 @@ import { clientEnv } from "@/config/env";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
 import { QIE_SIDE } from "@/engine/pairs";
 import type { SampleQuote } from "@/server/landing";
+
+import { BothWaysStage } from "./both-ways";
 
 /** An eyebrow and a two-tone heading, the same on every section (Todoku's landing rhythm). */
 function Heading({ eyebrow, first, second, center }: { eyebrow: string; first: string; second: string; center?: boolean }) {
@@ -21,59 +23,87 @@ function Heading({ eyebrow, first, second, center }: { eyebrow: string; first: s
   );
 }
 
-const BNB = { logo: findChain(56)?.logo, symbol: "BNB" };
-const ETH = { logo: findChain(1)?.logo, symbol: "ETH" };
+const BNB_LOGO = findChain(56)?.logo;
+const ETH_LOGO = findChain(1)?.logo;
 
-function Arrival({ from, to, good, note }: { from: ReactNode; to: ReactNode; good?: boolean; note: string }) {
+function Sym({ logo, symbol, wrapped, sub }: { logo?: string; symbol: string; wrapped?: boolean; sub?: string }) {
   return (
-    <div className={good ? "flex flex-col gap-5 rounded-[1.75rem] bg-[#161617] p-6 text-white" : "flex flex-col gap-5 rounded-[1.75rem] bg-card p-6 ring-1 ring-border"}>
-      <div className="flex items-center gap-3">
-        {from}
-        <ArrowRight aria-hidden className={good ? "size-5 text-[var(--live)]" : "size-5 text-muted-foreground"} />
-        {to}
-      </div>
-      <p className={good ? "flex items-center gap-2 text-sm font-semibold text-[#5bc18a]" : "flex items-center gap-2 text-sm font-medium text-muted-foreground"}>
-        {good ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4 text-destructive" />}
-        {note}
-      </p>
-    </div>
-  );
-}
-
-function Coin({ logo, symbol, label, wrapped }: { logo?: string; symbol: string; label: string; wrapped?: boolean }) {
-  return (
-    <span className="flex items-center gap-2.5">
-      <TokenLogo logo={logo} symbol={symbol} size={40} wrapped={wrapped} />
-      <span className="flex flex-col">
-        <span className="font-display text-xl font-bold leading-none tracking-[-0.03em]">{symbol}</span>
-        <span className="mt-1 text-xs opacity-60">{label}</span>
+    <span className="flex min-w-0 items-center gap-2.5">
+      <TokenLogo logo={logo} symbol={symbol} size={34} wrapped={wrapped} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-semibold leading-tight">{symbol}</span>
+        {sub ? <span className="truncate text-xs opacity-60">{sub}</span> : null}
       </span>
     </span>
   );
 }
 
-/** Why it exists: what QIE's own bridge hands you for BNB and ETH, next to what this one hands you. */
+/**
+ * Why: QIE's own bridge (bridge.qie.digital) hands back what you sent, wrapped; this one lets you pick what lands,
+ * any of QIE's own tokens, and swap between them once you're there.
+ */
 export function Why() {
   return (
     <section className="wrap py-20 sm:py-28">
-      <Heading eyebrow="Why" first="Send BNB to QIE, get WBNB." second="Send anything here, get QIE." />
-      <div className="mt-10 grid gap-3 md:grid-cols-3">
-        <Arrival from={<Coin {...BNB} label="on BNB Chain" />} to={<Coin logo={BNB.logo} symbol="WBNB" label="on QIE" />} note="Can't pay a fee on QIE" />
-        <Arrival from={<Coin {...ETH} label="on Ethereum" />} to={<Coin logo={ETH.logo} symbol="WETH" label="on QIE" />} note="Can't pay a fee on QIE" />
-        <Arrival
-          good
-          from={
-            <span className="flex -space-x-2.5">
-              {EVM_SOURCE_CHAINS.slice(0, 4).map((c) => (
-                <span key={c.id} className="rounded-full ring-2 ring-[#161617]">
-                  <LogoImage src={c.logo} symbol={c.name} size={36} />
+      <Heading eyebrow="Why" first="On bridge.qie.digital, BNB lands as WBNB." second="Here, you pick what lands." />
+      <div className="mt-10 grid gap-3 lg:grid-cols-[1fr_1.25fr]">
+        <div className="flex flex-col gap-4 rounded-[1.75rem] bg-card p-6 ring-1 ring-border sm:p-7">
+          <span className="flex items-center gap-2.5">
+            <LogoImage src="/providers/qie-bridge.webp" symbol="QIE Bridge" size={28} />
+            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">bridge.qie.digital</span>
+          </span>
+          <ul className="flex flex-col divide-y divide-border">
+            {[
+              { from: { logo: BNB_LOGO, symbol: "BNB", sub: "BNB Chain" }, to: { logo: BNB_LOGO, symbol: "WBNB", sub: "on QIE" } },
+              { from: { logo: ETH_LOGO, symbol: "ETH", sub: "Ethereum" }, to: { logo: ETH_LOGO, symbol: "WETH", sub: "on QIE" } },
+            ].map((row) => (
+              <li key={row.to.symbol} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-4">
+                <Sym {...row.from} />
+                <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
+                <Sym {...row.to} />
+              </li>
+            ))}
+          </ul>
+          <p className="mt-auto flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <X aria-hidden className="size-4 shrink-0 text-destructive" />
+            Neither pays a fee on QIE. Native QIE only comes from WQIE you bought first.
+          </p>
+        </div>
+
+        <div className="dark flex flex-col gap-6 rounded-[1.75rem] bg-[#161617] p-6 text-white sm:p-7">
+          <span className="flex items-center gap-2.5">
+            <span className="grid size-7 place-items-center rounded-full bg-white font-display text-sm font-bold text-[#161617]">t</span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/50">Todoku Bridge</span>
+          </span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span className="text-sm text-white/60">Send from</span>
+            <span className="flex -space-x-2">
+              {EVM_SOURCE_CHAINS.map((c) => (
+                <span key={c.id} title={c.name} className="rounded-full ring-2 ring-[#161617]">
+                  <LogoImage src={c.logo} symbol={c.name} size={30} />
                 </span>
               ))}
             </span>
-          }
-          to={<Coin logo="/tokens/qie.webp" symbol="QIE" label="native, on QIE" />}
-          note="Pays its own gas"
-        />
+          </div>
+          <div>
+            <span className="text-sm text-white/60">Land as any of QIE&apos;s own tokens</span>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {QIE_SIDE.map((t, i) => (
+                <li
+                  key={t.symbol}
+                  className={i === 0 ? "flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-sm font-semibold text-[#161617]" : "flex items-center gap-2 rounded-full bg-white/[0.08] py-1 pl-1 pr-3 text-sm font-medium ring-1 ring-white/10"}
+                >
+                  <TokenLogo logo={t.logo} symbol={t.symbol} size={24} wrapped={t.wrapped} />
+                  {t.symbol}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="mt-auto flex items-center gap-2 text-sm font-semibold text-[#5bc18a]">
+            <Check aria-hidden className="size-4 shrink-0" />
+            Native QIE pays its own gas, and you can swap between them on QIE.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -179,34 +209,13 @@ export function HowItWorks({ sample }: { sample: SampleQuote | null }) {
   );
 }
 
-/** Both ways: every token QIE's bridge carries on the QIE side, each from its official contract. */
+/** Both ways: real exits from QIE's own tokens to the seven chains, drawn one after another. */
 export function BothWays() {
   return (
     <section className="wrap py-20 sm:py-28">
-      <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
+      <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <Heading eyebrow="Both ways" first="And back out." second="To any of seven chains." />
-        <div className="rounded-[1.75rem] bg-card p-5 ring-1 ring-border sm:p-6">
-          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">From QIE · official tokens only</p>
-          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {QIE_SIDE.map((t) => (
-              <li key={t.symbol} className="flex items-center gap-2.5 rounded-2xl bg-secondary/60 p-2.5">
-                <TokenLogo logo={t.logo} symbol={t.symbol} size={30} wrapped={t.wrapped} />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t.symbol}</span>
-                <BadgeCheck aria-label="Official" className="size-4 shrink-0 text-success-ink" />
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5 flex items-center gap-3 border-t border-border pt-5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">To</span>
-            <span className="flex -space-x-2">
-              {EVM_SOURCE_CHAINS.map((c) => (
-                <span key={c.id} title={c.name} className="rounded-full ring-2 ring-card">
-                  <LogoImage src={c.logo} symbol={c.name} size={30} />
-                </span>
-              ))}
-            </span>
-          </div>
-        </div>
+        <BothWaysStage />
       </div>
     </section>
   );

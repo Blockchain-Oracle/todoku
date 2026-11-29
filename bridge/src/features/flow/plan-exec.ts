@@ -25,7 +25,7 @@ import type { StepView } from "./use-runner";
 const POLL_MS = 4_000;
 const QIE_RESERVE = parseEther("0.01");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const wqieAbi = parseAbi(["function withdraw(uint256 amount)"]);
+const wqieAbi = parseAbi(["function withdraw(uint256 amount)", "function deposit() payable"]);
 const VAULT = QIE_CONTRACTS.qusdVault;
 
 export const amountText = (raw: bigint, t: Pick<Token, "decimals">) => formatAmount(Number(formatUnits(raw, t.decimals)));
@@ -48,6 +48,9 @@ export function planSteps(legs: PlanLeg[]): StepView[] {
       ];
     }
     if (leg.kind === "unwrap") return [{ id: `${i}-sign`, label: "Unwrap WQIE into QIE", chainId: QIE_CHAIN_ID, who: "you", state: "preview" }];
+    if (leg.kind === "wrap") return [{ id: `${i}-sign`, label: "Wrap QIE into WQIE", chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: "WQIE's own contract, 1:1" }];
+    if (leg.kind === "dex")
+      return [{ id: `${i}-sign`, label: `Swap ${leg.from.symbol} for ${leg.to.symbol}`, chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: isNative(leg.from) ? "QIEDEX, on QIE" : "QIEDEX, on QIE · two signatures" }];
     if (leg.kind === "qusdc-mint") return [{ id: `${i}-sign`, label: "Turn WUSDC into QUSDC", chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: "QIE's vault, 1:1 · two signatures" }];
     return [{ id: `${i}-sign`, label: "Turn QUSDC into WUSDC", chainId: QIE_CHAIN_ID, who: "you", state: "preview", note: "QIE's vault, 1:1" }];
   });
@@ -236,13 +239,40 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
         continue;
       }
 
-      // Single signatures on QIE: unwrap WQIE, or QUSDC in and out of QIE's vault.
+      if (leg.kind === "dex") {
+        // QIEDEX builds the swap (and the approval when the token sold needs one); the user signs both on QIE.
+        await h.ensureChain(QIE_CHAIN_ID);
+        const qie = readClient(QIE_CHAIN_ID);
+        const give = isNative(leg.from) ? carry : (await balanceOf(leg.from, h.user)) < carry ? await balanceOf(leg.from, h.user) : carry;
+        h.patch(sign, { state: "active", startedAt: Date.now() });
+        const build = await api.dexSwap({ tokenIn: leg.from.address, tokenOut: leg.to.address, amount: give.toString(), user: h.user, slippageBps: h.slippageBps ?? 100 });
+        if (build.approval) {
+          h.patch(sign, { note: "Allow QIEDEX to use it first (signature 1 of 2)" });
+          const approval = await sendTransaction(wagmiConfig, { to: build.approval.to as Address, data: build.approval.data as `0x${string}`, value: 0n, chainId: QIE_CHAIN_ID });
+          await qie.waitForTransactionReceipt({ hash: approval });
+          h.patch(sign, { note: "Now the swap (signature 2 of 2)" });
+        }
+        const before = await balanceOf(leg.to, h.user);
+        const tx = await sendTransaction(wagmiConfig, { to: build.tx.to as Address, data: build.tx.data as `0x${string}`, value: BigInt(build.tx.value || "0"), chainId: QIE_CHAIN_ID });
+        h.patch(sign, { state: "progress", tx, startedAt: Date.now(), etaSeconds: 6 });
+        const receipt = await qie.waitForTransactionReceipt({ hash: tx });
+        if (receipt.status !== "success") throw new Error("The swap didn't go through on QIE. Nothing left your wallet but the network fee.");
+        const after = await balanceOf(leg.to, h.user);
+        carry = after > before ? after - before : 0n;
+        h.patch(sign, { state: "done", note: `${amountText(carry, leg.to)} ${leg.to.symbol} arrived` });
+        await report(i, tx, carry, last);
+        continue;
+      }
+
+      // Single signatures on QIE: wrap QIE, unwrap WQIE, or QUSDC in and out of QIE's vault.
       await h.ensureChain(QIE_CHAIN_ID);
       const qie = readClient(QIE_CHAIN_ID);
       h.patch(sign, { state: "active", startedAt: Date.now() });
       let tx: Hash;
       if (leg.kind === "unwrap") {
         tx = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "withdraw", args: [carry], chainId: QIE_CHAIN_ID });
+      } else if (leg.kind === "wrap") {
+        tx = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "deposit", value: carry, chainId: QIE_CHAIN_ID });
       } else if (leg.kind === "qusdc-mint") {
         await approveIfNeeded(WUSDC_QIE, VAULT, carry, h.user, QIE_CHAIN_ID, (note) => h.patch(sign, { note }));
         tx = await writeContract(wagmiConfig, { address: VAULT, abi: qusdVaultAbi, functionName: "depositAndMint", args: [carry], chainId: QIE_CHAIN_ID });

@@ -47,7 +47,7 @@ export function Hero({ data }: { data: LandingData }) {
           <span className="text-second">and back.</span>
         </h1>
         <p className="max-w-[36rem] text-balance text-[1.0625rem] leading-relaxed text-muted-foreground sm:text-lg">
-          Any coin you hold on seven chains lands as native QIE, the one that pays its own gas. No sign-in, no fee from us.
+          Bring any coin from seven chains into QIE as the token you choose, and take it back out. No sign-in, no fee from us.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link

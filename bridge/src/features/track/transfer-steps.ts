@@ -16,7 +16,7 @@ function planStepsFromTransfer(t: ServerTransfer): StepView[] {
     label: l.label,
     chainId: l.chainId,
     who: "you" as const,
-    state: l.state === "done" && (l.arrived || l.kind === "unwrap" || l.kind.startsWith("qusdc")) ? ("done" as const) : i === next && l.tx ? ("progress" as const) : ("preview" as const),
+    state: l.state === "done" && (l.arrived || l.kind === "unwrap" || l.kind === "wrap" || l.kind === "dex" || l.kind.startsWith("qusdc")) ? ("done" as const) : i === next && l.tx ? ("progress" as const) : ("preview" as const),
     tx: l.tx ?? undefined,
     note: l.arrived && t.to && i === legs.length - 1 ? `${formatAmount(Number(formatUnits(BigInt(l.arrived), t.to.decimals)))} ${t.to.symbol} arrived` : undefined,
     startedAt: i === next && l.tx ? new Date(t.updatedAt).getTime() : undefined,
