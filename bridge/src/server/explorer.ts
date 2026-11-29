@@ -1,0 +1,153 @@
+import "server-only";
+
+import { formatUnits } from "viem";
+
+import { QIE_CHAIN_ID } from "@/config/qie";
+import { findChain } from "@/engine/chains";
+import { type RowStatus, STATUSES, transferRow, type TransferRowView } from "@/features/explorer/row";
+import type { ServerTransfer } from "@/features/flow/api";
+import { listRecent, publicTransfer, type TransferRow } from "@/server/transfers/store";
+
+/**
+ * /explorer: everyone's transfers, read from the server's own records (each tx checked on chain before it was stored),
+ * never from a browser. Each row is the same view Activity and /t/<id> show (features/explorer/row.ts).
+ */
+
+export { STATUSES };
+export type ExplorerStatus = RowStatus;
+
+interface Entry extends TransferRowView {
+  usd: number | null;
+  /** QIE landed (lane transfers), for the totals. */
+  qieOut: number;
+  /** Seconds from the release signature to QIE paying out. */
+  releaseSeconds: number | null;
+  /** Every hash, address, amount, symbol and chain name, lower case. Stays on the server. */
+  match: string;
+}
+
+const LEDGER_SIZE = 2_000;
+const PAGE_SIZE = 10;
+
+function entry(r: TransferRow): Entry {
+  // The public shape is the browser's ServerTransfer, with the lane and router typed loosely in the database.
+  const row = transferRow(publicTransfer(r) as unknown as ServerTransfer);
+  const plan = r.kind === "plan";
+  const done = row.status === "done";
+  const match = [
+    r.id,
+    r.userAddress,
+    r.recipient,
+    r.sourceTx,
+    r.fillTx,
+    r.burnTx,
+    r.releaseTx,
+    r.refundTx,
+    r.finishTx,
+    r.requestId,
+    ...(r.legs ?? []).map((l) => l.tx),
+    row.from.symbol,
+    row.to.symbol,
+    row.from.amount,
+    row.to.amount,
+    findChain(row.from.chainId)?.name,
+    findChain(row.to.chainId)?.name,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return {
+    ...row,
+    usd: r.fromUsd === null ? null : Number(r.fromUsd),
+    qieOut: !plan && done && r.releasedQie ? Number(formatUnits(BigInt(r.releasedQie), 18)) : 0,
+    releaseSeconds: !plan && done && r.burnedAt ? Math.max(0, Math.round((r.updatedAt.getTime() - r.burnedAt.getTime()) / 1000)) : null,
+    match,
+  };
+}
+
+export interface Ledger {
+  entries: Entry[];
+  live: boolean;
+}
+
+/** Every transfer, newest first. A database outage gives an empty, not-live ledger rather than an error page. */
+export async function getLedger(): Promise<Ledger> {
+  try {
+    const rows = await listRecent(LEDGER_SIZE);
+    return { entries: rows.map(entry), live: true };
+  } catch {
+    return { entries: [], live: false };
+  }
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+export function ledgerTotals(entries: Entry[]) {
+  const otherChains = new Map<number, number>();
+  const qieTokens = new Map<string, { n: number; logo?: string; wrapped?: boolean }>();
+  for (const e of entries) {
+    const other = e.direction === "in" ? e.from : e.to;
+    const qie = e.direction === "in" ? e.to : e.from;
+    if (other.chainId !== QIE_CHAIN_ID) otherChains.set(other.chainId, (otherChains.get(other.chainId) ?? 0) + 1);
+    const seen = qieTokens.get(qie.symbol);
+    qieTokens.set(qie.symbol, { n: (seen?.n ?? 0) + 1, logo: qie.logo, wrapped: qie.wrapped });
+  }
+  return {
+    transfers: entries.length,
+    into: entries.filter((e) => e.direction === "in").length,
+    out: entries.filter((e) => e.direction === "out").length,
+    moved: entries.reduce((sum, e) => sum + (e.usd ?? 0), 0),
+    qieDelivered: entries.reduce((sum, e) => sum + e.qieOut, 0),
+    releaseMedian: median(entries.map((e) => e.releaseSeconds).filter((s): s is number => s !== null)),
+    otherChains: [...otherChains].map(([chainId, n]) => ({ chainId, n })).sort((a, b) => b.n - a.n),
+    qieTokens: [...qieTokens].map(([symbol, v]) => ({ symbol, ...v })).sort((a, b) => b.n - a.n),
+  };
+}
+
+/** What the page receives: the row without the server's totals inputs and search string. */
+function publicRow(e: Entry): TransferRowView {
+  return { id: e.id, at: e.at, direction: e.direction, status: e.status, waitingOnSender: e.waitingOnSender, from: e.from, to: e.to, route: e.route, links: e.links };
+}
+
+export interface LedgerQuery {
+  q?: string;
+  dir?: "in" | "out";
+  chain?: number;
+  status?: ExplorerStatus;
+  page?: number;
+}
+
+/** One page of the matching transfers, plus the counts each filter offers (computed before that filter applies). */
+export function queryLedger(entries: Entry[], query: LedgerQuery) {
+  const q = query.q?.trim().toLowerCase();
+  const searched = q ? entries.filter((e) => e.match.includes(q)) : entries;
+  const byDir = query.dir ? searched.filter((e) => e.direction === query.dir) : searched;
+  const byChain = query.chain ? byDir.filter((e) => e.from.chainId === query.chain || e.to.chainId === query.chain) : byDir;
+  const rows = query.status ? byChain.filter((e) => e.status === query.status) : byChain;
+
+  const chainCounts = new Map<number, number>();
+  for (const e of byDir) {
+    for (const id of new Set([e.from.chainId, e.to.chainId])) chainCounts.set(id, (chainCounts.get(id) ?? 0) + 1);
+  }
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(Math.max(1, query.page ?? 1), pages);
+  return {
+    rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(publicRow),
+    total: rows.length,
+    page,
+    pages,
+    pageSize: PAGE_SIZE,
+    counts: {
+      all: searched.length,
+      in: searched.filter((e) => e.direction === "in").length,
+      out: searched.filter((e) => e.direction === "out").length,
+    },
+    chains: [...chainCounts].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n),
+    statuses: STATUSES.map((id) => ({ id, n: byChain.filter((e) => e.status === id).length })),
+  };
+}

@@ -13,7 +13,7 @@ const BAR = { light: "#f2efe9", dark: "#141413" } as const;
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
-    <NextThemesProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <NextThemesProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
       <ThemeColor />
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </NextThemesProvider>

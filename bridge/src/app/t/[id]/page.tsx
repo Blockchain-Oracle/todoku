@@ -14,8 +14,10 @@ async function Track({ params }: { params: Promise<{ id: string }> }) {
 /** One transfer, shareable: the same timeline as the review modal, read from the server's record. */
 export default function TransferPage({ params }: PageProps<"/t/[id]">) {
   return (
-    <section className="wrap flex flex-col gap-6 py-12">
-      <h1 className="font-display text-3xl font-bold tracking-[-0.04em]">Transfer</h1>
+    <section className="wrap flex max-w-3xl flex-col gap-5 py-10 lg:py-14">
+      <a href="/explorer" className="w-fit font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground">
+        / Explorer / Transfer
+      </a>
       <Suspense fallback={<Skeleton className="h-72 w-full rounded-[28px]" />}>
         <Track params={params} />
       </Suspense>

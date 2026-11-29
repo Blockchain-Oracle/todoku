@@ -119,7 +119,8 @@ function LiveLine({ step, walletName }: { step: StepView; walletName: string }) 
   );
 }
 
-export function StepList({ steps, walletName = "your wallet", walletIcon }: { steps: StepView[]; walletName?: string; walletIcon?: string }) {
+/** `signer`: the badge on steps the sender signs ("you sign" on your own transfer, "sender signs" on someone else's). */
+export function StepList({ steps, walletName = "your wallet", walletIcon, signer = "you sign" }: { steps: StepView[]; walletName?: string; walletIcon?: string; signer?: string }) {
   return (
     <ol className="flex flex-col">
       {steps.map((s, i) => {
@@ -138,7 +139,7 @@ export function StepList({ steps, walletName = "your wallet", walletIcon }: { st
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className={cn("font-medium", quiet && "text-muted-foreground")}>{s.label}</span>
                 {s.who === "you" && s.state !== "done" ? (
-                  <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">you sign</span>
+                  <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{signer}</span>
                 ) : null}
               </span>
               {live ? <LiveLine step={s} walletName={walletName} /> : null}

@@ -348,7 +348,7 @@ export default function CardInner() {
             ) : null}
           </div>
           <div className="mt-2 flex items-center gap-3">
-            {usdMode ? <span className="-mr-2 font-display text-[2.6rem] font-semibold tracking-[-0.04em] text-muted-foreground">$</span> : null}
+            {usdMode ? <span className="-mr-2 font-display text-[2.6rem] font-semibold lg:text-[3.1rem] tracking-[-0.04em] text-muted-foreground">$</span> : null}
             <input
               id="pay-amount"
               inputMode="decimal"
@@ -360,7 +360,7 @@ export default function CardInner() {
                 setTyped(e.target.value.replace(",", "."));
                 setMaxSet(false);
               }}
-              className="w-full min-w-0 bg-transparent font-display text-[2.6rem] font-semibold tracking-[-0.04em] outline-none placeholder:text-muted-foreground/50"
+              className="w-full min-w-0 bg-transparent font-display text-[2.6rem] font-semibold lg:text-[3.1rem] tracking-[-0.04em] outline-none placeholder:text-muted-foreground/50"
             />
             <TokenButton token={from} onPick={() => setPicking("from")} />
           </div>
@@ -404,11 +404,11 @@ export default function CardInner() {
           <div className="mt-2 flex items-center gap-3">
             <div className={cn("min-w-0 flex-1 transition-opacity", route && stale && "opacity-55")} aria-live="polite">
               {route ? (
-                <NumberFlow value={out} format={{ maximumFractionDigits: out < 1 ? 6 : 4, minimumFractionDigits: 0 }} className="block truncate font-display text-[2.6rem] font-semibold leading-[1.2] tracking-[-0.04em]" />
+                <NumberFlow value={out} format={{ maximumFractionDigits: out < 1 ? 6 : 4, minimumFractionDigits: 0 }} className="block truncate font-display text-[2.6rem] font-semibold lg:text-[3.1rem] leading-[1.2] tracking-[-0.04em]" />
               ) : quote.isFetching && settledRaw ? (
                 <Skeleton className="my-2 h-10 w-40 rounded-xl" />
               ) : (
-                <span className="block font-display text-[2.6rem] font-semibold leading-[1.2] tracking-[-0.04em] text-muted-foreground/50">0</span>
+                <span className="block font-display text-[2.6rem] font-semibold lg:text-[3.1rem] leading-[1.2] tracking-[-0.04em] text-muted-foreground/50">0</span>
               )}
             </div>
             <TokenButton token={to} onPick={() => setPicking("to")} />

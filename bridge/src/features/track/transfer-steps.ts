@@ -23,9 +23,13 @@ function planStepsFromTransfer(t: ServerTransfer): StepView[] {
   }));
 }
 
-/** The same timeline as the card's tracker, in the same words, derived from the server's record (rule 3). */
-export function stepsFromTransfer(t: ServerTransfer): StepView[] {
+/**
+ * The same timeline as the card's tracker, in the same words, derived from the server's record (rule 3). `mine` is
+ * false for anyone looking at someone else's transfer (the explorer, a shared link): their steps belong to the sender.
+ */
+export function stepsFromTransfer(t: ServerTransfer, mine = true): StepView[] {
   if (t.kind === "plan") return planStepsFromTransfer(t);
+  const whose = mine ? "your" : "the sender's";
   const lane = LANE_INFO[t.lane];
   const source = findChain(t.from.chainId)?.name ?? "";
   const amount = formatAmount(Number(formatUnits(BigInt(t.from.amount), t.from.decimals)));
@@ -54,7 +58,7 @@ export function stepsFromTransfer(t: ServerTransfer): StepView[] {
       who: "you",
       state: t.tx.burn ? "done" : "preview",
       tx: t.tx.burn ?? undefined,
-      note: waitingOnYou ? `Waiting for your signature on ${lane.name}` : undefined,
+      note: waitingOnYou ? `Waiting for ${whose} signature on ${lane.name}` : undefined,
     },
     {
       id: "release",
@@ -75,8 +79,8 @@ export function stepsFromTransfer(t: ServerTransfer): StepView[] {
   ];
   const waitingToFinish = needsFinish(t) && t.state === "done";
   const last = t.tx.finish ? "done" : "preview";
-  if (t.deliver === "wqie") steps.push({ id: "wrap", label: "Wrap into WQIE on QIE", chainId: QIE_CHAIN_ID, who: "you", state: t.tx.finish ? "done" : last, note: waitingToFinish ? "Waiting for your signature on QIE" : undefined });
-  if (t.recipient) steps.push({ id: "send", label: `Send to ${shortAddress(t.recipient)} on QIE`, chainId: QIE_CHAIN_ID, who: "you", state: t.tx.finish ? "done" : last, tx: t.tx.finish ?? undefined, note: waitingToFinish && t.deliver !== "wqie" ? "Waiting for your signature on QIE" : undefined });
+  if (t.deliver === "wqie") steps.push({ id: "wrap", label: "Wrap into WQIE on QIE", chainId: QIE_CHAIN_ID, who: "you", state: t.tx.finish ? "done" : last, note: waitingToFinish ? `Waiting for ${whose} signature on QIE` : undefined });
+  if (t.recipient) steps.push({ id: "send", label: `Send to ${shortAddress(t.recipient)} on QIE`, chainId: QIE_CHAIN_ID, who: "you", state: t.tx.finish ? "done" : last, tx: t.tx.finish ?? undefined, note: waitingToFinish && t.deliver !== "wqie" ? `Waiting for ${whose} signature on QIE` : undefined });
   return steps;
 }
 
