@@ -4,7 +4,7 @@ import type { TonConnectUI } from "@tonconnect/ui-react";
 import { useSyncExternalStore } from "react";
 
 /**
- * TON wallets through TON Connect (AppKit's TON adapter can't connect remotely: context/bridge/08 §3.5). Loaded on
+ * TON wallets through TON Connect. Loaded on
  * first use, or at start when this browser already has a TON session (TON Connect keeps it in localStorage), so the
  * EVM-only path never downloads it.
  */

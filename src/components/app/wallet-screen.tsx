@@ -28,7 +28,7 @@ import { TrialCard } from "./trial-card";
 import { trialQuery, walletQuery } from "./wallet-queries";
 
 /**
- * Wallet, the app's home (NEAR Business's Assets page): your free first bill or what's on its way, the total in
+ * Wallet, the app's home: your free first bill or what's on its way, the total in
  * naira or dollars, your address ready to receive beside it, what you hold (every official QIE token one tap away),
  * and the two other ways QIE gets here. QIE and QUSDC pay bills; WQIE unwraps in one step; coins bridged from other chains swap
  * to QIE first (rule 4).

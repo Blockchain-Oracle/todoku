@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { Button } from "@/components/ui/button";
 
-/** Hashi's lesson: a 404 that leads somewhere (the card, or everyone's transfers), in the site's own frame. */
+/** a 404 that leads somewhere (the card, or everyone's transfers), in the site's own frame. */
 export default function NotFound() {
   return (
     <>

@@ -15,7 +15,7 @@ import { celebrate } from "@/lib/feedback";
 import { formatAmount } from "@/lib/format";
 
 /**
- * "Have QIE on an exchange?" (revamp A8): withdraw it on the QIE network straight to your own address, and the card
+ * "Have QIE on an exchange?": withdraw it on the QIE network straight to your own address, and the card
  * watches it arrive. Native QIE comes with its own gas, in one step, with no bridge at all.
  */
 export function ExchangeSheet({ open, onOpenChange, address }: { open: boolean; onOpenChange: (open: boolean) => void; address: `0x${string}` }) {

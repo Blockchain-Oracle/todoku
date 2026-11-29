@@ -31,8 +31,8 @@ export function isNative(t: Pick<Token, "address">): boolean {
 }
 
 /**
- * QIE's own tokens, from QIE's official pages (context/03-defi-and-payments/wqie-bridges-and-tokens.md).
- * These override any third-party list: LI.FI marks the unofficial Ethereum 0x775A… as verified (context/bridge/02 fact 7).
+ * QIE's own tokens, from QIE's official pages.
+ * These override any third-party list: LI.FI marks the unofficial Ethereum 0x775A… as verified.
  */
 export const QIE_FAMILY: readonly Token[] = [
   { chainId: QIE_CHAIN_ID, address: NATIVE, symbol: "QIE", name: "QIE", decimals: 18, logo: "/tokens/qie.webp", official: true },

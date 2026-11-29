@@ -3,7 +3,7 @@ import { findChain } from "@/engine/chains";
 import type { Phase, StepView } from "./use-runner";
 
 /**
- * Where a transfer stands, in one line (Hashi's tracker states, revamp R5): who holds the money now, what we're
+ * Where a transfer stands, in one line: who holds the money now, what we're
  * waiting for, whether the tab can close, and whether cancelling is still possible. Pure, from the steps alone, so the
  * card's tracker, the tab title and the toasts agree.
  */

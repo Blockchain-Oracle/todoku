@@ -37,7 +37,7 @@ async function readChainBalances(chainId: number, address: `0x${string}`, tokens
   return Object.fromEntries(results.filter((r): r is readonly [string, string] => r[1] !== null));
 }
 
-/** DefiLlama key for a token's USD price. WQIE is QIE; QUSDC is backed 1:1 by USDC (context/03 qusdc-stablecoin.md). */
+/** DefiLlama key for a token's USD price. WQIE is QIE; QUSDC is backed 1:1 by USDC. */
 export function priceKey(t: Token): string | null {
   const chain = chainById(t.chainId);
   const address = t.address.toLowerCase();
@@ -117,7 +117,7 @@ export function useEvmHoldings(address: `0x${string}` | undefined, tokens: Token
   }, [held, priceQuery.data]);
 
   const loading = Boolean(address) && chainQueries.some((q) => q.isPending && q.fetchStatus !== "idle");
-  /** Whether this token's balance was actually read (unread is never treated as zero, Hashi's rule). */
+  /** Whether this token's balance was actually read. */
   const known = useCallback(
     (t: Token) => {
       const data = chainQueries[EVM_CHAINS.findIndex((c) => c.id === t.chainId)]?.data;

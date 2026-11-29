@@ -1,7 +1,7 @@
 import { isAddress } from "viem";
 
 /**
- * Solana, Tron and TON beside the EVM chains (revamp R4; context/bridge/r4-notes.md). Relay's chain ids and currency
+ * Solana, Tron and TON beside the EVM chains. Relay's chain ids and currency
  * ids (from Relay's /chains, 2026-11-29). Each VM has its own wallet; the EVM wallet still receives on BNB Chain and
  * signs QIE's release, so a transfer from these chains uses two wallets.
  */

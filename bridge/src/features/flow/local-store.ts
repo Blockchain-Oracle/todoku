@@ -6,7 +6,7 @@ import type { ServerTransfer } from "./api";
 
 /**
  * In-flight transfers in this browser (no account needed): written after every step, so a closed tab or a reload
- * resumes where it stopped (Hashi's pattern, context/bridge/05 §5.5). The server holds the same transfer by id.
+ * resumes where it stopped. The server holds the same transfer by id.
  */
 
 export interface LocalTransfer {

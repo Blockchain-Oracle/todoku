@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { type BridgeSettings, SLIPPAGE_OPTIONS, type Slippage } from "./use-settings";
 
-/** The card's gear (Hashi's settings popover): max slippage, and who gets the QIE. The gear lights up when changed. */
+/** The card's gear: max slippage, and who gets the QIE. The gear lights up when changed. */
 /** `open`/`onOpenChange` let the card open it as a fix ("Check the recipient" → Open settings). */
 export function SettingsPopover({ settings, open, onOpenChange, destVm = "evm" }: { settings: BridgeSettings; open?: boolean; onOpenChange?: (open: boolean) => void; destVm?: Vm }) {
   const { recipient } = settings;

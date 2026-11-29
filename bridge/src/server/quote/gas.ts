@@ -15,7 +15,7 @@ import { vmBalances } from "@/server/vm/balances";
 import { feeText, maxText } from "@/engine/amounts";
 
 /**
- * Gas on every chain a route signs on (Hashi's lesson, revamp spine 2): for each chain, in signing order, whether the
+ * Gas on every chain a route signs on: for each chain, in signing order, whether the
  * person holds the fee, the input keeps it back, Relay pays it (gasless USDC, or a top-up with the fill), Todoku's fee
  * cover sends it, or nothing does. "Nothing does" becomes a refusal with the fix, before Review is enabled.
  */

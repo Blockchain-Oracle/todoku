@@ -1,7 +1,7 @@
 import type { Hex } from "viem";
 
 /**
- * Can this wallet use QIE's bridge? The bridge pays the caller's own address on the other chain (context/bridge/01 §4),
+ * Can this wallet use QIE's bridge? The bridge pays the caller's own address on the other chain,
  * so the address must be one the person controls on both sides:
  * - code on BNB Chain or Ethereum that is not an EIP-7702 delegation (a Safe or a smart account) would burn from an
  *   address that has no owner on QIE, where no CREATE2 deployer exists to put the same contract;

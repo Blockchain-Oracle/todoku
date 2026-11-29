@@ -16,7 +16,7 @@ const body = z.object({
 });
 
 /**
- * POST /api/quote/deposit → a Relay deposit address for "send from an exchange or another wallet" (revamp A3): the
+ * POST /api/quote/deposit → a Relay deposit address for "send from an exchange or another wallet": the
  * money can come from anywhere on the source chain; Relay watches the address and delivers WQIE on BNB Chain to the
  * person's own address, where they sign QIE's release as usual. Refunds go to their own address on the source chain.
  */

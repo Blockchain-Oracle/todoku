@@ -18,7 +18,7 @@ export type AnimatedBackgroundProps = {
 };
 
 /**
- * Motion-Primitives' AnimatedBackground (from Hashi's route list): one highlight that slides between the children.
+ * Motion-Primitives' AnimatedBackground: one highlight that slides between the children.
  * Controlled here: the parent owns the selection, so a re-ranked list never shows a stale highlight.
  */
 export function AnimatedBackground({ children, defaultValue, onValueChange, className, transition, enableHover = false }: AnimatedBackgroundProps) {

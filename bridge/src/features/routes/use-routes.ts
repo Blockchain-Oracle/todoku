@@ -35,7 +35,7 @@ interface RoutesResponse {
 }
 
 /**
- * The quote loop (Hashi 05 §3, Uniswap 06 §4): one request per settled input (the caller debounces), fresh for 10 s,
+ * The quote loop: one request per settled input (the caller debounces), fresh for 10 s,
  * refreshed every 30 s while the tab is visible, cancelled when the input changes, and the last answer stays on
  * screen (dimmed) while a new one loads.
  */

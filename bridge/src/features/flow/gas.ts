@@ -12,7 +12,7 @@ import { readClient } from "@/features/balances/clients";
 import { api } from "./api";
 
 /**
- * Gas right before a signature (Hashi's lesson, read again at signing): if the person's balance on this chain is
+ * Gas right before a signature: if the person's balance on this chain is
  * short, ask Todoku's fee cover and wait for it to land. Never a silent dead end: a refusal throws its own reason.
  */
 
@@ -60,7 +60,7 @@ export async function ensureGas(input: { chainId: number; user: Address; need: b
 }
 
 /**
- * The same, on Solana or Tron (revamp R4): read the sending wallet's coin through the balances API; if it's short, ask
+ * The same, on Solana or Tron: read the sending wallet's coin through the balances API; if it's short, ask
  * Todoku's fee cover (proved by the token being sent) and wait until it lands.
  */
 export async function ensureVmGas(input: { chainId: number; owner: string; token: string; need: bigint; onCover?: () => void }): Promise<"held" | "covered"> {

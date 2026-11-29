@@ -13,7 +13,7 @@ import { dripAccount } from "@/server/chain/signer";
 export const tronDripAddress = () => tronFromEvm(dripAccount().address);
 
 /**
- * The fee-cover wallet on Solana and Tron (revamp R4): a plain transfer of the chain's coin to someone who holds a
+ * The fee-cover wallet on Solana and Tron: a plain transfer of the chain's coin to someone who holds a
  * token there and too little of the coin to send it. Keys stay on the server (never printed). TON needs no cover:
  * Relay takes native TON only, which keeps its own fee.
  */

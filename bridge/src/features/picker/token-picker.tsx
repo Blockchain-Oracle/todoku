@@ -19,7 +19,7 @@ import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
- * The token selector (the Uniswap interface's, context/bridge/06 §1; Hashi's "what you hold first", 05 §2.2):
+ * The token selector:
  * search with the network selector beside it, then your tokens by USD across every chain, QIE's own tokens, the
  * popular ones, and search hits. Fixed height, so it never jumps while results load. Every token listed is QIE's own
  * (ticked) or on Relay's verified list; "usdc base" reads the chain from the words; a pasted address finds the token.

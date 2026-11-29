@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 /**
  * Open this page inside a phone wallet's own browser (S4): a phone camera opens a pay link in Safari or Chrome, where
  * no wallet lives; these links reopen it in MetaMask, Trust, Coinbase Wallet or OKX, where the wallet is right there.
- * Formats from each wallet's deep-link docs (context/codex and the S4 research, 29 Nov). Shown on phones only.
+ * Formats from each wallet's deep-link docs. Shown on phones only.
  */
 function links(url: string) {
   const bare = url.replace(/^https?:\/\//, "");

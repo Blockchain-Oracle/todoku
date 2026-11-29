@@ -10,3 +10,11 @@ contracts/broadcast
 coverage
 *.log
 bridge
+
+AGENTS.md
+CLAUDE.md
+.claude
+.codex
+context
+.firecrawl
+scratch

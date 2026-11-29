@@ -1,9 +1,9 @@
 import { QIE_CHAIN_ID, QIE_EXPLORER_URL } from "@/config/qie";
 
 /**
- * One config per chain (Uniswap's pattern, context/bridge/06 §12 #1): every badge, explorer link and timer reads
+ * One config per chain: every badge, explorer link and timer reads
  * from here. Ids are Relay's chain ids (EVM chains keep their own); Relay's list is the source of truth for non-EVM
- * ids (context/bridge/09 §1: Solana 792703809, Tron 728126428, TON 224235520, Bitcoin 8253038).
+ * ids.
  */
 
 export type ChainKind = "evm" | "svm" | "tvm" | "ton" | "btc";

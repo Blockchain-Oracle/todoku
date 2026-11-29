@@ -11,7 +11,7 @@ import { QIE_FAMILY, type Token } from "./tokens";
 /**
  * A route into QIE = a router leg (any token → WQIE at the user's own address on BNB Chain or Ethereum) + QIE's lane
  * (the user signs burn; native QIE lands at the same address). Costs, warnings and refusals come from the
- * availability graph (context/bridge/fidelity/graph.md) with one wording (src/config/copy.ts).
+ * availability graph with one wording (src/config/copy.ts).
  */
 
 export interface LaneSnapshot {
@@ -187,7 +187,7 @@ export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot, input?: In
   };
 }
 
-/** By QIE kept; "Fastest" only when it's a different route (Hashi lib/engine/rank.ts). Blocked routes sink. */
+/** By QIE kept; "Fastest" only when it's a different route. Blocked routes sink. */
 export function rankRoutes(routes: Route[]): Route[] {
   const open = routes.filter((r) => !r.conditions.some((c) => c.blocks)).sort((a, b) => (b.qieOut > a.qieOut ? 1 : b.qieOut < a.qieOut ? -1 : a.etaSeconds - b.etaSeconds));
   const blocked = routes.filter((r) => r.conditions.some((c) => c.blocks));

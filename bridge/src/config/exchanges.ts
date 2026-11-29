@@ -1,5 +1,5 @@
 /**
- * Exchanges that list QIE (context/bridge/03 §4, read from their public APIs 2026-11-29). XT and LBank confirm native
+ * Exchanges that list QIE. XT and LBank confirm native
  * QIE withdrawals on the QIE network itself, so QIE (and its gas) arrives in one step. MEXC and BingX list QIE but
  * their withdrawal network can't be read without an account: shown, and said plainly.
  */

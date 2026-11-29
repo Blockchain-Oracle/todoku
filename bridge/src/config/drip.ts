@@ -1,7 +1,7 @@
 /**
- * Fee cover rules (context/bridge/fidelity/graph.md "Drip rules"; revamp A12: every chain a person signs on).
+ * Fee cover rules.
  * Gas measured 2026-11-29: a BNB Chain burn about $0.0014, an Ethereum burn about $0.0044 at 0.04 gwei; an approve +
- * Relay deposit under $0.01 on Base, Arbitrum, Optimism, Polygon and Avalanche (context/bridge/funding.md).
+ * Relay deposit under $0.01 on Base, Arbitrum, Optimism, Polygon and Avalanche.
  */
 export const DRIP = {
   /** The holding that proves the reason (the token being sent, or what a fill delivered) must be worth this much. */

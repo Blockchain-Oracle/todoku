@@ -245,7 +245,7 @@ async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal)
     conditions.push({ id: "bridge-reserve", copy: COPY.bridgeReserve(max, bridge.get.symbol, chainById(bridge.get.chainId).name), blocks: true, fix: sizeFix(sizeOf(input.from, input.amount), Number(reserve) / Number(farOut)) });
   }
 
-  // Gas on every chain the person signs on, leg by leg (revamp spine 2).
+  // Gas on every chain the person signs on, leg by leg.
   const gas = await gasPlan(signSteps(input, legs, bridge, relay), { user: input.user, ip: input.ip });
   conditions.push(...gas.conditions);
 

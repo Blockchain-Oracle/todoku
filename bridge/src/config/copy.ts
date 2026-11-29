@@ -1,5 +1,5 @@
 /**
- * Every "can't" and every gas answer in one place, worded once (context/bridge/fidelity/capability-graph.yaml): the
+ * Every "can't" and every gas answer in one place, worded once: the
  * card, picker, review, steps, /status and the API all read these, so the words agree everywhere (rules 2–3).
  */
 export const COPY = {

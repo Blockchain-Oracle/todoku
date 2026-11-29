@@ -55,3 +55,12 @@ contracts/broadcast/*/1983
 # the bundled MCP Apps card (scripts/build-widget.mjs)
 /src/mcp/generated/
 /src/server/mcp/generated/
+
+# Local notes and agent working files (never part of the product)
+AGENTS.md
+CLAUDE.md
+.claude/
+.codex/
+context/
+.firecrawl/
+scratch/

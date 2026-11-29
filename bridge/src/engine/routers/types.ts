@@ -1,4 +1,4 @@
-/** What every router adapter hands the engine (context/bridge/09 "adapter interface"). */
+/** What every router adapter hands the engine. */
 
 export type RouterId = "relay" | "lifi" | "debridge";
 export type LaneId = "bsc" | "eth";

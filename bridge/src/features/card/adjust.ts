@@ -6,7 +6,7 @@ import { FAR, hasDexPool, isQieSide, QIE_SIDE } from "@/engine/pairs";
 import { type Token, tokenKey } from "@/engine/tokens";
 
 /**
- * Accept-and-adjust (rule 4, Hashi's picker): a token the person reaches for is never greyed out. The pick is kept,
+ * Accept-and-adjust: a token the person reaches for is never greyed out. The pick is kept,
  * the other side changes to the nearest pair that works, and a notice on the card says why (with a fix when one
  * helps). Pure, so every case is testable.
  */

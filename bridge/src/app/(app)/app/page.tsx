@@ -1,6 +1,6 @@
 import { BridgeCard } from "@/features/card/bridge-card";
 
-/** The page is the app: one short line, then the card (Uniswap's "Swap anytime, anywhere."; context/brand/lines.md). */
+/** The page is the app: one short line, then the card. */
 export default function Home() {
   return (
     <section className="wrap flex flex-1 flex-col items-center gap-8 py-10 lg:gap-9 lg:py-12">

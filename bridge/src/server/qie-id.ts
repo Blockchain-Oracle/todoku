@@ -33,7 +33,7 @@ export async function qieNameFor(address: string): Promise<string | null> {
 }
 
 /**
- * Forward lookup (name.qie → address), the official Snap's recipe (context/02-wallet-and-identity/qie-id.md): the free
+ * Forward lookup (name.qie → address), the official Snap's recipe: the free
  * IDs' record store, then the paid one, keys `evm` then `qie`; the first non-empty, non-zero address wins. The paid
  * store reverts "domain expired" for wallet-type names, which just means "not here".
  */

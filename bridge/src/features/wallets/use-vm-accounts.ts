@@ -8,7 +8,7 @@ import type { Vm } from "@/engine/vm";
 import { connectTon, useTonAddress } from "./ton";
 
 /**
- * Every wallet the person has connected, one per VM (revamp R4): the EVM wallet receives on BNB Chain and signs QIE's
+ * Every wallet the person has connected, one per VM: the EVM wallet receives on BNB Chain and signs QIE's
  * release; a Solana, Tron or TON wallet sends from its own chain. Unknown = not connected.
  */
 export function useVmAccounts(): Record<Vm, string | undefined> {

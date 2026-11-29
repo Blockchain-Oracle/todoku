@@ -16,7 +16,7 @@ import { useCopy } from "@/hooks/use-copy";
 import { shortAddress } from "@/lib/format";
 
 /**
- * "Send from an exchange or another wallet" (revamp A3): a Relay deposit address that takes this token from anywhere
+ * "Send from an exchange or another wallet": a Relay deposit address that takes this token from anywhere
  * on its chain. WQIE lands at the person's own address on BNB Chain and they sign QIE's release in their EVM wallet as
  * usual; a refund comes back to that same address on the source chain.
  */

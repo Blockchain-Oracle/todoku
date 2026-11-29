@@ -9,7 +9,7 @@ import { QIE_CHAIN_ID, QIE_EXPLORER_URL, QIE_NATIVE_CURRENCY, QIE_RPC_URLS } fro
 /**
  * One EVM connection for every EVM chain (Abu: "just one MetaMask connection"). AppKit's wagmi adapter with our own
  * RPCs as transports (Reown's RPC becomes a second fallback on the chains it serves, and never serves QIE:
- * context/bridge/08 §2.2). QIE is a custom network; its first RPC is the one wallets get when the chain is added.
+ *). QIE is a custom network; its first RPC is the one wallets get when the chain is added.
  */
 
 export const qie = defineChain({

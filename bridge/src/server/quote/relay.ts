@@ -6,7 +6,7 @@ import type { LaneId, RouterQuote } from "@/engine/routers/types";
 
 /**
  * Relay quote call. With RELAY_API_KEY: /quote/v3 (x-api-key). Without: the keyless /quote, which Relay retires on
- * 2027-02-23 (context/bridge/02 fact 5). The browser never calls Relay directly.
+ * 2027-02-23. The browser never calls Relay directly.
  */
 
 const BASE = "https://api.relay.link";

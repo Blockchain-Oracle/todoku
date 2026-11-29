@@ -1,6 +1,5 @@
 "use client";
 
-/* Copied from Hashi (apps/web/lib/feedback.ts): the completion chime and buzz. */
 /**
  * The completion moment: a short two-note chime made in the browser (no audio file), and a buzz on
  * phones that support it. Browsers only allow sound after a person has interacted with the page, so the audio is

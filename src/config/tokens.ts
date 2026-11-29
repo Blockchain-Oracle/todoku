@@ -3,7 +3,7 @@ import { QIE_CONTRACTS } from "./chain";
 /**
  * Every official token on QIE a person can hold (QIE's bridge list), with what each can do in Todoku. QIE and QUSDC
  * pay bills; WQIE unwraps into QIE in one step; the bridged coins (they can't pay gas on QIE) swap to QIE through
- * Todoku Bridge. Each holding shows its fix where it can't pay (rule 4, context/product-fidelity/product.md).
+ * Todoku Bridge. Each holding shows its fix where it can't pay.
  */
 
 export type HoldingUse = "pays" | "unwrap" | "swap";

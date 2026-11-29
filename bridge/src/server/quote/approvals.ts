@@ -9,7 +9,7 @@ import { isNative } from "@/engine/tokens";
 import { publicClient } from "@/server/chain/clients";
 
 /**
- * Exact signatures per route (revamp R3: "approve skipped or needed, USDT reset, vault approve"): an approve counts
+ * Exact signatures per route: an approve counts
  * only when the person's allowance is short, and USDT on Ethereum needs a reset to 0 first when one is already set.
  * Without a wallet every approve counts (the honest upper bound).
  */

@@ -10,7 +10,7 @@ import { publicClient } from "@/server/chain/clients";
 import { prices } from "@/server/prices";
 
 /**
- * More routers for the lane's first leg (anything → WQIE on BNB Chain), revamp D5. Probed 2026-11-29 for $200 of USDC
+ * More routers for the lane's first leg (anything → WQIE on BNB Chain). Probed 2026-11-29 for $200 of USDC
  * on Base → WQIE on BNB Chain: deBridge 1,167.41 WQIE (+0.001 ETH fixed fee, so it's offered from $200), LI.FI
  * 1,166.38 (via Mayan, $0.50 fee). Both pay the person's own address; neither needs a key at this volume.
  */

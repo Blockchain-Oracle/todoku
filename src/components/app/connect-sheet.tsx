@@ -14,7 +14,7 @@ import { sessionQuery } from "@/hooks/session-query";
 import { ResponsiveSheet } from "./responsive-sheet";
 
 /**
- * The one sign-in sheet (S1, NEAR Business's order): a passkey first, which creates a Todoku wallet for the person
+ * The one sign-in sheet: a passkey first, which creates a Todoku wallet for the person
  * with Face ID / Touch ID, then any wallet they already have (QIE Wallet, MetaMask, a phone wallet by QR, through
  * Privy's wallet list, which signs them in as it connects). Any screen opens it with `useConnectSheet().open()`;
  * `open(then)` runs `then` once the person is signed in, so the action they were taking carries on.

@@ -23,7 +23,7 @@ import { whereItStands } from "./where";
 const QIE_LOGO = QIE_FAMILY[0].logo;
 
 /**
- * The card, once a transfer starts (Hashi's tracker on the page): the trip, every step live, and what to do next.
+ * The card, once a transfer starts: the trip, every step live, and what to do next.
  * Leaving the page loses nothing: the server keeps the record and Activity reopens it here.
  */
 export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => void }) {
@@ -38,7 +38,7 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
   const where = whereItStands(steps, phase, Boolean(runner.transfer));
   const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
 
-  // The tab says where it stands, so a person in another tab sees it move (Hashi had no live title; we add it).
+  // The tab says where it stands, so a person in another tab sees it move.
   const liveLabel = where.live?.label;
   useEffect(() => {
     const original = document.title;

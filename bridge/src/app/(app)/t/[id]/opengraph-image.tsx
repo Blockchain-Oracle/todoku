@@ -13,7 +13,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 /**
- * A shared /t link shows the transfer itself (revamp R6): from → to as chain codes, the amounts, and its status, from
+ * A shared /t link shows the transfer itself: from → to as chain codes, the amounts, and its status, from
  * the same record and row view as the page (rule 7). Public words only.
  */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {

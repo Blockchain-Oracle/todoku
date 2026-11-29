@@ -128,7 +128,7 @@ async function limits(address: string, chainId: number, ip: string | null): Prom
 }
 
 /**
- * Gas before a token send from Solana or Tron (revamp R4): the sender holds enough of that token there (Tron asks
+ * Gas before a token send from Solana or Tron: the sender holds enough of that token there (Tron asks
  * more: its cover costs more) and too little of the chain's coin. Read through the same readers as the balances API;
  * sent from Todoku's Solana keypair or the fee-cover key's Tron address.
  */

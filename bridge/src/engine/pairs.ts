@@ -7,13 +7,13 @@ import { BSC_CHAIN_ID, BSC_LANE, ETH_LANE, ETHEREUM_CHAIN_ID } from "./lanes";
 import { isNative, NATIVE, QIE_FAMILY, type Token, tokenKey } from "./tokens";
 
 /**
- * Every route QIE's own bridge offers, both ways (context/bridge/01-qie-official-bridge.md §3, rows 1–10), as data:
+ * Every route QIE's own bridge offers, both ways, as data:
  * which contract the user's own wallet calls, on which chain, and what lands at the same address on the other side.
  * QIE's bridge has no recipient parameter (§4), so the user always signs the bridge step themselves.
  */
 
 export const STABLE_BRIDGE = "0x06d6eBbe926b2E6822F4415a3692160D34daacc4" as const;
-/** stable.qie.digital: USDC on Ethereum ↔ WUSDC on QIE, and the vault that turns WUSDC into QUSDC 1:1 (context/03 qusdc-stablecoin.md). */
+/** stable.qie.digital: USDC on Ethereum ↔ WUSDC on QIE, and the vault that turns WUSDC into QUSDC 1:1. */
 export const QUSDC_ETH_BRIDGE = "0xA2c2CC61f1b6B7c16bEa554c435762Bc523eEB28" as const;
 export const QUSDC_QIE_BRIDGE = "0x774C7f8Dca344fd1c25aFfC4b968d4A52365F5aE" as const;
 export const WUSDC_QIE = "0xA6d5BadE588699aD37dc29110aca0852575e26cb" as const;
@@ -168,7 +168,7 @@ export function directionOf(from: Pick<Token, "chainId">, to: Pick<Token, "chain
 }
 
 /**
- * QIE-side tokens with a QIEDEX pool (WQIE paired with QUSDC, wUSDC.eth and wUSDT.eth; context/bridge/04 §4.1, checked
+ * QIE-side tokens with a QIEDEX pool (WQIE paired with QUSDC, wUSDC.eth and wUSDT.eth, checked
  * again 2026-11-29). WBNB and WETH have none on QIE: QIEDEX answers "no route". The live quote still decides.
  */
 const DEX_TOKENS = new Set([NATIVE, QIE_CONTRACTS.wqie, QIE_CONTRACTS.qusdc, QIE_CONTRACTS.wusdcEth, QIE_CONTRACTS.wusdtEth].map((a) => a.toLowerCase()));
@@ -227,7 +227,7 @@ function plainPlans(from: Token, to: Token): PlanLeg[][] {
   if (!first) return [];
   const dir = directionOf(from, to);
   // QIE's dollars and bridged stables also go through QIE's lane and a QIEDEX swap: faster, no Ethereum gas, but the
-  // pool's price moves with size. Priced beside the 1:1 stable bridge; the one that keeps more wins (revamp A4).
+  // pool's price moves with size. Priced beside the 1:1 stable bridge; the one that keeps more wins.
   const viaLane = (t: Token) => isQieSide(t) && hasDexPool(t) && !isNative(t) && t.address.toLowerCase() !== QIE_CONTRACTS.wqie.toLowerCase();
   if (dir === "in" && viaLane(to) && !laneWqieOf(from)) {
     return [first, [{ kind: "relay", from, to: FAR.bscWqie, later: false }, { kind: "bridge", action: bridgeAction("bsc-burn-wqie") }, { kind: "dex", from: QIE_SIDE[0], to }]];

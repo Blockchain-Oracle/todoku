@@ -11,7 +11,7 @@ import { SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID, type Vm } from "@/engine/
 import { type Holding, priceKey } from "./use-holdings";
 
 /**
- * What the connected Solana, Tron and TON wallets hold of the tokens the bridge takes there (revamp R4), in the same
+ * What the connected Solana, Tron and TON wallets hold of the tokens the bridge takes there, in the same
  * shape as the EVM holdings so the picker ranks them together by USD. A chain that didn't answer is unknown, not zero.
  */
 

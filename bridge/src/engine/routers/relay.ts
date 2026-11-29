@@ -4,7 +4,7 @@ import type { LaneId, RouterQuote, RouterStep } from "./types";
 
 /**
  * Relay (relay.link), the primary router: it delivers WQIE on BNB Chain or Ethereum from every VM, with a native gas
- * top-up (context/bridge/02 §4.1, 09 §1). This file only parses: the server makes the call (it holds the key).
+ * top-up. This file only parses: the server makes the call (it holds the key).
  * Both response shapes are read: the keyless /quote (steps[].items[]) and /quote/v3 (flat steps: data and check on
  * the step itself, 09 §0 correction 1).
  */

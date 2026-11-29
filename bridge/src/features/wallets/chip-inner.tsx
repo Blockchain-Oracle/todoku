@@ -11,7 +11,7 @@ import { shortAddress } from "@/lib/format";
 import { useQieName } from "./use-qie-name";
 import { useVmAccounts } from "./use-vm-accounts";
 
-/** Each other wallet that's connected, as its chain's logo stacked before the EVM name (revamp R4). */
+/** Each other wallet that's connected, as its chain's logo stacked before the EVM name. */
 const VM_CHAIN = { svm: SOLANA_CHAIN_ID, tvm: TRON_CHAIN_ID, ton: TON_CHAIN_ID } as const;
 
 /** The header's wallet control: Connect, Restoring… after a reload, or the connected wallet by its .qie name. */

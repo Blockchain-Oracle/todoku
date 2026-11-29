@@ -1,6 +1,6 @@
 import { formatEther } from "viem";
 
-/** Number rules (Hashi's): a minimum never rounds down, a maximum never rounds up. */
+/** Number rules: a minimum never rounds down, a maximum never rounds up. */
 
 /** A short "about" figure for a fee: two significant digits, rounded up (a minimum never rounds down). */
 export function feeText(wei: bigint): string {

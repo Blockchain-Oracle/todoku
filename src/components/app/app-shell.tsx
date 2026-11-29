@@ -48,7 +48,7 @@ import { SignInPage } from "./sign-in-page";
 import { trialQuery, walletQuery } from "./wallet-queries";
 
 /**
- * The app frame, in NEAR Business's shape: an ink frame holding the sidebar (your account and balance on top, the
+ * The app frame: an ink frame holding the sidebar (your account and balance on top, the
  * places, "Get started", Settings) and the page on a light panel. Phones get a top bar and a dock. Signed out, the app
  * shows the sign-in page instead of the page asked for, and opens that page once you're in.
  */
@@ -161,7 +161,7 @@ function Frame({ pathname, children }: { pathname: string | null; children: Reac
     );
   }
 
-  // Signed out: the sign-in page, then the page that was asked for (NEAR's flow). A wallet that's connected and
+  // Signed out: the sign-in page, then the page that was asked for. A wallet that's connected and
   // being signed in, or a session still loading, is a moment, not a question.
   if (session.loading || status === "reconnecting" || status === "connecting") return <Loading />;
   if (!session.signedIn) return <SignInPage />;
@@ -237,7 +237,7 @@ function RailLink({ place, active }: { place: Place; active: boolean }) {
   );
 }
 
-/** The top of the sidebar (NEAR's treasury card): who you are, what you hold, and the account menu. */
+/** The top of the sidebar: who you are, what you hold, and the account menu. */
 function AccountCard() {
   const { address } = useConnection();
   const wallet = useQuery({
@@ -271,7 +271,7 @@ function AccountCard() {
 }
 
 /**
- * Get started (NEAR Business's checklist, no questionnaire): your account, your free first bill, QIE in your
+ * Get started: your account, your free first bill, QIE in your
  * wallet. Gone once done or dismissed.
  */
 const GET_STARTED_KEY = "todoku:get-started-dismissed";

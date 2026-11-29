@@ -8,7 +8,7 @@ import { publicClient } from "@/server/chain/client";
 /**
  * QIE's own oracle (AggregatorV3, QIE / USDT, 8 decimals) as the reference for every pay-with-QIE price. QIEDEX
  * sets what a payment costs; the oracle checks that QIEDEX isn't far off the market (a thin pool pushed for a
- * moment). The feed updates irregularly (hours apart; once 41 h, `context/03-defi-and-payments/qie-oracle.md`),
+ * moment). The feed updates irregularly,
  * so the allowed gap widens as it ages and the check steps aside past `oracleIgnoreAfterSeconds`, instead of
  * shutting QIE checkout over an old number.
  */

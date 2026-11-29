@@ -1,8 +1,7 @@
 import { parseAbi } from "viem";
 
 /**
- * QIE's own bridge, lane by lane (context/bridge/01-qie-official-bridge.md §3, verified sources in
- * .firecrawl/bridge/qie-bridge/explorer/). Every deposit pays its own caller, at the same address on the other
+ * QIE's own bridge, lane by lane, read from QIE Bridge's explorer. Every deposit pays its own caller, at the same address on the other
  * chain: there is no recipient parameter (§4). So the user's own wallet always signs the lane step.
  */
 

@@ -6,7 +6,7 @@ import { QIE_CHAIN_ID } from "@/config/qie";
 /**
  * Browser read clients per EVM chain on our own public RPCs (CORS-open, batched). Reads in the same tick fold into
  * one multicall; QIE has no canonical Multicall3, so it uses viem's deployless multicall (tested live,
- * context/bridge/07 §3.3), and it gets its own client so one failure never degrades the others (05 §2.1).
+ *), and it gets its own client so one failure never degrades the others (05 §2.1).
  */
 
 const clients = new Map<number, PublicClient>();

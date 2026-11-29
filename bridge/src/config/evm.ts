@@ -4,7 +4,7 @@ import { arbitrum, avalanche, base, bsc, mainnet, optimism, polygon } from "viem
 import { qieMainnet } from "./qie";
 
 /**
- * Public RPCs per EVM chain, best first (context/bridge/07-stack-and-infra.md §5: publicnode and the official
+ * Public RPCs per EVM chain, best first (: publicnode and the official
  * endpoints answered batch + CORS on 2026-11-29; llamarpc, Ankr and polygon-rpc failed and are left out).
  * One list for the browser and the server, so every chain the card offers is one the server can check.
  */

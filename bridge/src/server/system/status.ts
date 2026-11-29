@@ -18,7 +18,7 @@ import { vmBalances } from "@/server/vm/balances";
 import { solanaDripAddress, tronDripAddress } from "@/server/vm/send";
 
 /**
- * Everything the bridge depends on, read live (revamp A5): QIE's lanes, Relay and QIEDEX, each QIE RPC, the
+ * Everything the bridge depends on, read live: QIE's lanes, Relay and QIEDEX, each QIE RPC, the
  * fee-cover wallet on every chain (as covers left), and the worker. One read feeds /status and the ops alerts.
  */
 

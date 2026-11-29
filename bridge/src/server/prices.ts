@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-/** USD prices from DefiLlama's keyless coins API (it prices QIE and WQIE: context/bridge/07 §4.4), cached 60 s. */
+/** USD prices from DefiLlama's keyless coins API, cached 60 s. */
 
 const TTL_MS = 60_000;
 const cache = new Map<string, { at: number; price: number | null }>();

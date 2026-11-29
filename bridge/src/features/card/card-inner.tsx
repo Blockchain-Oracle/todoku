@@ -47,7 +47,7 @@ import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 import { unlockSound } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 
-/** Quote 300 ms after the last keystroke (Hashi's timing, context/bridge/05 §3.1). */
+/** Quote 300 ms after the last keystroke. */
 const QUOTE_DEBOUNCE_MS = 300;
 const RESERVE = Number(formatUnits(QIE_GAS_RESERVE, 18));
 const PICKER_CHAINS = [QIE_CHAIN_ID, ...EVM_SOURCE_CHAINS.map((c) => c.id), SOLANA_CHAIN_ID, TRON_CHAIN_ID, TON_CHAIN_ID];
@@ -97,7 +97,7 @@ function strandedHome(t: Token): Token {
   return tokenKey(t) === tokenKey(QIE_SIDE[3]) ? FAR.bnb : FAR.eth;
 }
 
-/** The token button: the token with its chain badged on, the symbol, a chevron (Hashi's TokenButton). */
+/** The token button: the token with its chain badged on, the symbol, a chevron. */
 function TokenButton({ token, onPick }: { token: Token | null; onPick: () => void }) {
   return (
     <button

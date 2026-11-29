@@ -19,7 +19,7 @@ import { duration, RouteLegs } from "@/features/routes/route-row";
 import { useQieName } from "@/features/wallets/use-qie-name";
 import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 
-/** A new quote more than this much worse than the one on screen must be accepted first (Uniswap's 1%, 06 §6). */
+/** A new quote more than this much worse than the one on screen must be accepted first. */
 const ACCEPT_BELOW = 0.99;
 
 function Amount({ label, value, symbol, logo, chainId, sub }: { label: string; value: string; symbol: string; logo?: string; chainId: number; sub?: string }) {

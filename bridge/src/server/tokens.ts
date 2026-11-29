@@ -7,7 +7,7 @@ import { normaliseToken, QIE_FAMILY, QIE_RESCUE_TOKENS, type Token, tokenKey } f
 import { QIE_CHAIN_ID } from "@/config/qie";
 
 /**
- * Token lists from Relay's currencies API (keyless; context/bridge/07 §4.1), trimmed, overridden by QIE's official
+ * Token lists from Relay's currencies API, trimmed, overridden by QIE's official
  * table and cached in memory. Nothing is fetched at build time: callers sit behind `connection()`.
  */
 

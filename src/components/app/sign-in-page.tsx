@@ -15,7 +15,7 @@ import { SignInOptions } from "./connect-sheet";
 import { trialQuery } from "./wallet-queries";
 
 /**
- * Sign in or create your account (NEAR Business's login, in a split page like Privy's): a passkey first, which makes
+ * Sign in or create your account: a passkey first, which makes
  * a Todoku wallet for you with Face ID or Touch ID, then any wallet you already have. A switch at the top shows "How
  * it works" in the same place, for anyone still deciding (on phones it's the only pitch, since the ink side is
  * hidden). Once you're in, the page you asked for opens (the app shell renders this in its place).

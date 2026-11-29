@@ -5,7 +5,7 @@ import type { Token } from "@/engine/tokens";
 import { type Vm, VM_NAME } from "@/engine/vm";
 
 /**
- * The card's button ladder (Hashi's use-swap rungs, rebuilt on the availability graph): the first missing thing wins,
+ * The card's button ladder: the first missing thing wins,
  * the button names it, the note under the card says why in full (never cut off), and when a fix exists the button is
  * that fix. Only Review is in the primary colour (rule 5). Pure, so every rung is testable.
  */

@@ -1,6 +1,6 @@
 /**
  * Every timing, limit and threshold in one place (no magic numbers in features).
- * Sources are cited per value; research files live in context/bridge/.
+ * Sources are cited per value.
  */
 
 export const WORKER = {

@@ -1,7 +1,7 @@
 import type { Token } from "./tokens";
 
 /**
- * The availability graph's vocabulary (context/bridge/fidelity/capability-graph.yaml): every reason a route can't run
+ * The availability graph's vocabulary: every reason a route can't run
  * or costs extra, and the one tap that fixes it. The quote server attaches conditions to routes; the card's button,
  * its note line, the route rows and the review all render these, so a "can't" reads the same everywhere (rules 2–3).
  */
@@ -35,7 +35,7 @@ export interface Condition {
 }
 
 /**
- * How the network fee is paid on one chain the person signs on (Hashi's lesson: gas is never a dead end).
+ * How the network fee is paid on one chain the person signs on.
  * - held: they already hold it.
  * - keeps: the native coin is also the input; the amount keeps the fee back.
  * - gasless: USDC with a permit; Relay pays the gas, the person signs a message.

@@ -5,7 +5,7 @@ import type { RouterStep } from "@/engine/routers/types";
 import { tonConnect } from "@/features/wallets/ton";
 
 /**
- * Relay's steps on Solana, Tron and TON (revamp R4; formats in context/bridge/r4-notes.md), sent from the person's own
+ * Relay's steps on Solana, Tron and TON, sent from the person's own
  * wallet on that chain. Each returns once the wallet has sent it; the caller then takes Relay's record of the deposit
  * as the transfer's source transaction (one confirmation rule for every VM).
  */
@@ -42,7 +42,7 @@ export async function sendSolana(step: RouterStep, owner: string, wallet: Solana
   const { blockhash } = await connection.getLatestBlockhash();
   const message = new TransactionMessage({ payerKey: new PublicKey(owner), recentBlockhash: blockhash, instructions }).compileToV0Message(tables);
   const result = await wallet.signAndSendTransaction(new VersionedTransaction(message));
-  // Most wallets answer with the signature; some wrap it in an object (Hashi saw Coinbase do so).
+  // Most wallets answer with the signature; some wrap it in an object.
   return typeof result === "string" ? result : result.signature;
 }
 

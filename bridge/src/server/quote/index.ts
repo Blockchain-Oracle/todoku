@@ -23,8 +23,8 @@ import { relayQuote, RouterError } from "./relay";
 
 /**
  * Prices every route into QIE for one input: Relay to WQIE on each lane, composed with QIE's lane and ranked by the
- * QIE you keep. A quote with no wallet uses a placeholder address nobody owns (prices before connecting, Hashi's
- * pattern); it never reaches a signature.
+ * QIE you keep. A quote with no wallet uses a placeholder address nobody owns (prices before connecting); it never
+ * reaches a signature.
  */
 
 export const PLACEHOLDER_USER = "0x000000000000000000000000000000000000dEaD";
@@ -155,7 +155,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: st
       }
     }),
   );
-  // More routers for the BNB Chain lane (revamp D5): deBridge from $200 (its fixed fee eats smaller transfers), LI.FI
+  // More routers for the BNB Chain lane: deBridge from $200 (its fixed fee eats smaller transfers), LI.FI
   // when Relay has no route there. Each is a row of its own; a failure leaves the others.
   const usdIn = quotes.find((q) => q?.usdIn)?.usdIn ?? null;
   const bsc = { user: input.user ?? PRICE_ONLY_USER, priceOnly: !input.user, originChainId: input.from.chainId, originCurrency: input.from.address, destinationChainId: BSC_CHAIN_ID, destinationCurrency: BSC_LANE.bscWqie, amount: input.amount, slippageBps: input.slippageBps, lane: "bsc" as const };

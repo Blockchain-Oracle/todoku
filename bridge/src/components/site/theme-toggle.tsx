@@ -5,7 +5,7 @@ import { useTheme } from "next-themes";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { useHydrated } from "@/hooks/use-hydrated";
 
-/** Light or dark (Hashi's toggle: the new theme spreads from the button), saved by next-themes; follows the device until picked. */
+/** Light or dark, saved by next-themes; follows the device until picked. */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const hydrated = useHydrated();

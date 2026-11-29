@@ -3,7 +3,7 @@ import { type Chain, defineChain } from "viem";
 /**
  * QIE mainnet (EVM chain 1990) and the QIE contracts the bridge touches.
  * Copied from Todoku's src/config/chain.ts (mainnet only: QIE's bridge has no testnet).
- * Addresses: context/bridge/01-qie-official-bridge.md and context/03-defi-and-payments/*.md (read live 2026-11-20…29).
+ * Addresses: and*.md (read live 2026-11-20…29).
  */
 
 export const QIE_CHAIN_ID = 1990 as const;
@@ -26,7 +26,7 @@ export const qieMainnet: Chain = defineChain({
   nativeCurrency: QIE_NATIVE_CURRENCY,
   rpcUrls: { default: { http: [...QIE_RPC_URLS] } },
   blockExplorers: { default: { name: "QIE Explorer", url: QIE_EXPLORER_URL, apiUrl: `${QIE_EXPLORER_URL}/api` } },
-  // QIE blocks land about every 3.6 s (context/01-qie-chain).
+  // QIE blocks land about every 3.6 s.
   blockTime: 3_600,
 });
 

@@ -1,6 +1,6 @@
 /**
  * Gas per signing step, in gas units (measured on mainnet 2026-11-29 from Abu's walks and the contracts' own
- * receipts; context/bridge/fidelity/flows.md "gas per signing chain"). The live gas price × these, with a margin,
+ * receipts "gas per signing chain"). The live gas price × these, with a margin,
  * answers "does this person hold enough to sign here?" on every chain a route touches.
  */
 export const GAS = {
@@ -61,7 +61,7 @@ export const GASLESS_USDC: Record<number, string> = {
 export const isGaslessUsdc = (chainId: number, address: string) => GASLESS_USDC[chainId] === address.toLowerCase();
 
 /**
- * Fee cover on Solana and Tron (revamp R4), in the chain's base units: what a token sender there needs for one route's
+ * Fee cover on Solana and Tron, in the chain's base units: what a token sender there needs for one route's
  * signatures. Solana: fee + priority + a token account's rent (0.003 SOL). Tron: energy for USDT approve + deposit
  * burned as TRX (about 100k energy at 100 sun, plus bandwidth: 25 TRX). TON needs none: Relay takes native TON only,
  * and a native input keeps its own fee.

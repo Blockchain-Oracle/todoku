@@ -11,7 +11,7 @@ import { publicClient } from "./chain/clients";
 /**
  * Live state of QIE's bridge lanes: paused, fee, the native QIE each lane can pay out on QIE, and the
  * Ethereum lane's shared daily allowance. Cached in memory for LANE_TTL_MS (not 'use cache': a 15 s lifetime
- * would become a dynamic hole, context/bridge/08 §7).
+ * would become a dynamic hole,).
  */
 
 const LANE_TTL_MS = 15_000;

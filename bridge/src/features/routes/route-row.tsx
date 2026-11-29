@@ -22,7 +22,7 @@ const PROVIDER_LOGO: Record<string, string> = {
   WQIE: "/tokens/qie.webp",
 };
 
-/** A route that can't take this amount, and the fix when there is one (Hashi's dashed row). */
+/** A route that can't take this amount, and the fix when there is one. */
 export interface UnavailableRoute {
   id: string;
   label: string;
@@ -96,7 +96,7 @@ export interface RowLook {
 }
 
 /**
- * Every route, always on screen (Hashi's list): the provider legs with a chain badge, Best return and Fastest pills,
+ * Every route, always on screen: the provider legs with a chain badge, Best return and Fastest pills,
  * time, fees and signatures, and what you get on the right. The highlight slides to the one you pick; the best route
  * gets two laps of a beam, then rests. Routes that can't take this amount stay listed, dashed, with the fix.
  */

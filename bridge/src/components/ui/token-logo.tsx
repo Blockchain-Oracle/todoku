@@ -6,7 +6,7 @@ import type { ChainInfo } from "@/engine/chains";
 import { cn } from "@/lib/utils";
 
 /**
- * A token's logo with its chain's logo in the corner (Uniswap's geometry, context/bridge/06 §2.1): a 16 px rounded
+ * A token's logo with its chain's logo in the corner: a 16 px rounded
  * square at the bottom-right of a 40 px logo, bordered in the card colour so it reads as cut out. A missing or broken
  * logo falls back to the first three letters of the symbol on a colour seeded from it.
  */

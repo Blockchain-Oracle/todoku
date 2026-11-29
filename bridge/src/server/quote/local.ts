@@ -16,7 +16,7 @@ import type { QuoteResult, Unavailable } from "./index";
 
 /**
  * Swaps on QIE itself, both sides QIE-side: QIE ↔ WQIE through WQIE's own deposit/withdraw (1:1), everything else
- * through QIEDEX (its public Swap API prices it from the pools on chain; context/03-defi-and-payments/qiedex.md §4).
+ * through QIEDEX.
  * One signature on QIE, plus an approval when the token in isn't native QIE.
  */
 

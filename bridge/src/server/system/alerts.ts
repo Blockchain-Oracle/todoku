@@ -10,7 +10,7 @@ import { transfers } from "@/server/db/schema";
 import { coverLow, systemStatus } from "./status";
 
 /**
- * Ops alerts to Todoku's Telegram ops chat (revamp A10), send-only through Todoku's bot: a fee-cover wallet running
+ * Ops alerts to Todoku's Telegram ops chat, send-only through Todoku's bot: a fee-cover wallet running
  * low, a transfer stalled on QIE's bridge, a router down, the BNB Chain lane paused. Each alert repeats at most every
  * six hours, so the chat stays readable. Off when the bot token or chat id isn't set.
  */

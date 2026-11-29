@@ -38,7 +38,7 @@ function Row({ provider, chainId, name, health, detail }: { provider: string; ch
   );
 }
 
-/** QIE's two bridge lanes and Relay, live, behind one dot in the card's header (Hashi's status popover). */
+/** QIE's two bridge lanes and Relay, live, behind one dot in the card's header. */
 export function StatusPopover() {
   const lanes = useQuery({
     queryKey: ["lanes"],

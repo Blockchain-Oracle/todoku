@@ -16,7 +16,7 @@ function Plain() {
   );
 }
 
-/** The header's Activity link; once the wallet layer is up it carries the "1 in progress" pill (Hashi's nav badge). */
+/** The header's Activity link; once the wallet layer is up it carries the "1 in progress" pill. */
 export function ActivityLink() {
   return (
     <WithWallet fallback={<Plain />}>
