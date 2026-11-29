@@ -36,7 +36,7 @@ Todoku Bridge: 25 USDC on Base → QIE on QIE.
 | Tool | What it does |
 | --- | --- |
 | `bridge_tokens` | The picker's list: popular tokens per chain, QIE's own list, Solana/Tron/TON tokens, or a search |
-| `bridge_deposit` | A Relay deposit address for sending from an exchange or any wallet (EVM sources, the BNB Chain lane) |
+| `bridge_deposit` | A Relay deposit address for sending from an exchange or any wallet (EVM, Solana and Tron sources, the BNB Chain lane; `origin` is the sender's own Solana or Tron address, for a refund) |
 | `bridge_relay_seen` | What Relay has seen of a request: the deposit, the fill, a refund |
 | `bridge_record` | Records the transfer once its first transaction exists (checked on chain or against Relay), then its release |
 | `bridge_view` | Where a transfer stands now |
@@ -52,11 +52,13 @@ Todoku Bridge: 25 USDC on Base → QIE on QIE.
 - **The quote.** You send / You get panels, the flip, a picker with chain chips and search, and every route. Typing re-prices.
 - **The wallet.** WalletConnect inside the card: its pairing code is drawn as the card's own QR, and each request names its chain. The person approves every step in their wallet.
 - **The run, for a route into native QIE from an EVM chain.** Gas on the source chain if Todoku covers it → the source steps (approve, deposit, or a gasless USDC signature) → the transfer recorded → Relay's fill on BNB Chain or Ethereum → gas for the release → the release, signed by the sender → QIE paid on QIE. Each step shows its transaction; a declined or failed step offers **Try again** from where it stopped.
-- **Send from an exchange instead.** A deposit address with its QR, the exact amount and the network; the card watches for the deposit (up to an hour), then runs on to the release.
+- **Send from an exchange instead.** A deposit address with its QR, the exact amount and the network; the card watches for the deposit (up to an hour), then runs on to the release. It promises the deposit address's own price, which can be lower than the wallet route's.
+- **Solana and Tron, by scanning.** The person gives their own address there (where a refund goes), and gets a Relay deposit address: a Solana Pay QR with the amount and token, or the Tron address. Any wallet or exchange sends it; the connected EVM wallet signs the release. Solana deposit addresses need the bridge's `RELAY_API_KEY`.
+- **TON, by TON Connect.** The card draws TON Connect's link as its QR (Tonkeeper, Telegram Wallet, or any TON wallet's scanner), prices the route for that wallet (`bridge_quote` with `origin`), and the wallet approves Relay's messages.
 - **A transfer opened by `bridge_status`.** The same steps from the record; when the release is waiting, one button signs it.
-- **Elsewhere.** Solana, Tron and TON wallets, multi-leg routes and sends to someone else finish on Todoku Bridge's page, which the card opens.
+- **Elsewhere.** Multi-leg routes and sends to someone else finish on Todoku Bridge's page, which the card opens with the transfer filled in (`from=`, `amount=`, `to=`, `usd=`).
 
-Content Security Policy it asks for: WalletConnect's relay, verify and RPC hosts (`connectDomains`), Verify's frame (`frameDomains`), and the token logo hosts (`resourceDomains`). In Claude it names its sandbox (`ui.domain`, the first 32 hex of SHA-256 of the connector URL at `claudemcpcontent.com`).
+Content Security Policy it asks for: WalletConnect's relay, verify and RPC hosts and TON Connect's bridges (`connectDomains`), Verify's frame (`frameDomains`), and the token logo hosts (`resourceDomains`). In Claude it names its sandbox (`ui.domain`, the first 32 hex of SHA-256 of the connector URL at `claudemcpcontent.com`).
 
 ## Limits
 

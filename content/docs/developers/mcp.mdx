@@ -38,6 +38,9 @@ These carry `_meta.ui.visibility: ["app"]`, so hosts hide them from the model.
 | --- | --- | --- |
 | `price_bill` | `payLinkId`, `editKey`, `serviceId`, `amountNaira?`, `planCode?`, `recipient?`, `meterType?` | Prices a change before it's saved: the naira, the QIE estimate, the minimum, the holder's name, and a network move when a number belongs to another network. Reads only |
 | `update_bill` | `payLinkId`, `editKey`, `serviceId?`, `amountNaira?`, `recipient?`, `planCode?`, `note?` | Replaces an unpaid link with the change (a biller of the same kind and country only) |
+| `bill_pay_tx` | `payLinkId`, `payer` | Prices the link for the wallet connected in the card and returns its one `payWithQIE` transaction (or how much QIE is missing, with a bridge link to that wallet) |
+| `bill_paid` | `orderId`, `txHash` | The card reports the payment it sent; Todoku reads that transaction from QIE and the card follows the order |
+| `bill_address` | `payLinkId` and `refundTo`, or `orderId` | Opens the bill's own QIE address (send QIE from any wallet or exchange; anything unused goes back to `refundTo`), or says how much has arrived |
 | `bridge_*` | see [Bridge MCP](/docs/developers/bridge-mcp) | The bridge card's own steps: tokens, the deposit address, the release, the fee cover, reading the chain |
 
 The edit key that lets the card change its own link comes in the result's `_meta`, never in the text the model reads.
@@ -46,7 +49,13 @@ The edit key that lets the card change its own link comes in the result's `_meta
 
 `quote`, `order_status` and `cancel_bill` carry an MCP Apps card: the resource `ui://todoku/bill-card-v2.html` (`text/html;profile=mcp-app`; the v1 address serves the same card for older chats), linked through `_meta.ui.resourceUri` and the older aliases. Its code loads from Todoku's own origin.
 
-It shows the biller's logo, the number's last digits, the amount and its QIE estimate, the note, a QR of the pay link, **Open to pay**, **Copy link** and **Cancel link**. Before anyone pays, each part opens in place: biller, amount (or plan), number and note, priced by `price_bill` as you type, saved by **Update link**. It then polls `order_status` (every 6 seconds for 3 minutes, every 15 seconds to 20 minutes, every 45 seconds to 2 hours) until **Delivered** with **View receipt**, or **Refunded**. While bills run on the provider's test system, a **Test bills** chip says so. Apps without cards get the same facts as text.
+It shows the biller's logo, the number's last digits, the amount and its QIE estimate, the note and **Cancel link**, and pays three ways, one open at a time:
+
+- **Wallet.** **Connect wallet** draws a WalletConnect code as the card's QR; any phone wallet scans it. If the wallet doesn't have QIE, the card asks it to add QIE first (through a chain the connection has), then prices the bill for that wallet (`bill_pay_tx`), and the person approves one `payWithQIE` in their wallet. Short of QIE: the card says how much and offers **Bring QIE in** (the bridge, landing in that wallet).
+- **Send QIE.** The bill's own address (`bill_address`) as an EIP-681 QR with the amount: send QIE from any wallet or exchange; the card shows what has arrived, and anything unused goes back to the refund address.
+- **Link.** The pay link's QR, **Open to pay** and **Copy link**: Todoku's pay page.
+
+The wallet code loads only on **Connect wallet**; in Claude the card shares the bridge card's sandbox, so a wallet connected there is connected here. Before anyone pays, each part opens in place: biller, amount (or plan), number and note, priced by `price_bill` as you type, saved by **Update link**. It then polls `order_status` (every 6 seconds for 3 minutes, every 15 seconds to 20 minutes, every 45 seconds to 2 hours) until **Delivered** with **View receipt**, or **Refunded**. While bills run on the provider's test system, a **Test bills** chip says so. Apps without cards get the same facts as text.
 
 ## Limits
 

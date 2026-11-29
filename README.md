@@ -133,7 +133,7 @@ The address is a [`PayInbox`](contracts/src/PayInbox.sol), created with CREATE2 
 
 ## Ask an AI app
 
-Todoku is also an MCP server, so an AI app can do the asking. Add `https://mcp.todokupay.xyz/mcp` to Claude, ChatGPT, Claude Code, Codex, Cursor or VS Code, then ask: *"Top up my mum's MTN 0803 123 4567 with ₦500."* The AI prices the bill, checks the number with the provider and shows a **Todoku card**: the bill, a QR and **Open to pay**, with **Edit** and **Cancel** until someone pays. You pay in your own wallet, and the card turns **Delivered** in the chat. The AI never holds or moves money. The app's **AI apps** page plays this chat and gives each app's one setup step.
+Todoku is also an MCP server, so an AI app can do the asking. Add `https://mcp.todokupay.xyz/mcp` to Claude, ChatGPT, Claude Code, Codex, Cursor or VS Code, then ask: *"Top up my mum's MTN 0803 123 4567 with ₦500."* The AI prices the bill, checks the number with the provider and shows a **Todoku card**: the bill, with **Edit** and **Cancel** until someone pays, and you pay right there: scan its code with your phone's wallet and approve once (it adds QIE to the wallet if needed), send QIE to the bill's own address, or open the pay link. The card turns **Delivered** in the chat. No QIE? The **Todoku Bridge card** prices every route from ten chains and you sign in your own wallet: EVM by WalletConnect, Tron by scanning a deposit address, TON by TON Connect. The AI never holds or moves money. The app's **AI apps** page plays this chat and gives each app's one setup step.
 
 <p align="center">
   <img src=".github/assets/readme/ai-apps.webp" width="900" alt="The AI apps page in Todoku: a Claude chat where Todoku's quote tool shows the ₦500 MTN card, a picker for Claude, ChatGPT, Claude Code and Codex, and the Add custom connector form with Todoku's MCP address" />
@@ -149,6 +149,7 @@ codex mcp add todoku --url https://mcp.todokupay.xyz/mcp               # Codex
 | `list_services`, `verify_recipient` | Every biller and plan; the name on a meter, smartcard or JAMB profile, checked with the provider |
 | `quote`, `order_status`, `cancel_bill` | Price the bill as a pay link (the card), follow it to Delivered or refunded, call it off before anyone pays |
 | `my_orders`, `my_recipients` | Your orders and saved numbers, after a one-time wallet sign-in: Todoku is its own OAuth server, and the wallet signs one message that moves nothing |
+| `bridge_quote`, `bridge_status` | Bridge into QIE from ten chains in the Todoku Bridge card, and follow a transfer until the QIE lands |
 
 An agent with its own wallet can pass `payer` to `quote` and get the unsigned transaction instead of a link; the escrow, caps and refunds are the same. [Set it up, app by app](https://todokupay.xyz/docs/guide/ai-apps) · [`src/mcp`](src/mcp)
 
