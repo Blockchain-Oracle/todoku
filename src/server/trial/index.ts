@@ -53,12 +53,33 @@ function welcomeConfigured(): boolean {
   return Boolean(env.WELCOME_KEY && env.ESCROW_ADDRESS && demoLine());
 }
 
+/** One free bill's worth plus its gas, rounded up: ₦100 is about 0.42 QIE today. */
+const ONE_TRIAL_WEI = 10n ** 18n;
+const FUNDED_TTL_MS = 60_000;
+let funded: { at: number; ok: boolean } | null = null;
+
+/**
+ * Whether the welcome wallet can pay for a free bill right now (read at most once a minute). The app only offers
+ * "your first bill is on us" while this holds, so nobody is promised a bill that would be refused as "paused".
+ */
+async function welcomeFunded(): Promise<boolean> {
+  if (funded && Date.now() - funded.at < FUNDED_TTL_MS) return funded.ok;
+  try {
+    const balance = await publicClient().getBalance({ address: laneAddress("welcome") });
+    funded = { at: Date.now(), ok: balance >= ONE_TRIAL_WEI + TRIAL.lowFloatWei / 20n };
+  } catch {
+    // The RPC didn't answer: keep the last answer, or say open (startTrial checks the balance again anyway).
+    funded = { at: Date.now(), ok: funded?.ok ?? true };
+  }
+  return funded.ok;
+}
+
 export async function trialStatus(owner: string | null): Promise<TrialStatus> {
   const line = demoLine();
   const testMode = deploymentTestMode();
   const [row] = owner ? await db().select().from(trials).where(eq(trials.owner, owner.toLowerCase())).limit(1) : [];
   return {
-    open: welcomeConfigured(),
+    open: welcomeConfigured() && (await welcomeFunded()),
     used: Boolean(row),
     orderId: row?.orderId ?? null,
     testMode,
