@@ -2,13 +2,18 @@
 // the card's settings and a skeleton); its code is bill.js plus the wallet's chunk (loaded when someone connects a
 // wallet), served from Todoku's origin by src/app/mcp-card/[file]/route.ts. All of it lands in
 // src/mcp/generated/bill-card-html.ts (not committed). Runs before `next dev`, `next build` and the type check.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { build } from "esbuild";
 
+// The card's styles: Todoku's own theme and Tailwind classes, for exactly what the card draws (card.css).
+const css = execFileSync("node_modules/.bin/tailwindcss", ["-i", "src/mcp/cards/bill/card.css", "--minify"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+if (!css.includes("--background")) throw new Error("The card's CSS came out without Todoku's theme");
+
 const out = await build({
-  entryPoints: ["src/mcp/cards/bill/card.ts"],
+  entryPoints: ["src/mcp/cards/bill/card.tsx"],
   bundle: true,
   minify: true,
   format: "esm",
@@ -22,14 +27,16 @@ const out = await build({
   chunkNames: "chunk-[hash]",
   legalComments: "none",
   logLevel: "warning",
+  jsx: "automatic",
   // WalletConnect's packages reach for Node's globals in places; the browser has none of them.
   define: { global: "globalThis", "process.env.NODE_ENV": '"production"' },
 });
 
 const files = Object.fromEntries(out.outputFiles.map((f) => [f.path.split("/").pop(), f.text]));
 if (!files["bill.js"]) throw new Error("No bill.js in the build");
-const shell = readFileSync("src/mcp/cards/bill/card.html", "utf8");
-for (const mark of ["__CARD_SRC__", "__CARD_CONFIG__"]) if (!shell.includes(mark)) throw new Error(`card.html must carry ${mark}`);
+const page = readFileSync("src/mcp/cards/bill/card.html", "utf8");
+for (const mark of ["__CARD_SRC__", "__CARD_CONFIG__", "__CARD_CSS__"]) if (!page.includes(mark)) throw new Error(`card.html must carry ${mark}`);
+const shell = page.replace("__CARD_CSS__", () => css.replace(/<\/style/gi, "<\\/style"));
 // The version names this build of the card's code, so its URL can be cached for good.
 const version = createHash("sha256").update(JSON.stringify(files)).update(shell).digest("hex").slice(0, 10);
 

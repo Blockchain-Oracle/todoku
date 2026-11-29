@@ -1,3 +1,5 @@
+import type { TimelineStep } from "@/lib/order-copy";
+
 /**
  * The bill card: what the agent tools return for one bill and what the in-chat card (an MCP App, `src/mcp/cards/bill`) draws.
  * The server decides the stage and the words; the card only draws them, so every host shows the same thing.
@@ -52,6 +54,13 @@ export interface BillCard {
   finished: boolean;
   /** Bills go through VTpass's test system (Test bills) while live access is closed; the QIE and escrow are real. */
   testMode?: boolean;
+  /** The app's own two lines for this bill (the pay-link page's): who it's for, and what it buys. */
+  title?: string;
+  subtitle?: string;
+  /** The biller's logo file in /logos (the app's OperatorLogo). */
+  logo?: string | null;
+  /** An order's timeline, exactly as the app's order page draws it. */
+  timeline?: TimelineStep[];
 }
 
 /**

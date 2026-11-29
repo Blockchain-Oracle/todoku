@@ -4,7 +4,8 @@ import { clientEnv, serverEnv } from "@/config/env";
 import { serviceById } from "@/config/services";
 import { type BillCard, FINISHED_STAGES, formatCardMoney, recipientLabel, stageForOrder } from "@/mcp/bill-card";
 import { shortAddress } from "@/lib/format";
-import { statusLabel } from "@/lib/order-copy";
+import { orderDetail, orderTimeline, orderTitle, statusLabel } from "@/lib/order-copy";
+import { payLinkLines } from "@/lib/pay-link-copy";
 import { identityFor } from "@/server/identity/qie-id";
 import type { OrderView } from "@/server/orders/view";
 import type { PayLinkView } from "@/server/pay-links";
@@ -56,6 +57,8 @@ export function cardFromPayLink(view: PayLinkView): BillCard {
     payLinkId: view.id,
     expiresAt: view.expiresAt,
     testMode: serverEnv().VTPASS_ENV === "sandbox",
+    ...payLinkLines(view),
+    logo: view.service.logo,
   };
   if (view.payment) {
     const stage = stageForOrder(view.payment.status);
@@ -111,6 +114,10 @@ export async function cardFromOrder(view: OrderView): Promise<BillCard> {
     receiptUrl: paid ? `${appUrl()}/r/${view.receiptSlug}` : null,
     finished: FINISHED_STAGES.has(stage),
     testMode: view.testMode || serverEnv().VTPASS_ENV === "sandbox",
+    title: view.holderMasked ?? (view.recipientLast4 ? `•••• ${view.recipientLast4}` : view.service.name),
+    subtitle: [orderTitle(view), orderDetail(view), view.holderMasked && view.recipientLast4 ? `•••• ${view.recipientLast4}` : null].filter(Boolean).join(" · "),
+    logo: view.service.logo,
+    timeline: orderTimeline(view),
   };
 }
 
@@ -121,7 +128,7 @@ export function cardText(card: BillCard): string {
   if (card.testMode) lines.push("Test bills: delivered by VTpass's test system until live access opens; the QIE and the escrow are real, on QIE mainnet.");
   if (card.stage === "pay" && card.payUrl) {
     lines.push(`Pay link: ${card.payUrl}`);
-    lines.push("The person opens it (or scans its QR code) and pays with QIE in their own wallet. If the Todoku card is showing, they can use its Open to pay button.");
+    lines.push("The person pays it with QIE in their own wallet: right in the Todoku card (Pay, which connects their phone wallet by QR, or Send QIE to the bill's own address), or by opening the link.");
   }
   if (card.receiptUrl && card.stage !== "wallet") lines.push(`Receipt: ${card.receiptUrl}`);
   return lines.join("\n");

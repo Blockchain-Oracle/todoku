@@ -1,0 +1,35 @@
+/*
+ * The chat card's styles: Todoku's own theme and Tailwind classes, compiled for exactly the files the card draws
+ * (its view and the app components it reuses). Built by scripts/build-widget.mjs into the card's page.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../../../app/theme.css";
+
+@source "./card.tsx";
+@source "./card.html";
+@source "../../../components/app/pay/operator-logo.tsx";
+@source "../../../components/app/order/order-timeline.tsx";
+@source "../../../components/ui/button.tsx";
+@source "../../../components/ui/input.tsx";
+@source "../../../components/ui/form-error.tsx";
+@source "../../../components/ui/qr-code.tsx";
+@source "../../../components/ui/qr-code-utils";
+@source "../../../components/ui/skeleton.tsx";
+@source "../../../components/ui/stepper.tsx";
+
+/* The site loads these through next/font; the card registers the same files from Todoku's origin (card.tsx). */
+:root {
+  --font-funnel-sans: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-funnel-display: "Funnel Display", "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-geist-mono: "Geist Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+
+/* The chat app draws the page behind the card. */
+html,
+body {
+  background: transparent;
+  margin: 0;
+  scroll-padding-top: 0;
+}
