@@ -43,7 +43,7 @@ export const CHAINS: readonly ChainInfo[] = [
   { id: QIE_CHAIN_ID, key: "qie", name: "QIE", kind: "evm", native: { symbol: "QIE", name: "QIE", decimals: 18 }, logo: "/tokens/qie.webp", explorer: QIE_EXPLORER_URL, txPath: "/tx/", nativePriceKey: "coingecko:qie", blockMs: 3_600, order: 0 },
   { id: 792703809, key: "solana", name: "Solana", kind: "svm", native: { symbol: "SOL", name: "Solana", decimals: 9 }, logo: relayLogo(792703809), explorer: "https://solscan.io", txPath: "/tx/", nativePriceKey: "coingecko:solana", llamaChain: "solana", blockMs: 400, order: 8 },
   { id: 728126428, key: "tron", name: "Tron", kind: "tvm", native: { symbol: "TRX", name: "TRON", decimals: 6 }, logo: relayLogo(728126428), explorer: "https://tronscan.org/#", txPath: "/transaction/", nativePriceKey: "coingecko:tron", llamaChain: "tron", blockMs: 3_000, order: 9 },
-  { id: 224235520, key: "ton", name: "TON", kind: "ton", native: { symbol: "TON", name: "Toncoin", decimals: 9 }, logo: relayLogo(224235520), explorer: "https://tonviewer.com", txPath: "/transaction/", nativePriceKey: "coingecko:the-open-network", blockMs: 5_000, order: 10 },
+  { id: 224235520, key: "ton", name: "TON", kind: "ton", native: { symbol: "TON", name: "Toncoin", decimals: 9 }, logo: "https://assets.relay.link/icons/currencies/ton.png" /* Relay's TON chain icon 403s (2026-11-29) */, explorer: "https://tonviewer.com", txPath: "/transaction/", nativePriceKey: "coingecko:the-open-network", blockMs: 5_000, order: 10 },
   { id: 8253038, key: "bitcoin", name: "Bitcoin", kind: "btc", native: { symbol: "BTC", name: "Bitcoin", decimals: 8 }, logo: relayLogo(8253038), explorer: "https://mempool.space", txPath: "/tx/", nativePriceKey: "coingecko:bitcoin", blockMs: 600_000, order: 11 },
 ] as const;
 
