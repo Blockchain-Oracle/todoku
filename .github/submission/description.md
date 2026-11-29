@@ -1,40 +1,27 @@
-Todoku: buy Nigerian airtime, data, power and TV with QIE. Delivered, or your money back.
+Todoku: pay Nigerian bills with QIE, and bridge to QIE from ten chains.
 
-THE PROBLEM
-In Nigeria, airtime, data, a meter token and the TV subscription are small bills, paid often, and the money always leaves first. When the bill doesn't arrive, getting the money back is a support queue. In one 90-day search of X we found about 30 people whose bank or telco app had taken money for airtime, data or a meter token and delivered nothing, with the bank and MTN each sending them to the other. Paying from crypto adds a second wait: the crypto bills apps hold your deposit in an account of theirs, and their worst reviews are about money stuck in it. None of the 25 or so bill, airtime and cash-out providers we checked accepts QIE at all. Every route asks you to hand the money over before the bill arrives, and leaves the refund to someone else.
+Todoku is two products on QIE mainnet, made for each other.
 
-WHAT TODOKU DOES
-You pay from your own QIE wallet in one signature, and the money waits in an escrow contract on QIE, not in an account of ours. The escrow swaps your QIE on QIEDEX into the exact QUSDC the bill costs, inside the same payment. When the provider (VTpass) confirms the bill, the escrow releases the payment to Todoku. If the bill fails, the escrow sends it back to you. If nobody acts at all, you take it back yourself once the reclaim delay passes. The provider confirms who you are paying before you pay: the name on a meter or smartcard, the minimum, what is owed.
+BILLS. Pay airtime and data on all four Nigerian networks, electricity on 12 DisCos, DStv, GOtv, StarTimes and Showmax, and WAEC and JAMB PINs with QIE or QUSDC. You sign once: QIEDEX swaps your QIE into the exact QUSDC the bill costs, the price is checked against QIE's own oracle, and an escrow contract on QIE mainnet holds the money until the provider confirms the bill. Delivered: it goes to Todoku. Failed: it comes back to you by itself. Still held after 24 hours: you take it back yourself. Todoku never holds your money.
 
-One real order from our test build: ₦500 of MTN airtime, one signature sending 2.137 test QIE, swapped for exactly 0.349265 QUSDC and held; MTN delivered 8 seconds after payment, and the escrow released it 10 seconds after payment. Across the test build's 15 failed orders, the money was back in the payer's wallet in a median of 14 seconds.
+BRIDGE. Todoku Bridge (bridge.todokupay.xyz) moves money into QIE and back out, from ten chains: Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron and TON, each with its own wallet, or from an exchange through a deposit address. It lands as the QIE token you choose, through QIE Bridge's own lanes. No sign-in, no fee from Todoku. Opened from the bills app, it lands QIE straight in your Todoku wallet.
 
-WHAT YOU CAN PAY
-Airtime and data on MTN, Airtel, Glo and T2; electricity on 12 DisCos; DStv, GOtv, StarTimes and Showmax; WAEC and JAMB PINs. 26 services from 22 billers. No sign-up, no bank account and no naira needed.
+THE PROBLEM. In Nigeria, airtime, data, a meter token and the TV subscription are small bills paid often, and the money always leaves first. When a bill doesn't arrive, the refund is a support queue. For someone holding QIE it's worse: sell on an exchange, move the money to a bank or a crypto bills app, buy the bill there, and hope. None of the 25 or so bill and cash-out providers we checked accepts QIE, and every one asks for the money before the bill arrives. And getting QIE in the first place took us an hour and four tries: no cross-chain router lists it.
 
-AROUND THE ONE PROMISE
-- Shops sell to cash customers at the agent price, up to 20 numbers in one payment, with 58 or 80 mm printed receipts and their own page.
-- Drops: fund airtime or data for up to 500 people in one payment; each person claims with a free signature, no gas; what's left goes back to the funder.
-- Pay links: anyone, including family abroad, pays a bill from a link.
-- Borrow the bill on QIELend against your QIE instead of selling it.
-- QIE back on every delivered bill, up to 2x with a verified QIE ID, and invites that earn on a friend's bills.
-- Telegram notices and renewal reminders.
-- AI apps: Todoku is an MCP server for Claude, ChatGPT, Claude Code, Codex, Cursor and VS Code. Ask "Top up my mum's MTN with ₦500": the AI prices the bill, checks the number and shows a Todoku card in the chat (QR, Open to pay, Edit, Cancel) that turns Delivered once you pay in your wallet. A one-time wallet sign-in adds your orders and saved numbers; the AI never holds or moves money.
-- History with filters and a CSV of explorer links, saved numbers with Buy again, and receipts with the token, a public share page and print.
-- Get QIE: the exchanges QIE lists, or WQIE bridged in from BNB Chain or Ethereum with no account (how Todoku's own wallets were funded).
-- A public scorecard: every order of the last 30 days, delivered or refunded, with the times, checked against the escrow's own events.
+TRY IT IN ONE TAP. Open todokupay.xyz/app and pick "Try it now, no passkey": a guest account with its own wallet in a few seconds. The first line of your Wallet is "Your first bill is on us": ₦100 of airtime paid into the mainnet escrow for you by Todoku's own wallet. You own the order and watch it go Paid, Held, Delivered, with both transactions on the receipt. A passkey (Face ID or Touch ID) keeps the account on any device; QIE Wallet, MetaMask and phone wallets connect too.
 
-BUILT ON QIE
-QIE chain (the escrow), the QIE coin (what you pay and earn cashback in), QIE Wallet (found first and connected inside its browser), QIEDEX (the swap inside the payment), QUSDC (what the escrow holds and refunds), QIE ID (names, cashback tiers, shop access, one drop claim per ID), QIELend (borrow-to-pay), the QIE Oracle (its feed age before you borrow), a naira rate feed Todoku publishes on QIE mainnet in the AggregatorV3 shape for other QIE apps, and QIE Bridge (the no-account way to get QIE).
+WAYS TO PAY.
+- In the app, one signature, with a review sheet that shows every cost: Todoku's fee (₦0, the rate carries 1%), the QIEDEX swap, QIE's oracle price.
+- Without the app: every bill has its own address. Send QIE from any wallet or an exchange; a small contract (PayInbox) can only pay that bill into the escrow or send everything back to you.
+- A pay link someone else pays, shared as a picture with its QR.
+- From an AI app: Claude, ChatGPT, Claude Code and Codex price the bill through Todoku's MCP server and show a card you pay in your own wallet. The AI never touches the money.
 
-HOW IT MAKES MONEY
-VTpass's API commission (3% on MTN airtime) and a 1% margin on the naira rate, with a ₦0 fee line. Revenue is released to a public treasury on QIE.
+AROUND THE SAME ESCROW. A Wallet that shows every official QIE token and how each one pays; shops that sell bills to cash customers with printed receipts; group gifts people claim without gas; QIE back on every delivered bill, higher with a verified QIE ID; QIELend loans instead of selling QIE; Telegram receipts; a public scorecard of every bill.
 
-ENGINEERING
-A non-upgradeable escrow with EIP-712 quotes and 39 Foundry tests, including invariants and a fork of QIE mainnet that swaps through the real QIEDEX router. An order state machine enforced in SQL, idempotency at four layers, a requery ladder for unknown outcomes, and signing lanes that save each transaction before broadcasting. 45 pages of docs.
+BUILT ON QIE. The QIE chain (TodokuEscrow, PayInboxFactory and a naira rate feed, all with verified source), the QIE coin, QIE Wallet, QIEDEX, QUSDC, QIE ID, QIE's oracle, QIELend and QIE Bridge.
 
-STATUS
-The escrow and the naira feed are deployed on QIE mainnet with verified source (escrow 0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5, feed 0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a), and the feed has published its first round. Production opens for payments when VTpass switches on live API access, which we have requested; staging.todokupay.xyz runs the same app with VTpass's test system on its own mainnet escrow. The numbers above come from our test build (a local QIE test chain with the real contracts and VTpass's sandbox). Every mainnet transaction, each linked to the QIE explorer: https://github.com/Blockchain-Oracle/todoku/blob/main/MAINNET.md . Contract addresses: https://todokupay.xyz/docs/qie/addresses
+BILLS TODAY. VTpass, our bill provider, hasn't switched on live access for Todoku yet, so production delivers through VTpass's test system and says "Test bills". The QIE, the escrow, the swaps and every release and refund are real QIE mainnet transactions. Going live is a change of keys.
 
-Live app: https://todokupay.xyz
-Docs: https://todokupay.xyz/docs
-Code: https://github.com/Blockchain-Oracle/todoku
+PROOF. Contracts on QIE mainnet with verified source; every transaction listed in MAINNET.md; 49 Foundry tests (including invariants and a QIE mainnet fork through the real QIEDEX router) and 50 vitest tests; documentation at todokupay.xyz/docs, with every page as Markdown at todokupay.xyz/llms-full.txt.
+
+Live: todokupay.xyz · Bridge: bridge.todokupay.xyz · Docs: todokupay.xyz/docs · Deck: todokupay.xyz/deck

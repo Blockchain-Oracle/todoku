@@ -28,11 +28,11 @@
   <circle cx="334" cy="124" r="9" fill="#ff5a1f" />
 
   <text class="display" font-size="92" letter-spacing="-3.5" fill="#f6efe6">
-    <tspan x="114" y="420">One bill delivered.</tspan>
-    <tspan x="114" y="520">One refunded</tspan>
-    <tspan x="114" y="620">in seconds.</tspan>
+    <tspan x="114" y="420">Bills paid with QIE.</tspan>
+    <tspan x="114" y="520">QIE bridged in</tspan>
+    <tspan x="114" y="620">from ten chains.</tspan>
   </text>
-  <text x="118" y="712" class="body" font-size="34" fill="#b9aea4">Paid with QIE, held by an escrow on QIE.</text>
+  <text x="118" y="712" class="body" font-size="34" fill="#b9aea4">Delivered, or your money back. On QIE mainnet.</text>
 
   <!-- Play button -->
   <g transform="translate(118 790)">
@@ -44,10 +44,10 @@
 
   <g filter="url(#shadow)">
     <rect x="1068" y="220" width="384" height="803" rx="48" fill="#0b0b0c" />
-    <image x="1080" y="232" width="360" height="779" preserveAspectRatio="xMidYMin slice" clip-path="url(#s1)" href="../../public/docs/shots/phone/order-delivered.webp" />
+    <image x="1080" y="232" width="360" height="779" preserveAspectRatio="xMidYMin slice" clip-path="url(#s1)" href="../../public/docs/shots/phone/pay-review.webp" />
   </g>
   <g filter="url(#shadow)">
     <rect x="1462" y="160" width="384" height="803" rx="48" fill="#0b0b0c" />
-    <image x="1474" y="172" width="360" height="779" preserveAspectRatio="xMidYMin slice" clip-path="url(#s2)" href="../../public/docs/shots/phone/order-refunded.webp" />
+    <image x="1474" y="172" width="360" height="779" preserveAspectRatio="xMidYMin slice" clip-path="url(#s2)" href="../../public/docs/shots/phone/bridge.webp" />
   </g>
 </svg>
