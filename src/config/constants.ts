@@ -360,6 +360,30 @@ export const DEMO_LINE = {
 } as const;
 
 // ── Borrow to pay on QIELend ─────────────────────────────────────────────────────────
+// ── Your first bill is on us (S3) ────────────────────────────────────────────────────────────────
+export const TRIAL = {
+  /** The free bill: this much airtime, to the demo line (Test mode) or the person's own number (live). */
+  amountLocal: 100,
+  /** Free bills from one internet address a day (a judging room shares one address). */
+  perIpPerDay: 30,
+  /** Free bills a day across everyone (Abu, 29 Nov). */
+  perDay: 100,
+  /** Alert the ops chat when the welcome wallet holds less than this (wei: 2 QIE ≈ 4 free bills). */
+  lowFloatWei: 2_000_000_000_000_000_000n,
+} as const;
+
+// ── Pay by sending QIE to the bill's own address (S4) ──────────────────────────────────────────
+export const INBOX = {
+  /** How long a bill's address holds its price (the escrow quote is signed for this long). */
+  holdSeconds: 30 * 60,
+  /** Ask for this much more QIE than today's swap needs, so a small price move still pays; the rest comes back. */
+  bufferBps: 300,
+  /** The watcher looks at every open address this often (twice inside each one-minute job). */
+  watchEverySeconds: 30,
+  /** New addresses from one visitor in ten minutes. */
+  perIpPerTenMinutes: 10,
+} as const;
+
 // ── Pay-for-me links ──
 export const PAY_LINK = {
   /** How long a link can be paid. */

@@ -65,6 +65,18 @@ export interface QuoteLine {
   confirmRepeat?: boolean;
 }
 
+/**
+ * Paid by an address that isn't the person's own wallet (server only): a bill's inbox contract (S4: the owner is the
+ * refund address, the escrow order id is fixed in advance and the price holds 30 minutes) or Todoku's welcome wallet
+ * paying a free first bill (S3). Limits, history, tokens and cashback follow `owner`.
+ */
+export interface OnBehalf {
+  owner: Address;
+  chainOrderId?: Hex;
+  holdSeconds?: number;
+  trial?: boolean;
+}
+
 export interface QuoteRequest extends QuoteLine {
   payer: string;
   asset: PayAsset;
@@ -76,6 +88,8 @@ export interface QuoteRequest extends QuoteLine {
   shop?: string;
   /** `pay_link`: paying someone's pay-for-me link; the server fills in the bill from the link. */
   payLinkId?: string;
+  /** Server only (never from a request body): paid by an address that isn't the person's own wallet. */
+  onBehalf?: OnBehalf;
 }
 
 export interface BulkQuoteRequest {
@@ -445,6 +459,7 @@ async function quoteLines(input: {
   ref?: string;
   shop?: string;
   payLinkId?: string;
+  onBehalf?: OnBehalf;
 }): Promise<{ result: QuoteResult; details: BulkQuoteResult["lineDetails"] }> {
   const env = serverEnv();
   if (!env.ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
@@ -500,9 +515,11 @@ async function quoteLines(input: {
   if (agent) agent.discountLocal = kobo(priced.reduce((sum, p) => sum + p.discountLocal, 0));
 
   // ── Rules ───────────────────────────────────────────────────────────────────────────────────────
-  const identity = await identityFor(payer);
+  // The person behind the payment: the payer's own wallet, or, for a bill's inbox, the refund address.
+  const person = input.onBehalf?.owner ?? payer;
+  const identity = await identityFor(person);
   await assertDailyCap(
-    payer.toLowerCase(),
+    person.toLowerCase(),
     totalQusdc,
     identity.verified,
     priced.map(({ line }) => ({ recipientHash: line.recipientHash, serviceId: line.service.id, amountLocal: line.amountLocal })),
@@ -515,10 +532,10 @@ async function quoteLines(input: {
   }
   const lineKeys = priced.map(({ line }) => ({ recipientHash: line.recipientHash, serviceId: line.service.id, amountLocal: line.amountLocal }));
   for (const [provider, total] of perProvider) {
-    await assertFloat(provider, total, { payer: payer.toLowerCase(), lines: lineKeys });
+    await assertFloat(provider, total, { payer: person.toLowerCase(), lines: lineKeys });
   }
   if (surface === "demo_line") {
-    await assertNoOpenGift(payer);
+    await assertNoOpenGift(person);
   } else {
     const seen = new Map<string, number>();
     for (const [i, { line }] of priced.entries()) {
@@ -579,9 +596,14 @@ async function quoteLines(input: {
   const shop = !agent && input.shop ? await resolveShop(input.shop, payer).catch(() => null) : null;
 
   // ── Store and sign ──────────────────────────────────────────────────────────────────────────────
-  const expiry = Math.floor(Date.now() / 1000) + QUOTE.ttlSeconds;
+  const expiry = Math.floor(Date.now() / 1000) + (input.onBehalf?.holdSeconds ?? QUOTE.ttlSeconds);
   const batchId = bulk ? randomUUID() : null;
-  const stored = priced.map((p) => ({ ...p, chainOrderId: randomHex32(), receiptSlug: randomBytes(12).toString("base64url") }));
+  if (input.onBehalf && priced.length !== 1) throw new QuoteError("bad_request", "One bill at a time");
+  const stored = priced.map((p) => ({
+    ...p,
+    chainOrderId: input.onBehalf?.chainOrderId ?? randomHex32(),
+    receiptSlug: randomBytes(12).toString("base64url"),
+  }));
   const signature = await signQuote(escrow, {
     payer,
     orderIds: stored.map((s) => s.chainOrderId),
@@ -630,6 +652,7 @@ async function quoteLines(input: {
         ...s.terms,
         swap: asset === "QIE" ? { maxQieWei: maxQieWei?.toString(), costPct: swapCostPct, lines: stored.length } : null,
         testMode: providerTestMode(line.service.provider),
+        ...(input.onBehalf?.trial ? { trial: true } : {}),
       };
       const [order] = await tx
         .insert(orders)
@@ -669,6 +692,7 @@ async function quoteLines(input: {
           customerLabelEnc: line.customerLabel ? encrypt(line.customerLabel) : null,
           viaShop: shop?.wallet ?? null,
           payLinkId: input.payLinkId ?? null,
+          owner: input.onBehalf ? input.onBehalf.owner.toLowerCase() : null,
         })
         .returning({ id: orders.id });
       await tx
@@ -788,6 +812,7 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     ref: req.ref,
     shop: req.shop,
     payLinkId: req.surface === "pay_link" ? req.payLinkId : undefined,
+    onBehalf: req.onBehalf,
   });
   return result;
 }

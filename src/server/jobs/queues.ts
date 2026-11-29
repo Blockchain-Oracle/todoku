@@ -28,6 +28,8 @@ export const QUEUES = {
   rewards: "rewards.payout",
   /** Drops: void failed claims, send ended pots home, lapse unfunded drops. */
   drops: "drops.tend",
+  /** Bills paid by sending QIE to their own address: pay, report partial payments, refund expired addresses (S4). */
+  inboxes: "inbox.tend",
   /** Telegram: a notice about one order (delivered, refunded, a pay link paid) to whoever follows it. */
   telegramNotify: "telegram.notify",
   /** Telegram: due reminders (TV due dates, data plans running out, "remind me"). */
@@ -86,6 +88,7 @@ export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, "name">> = {
   [QUEUES.feed]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 180 },
   [QUEUES.rewards]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 300 },
   [QUEUES.drops]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 60 },
+  [QUEUES.inboxes]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 90 },
   [QUEUES.oauthPurge]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 120 },
   [QUEUES.telegramNotify]: { policy: "stately", retryLimit: 4, retryDelay: 15, retryBackoff: true, expireInSeconds: 180 },
   [QUEUES.telegramReminders]: { policy: "exclusive", retryLimit: 0, expireInSeconds: 120 },

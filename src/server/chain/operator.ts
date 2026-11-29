@@ -27,7 +27,7 @@ import { activeChainId } from "./network";
 const HELD = 1; // TodokuEscrow.Status.Held
 const RECEIPT_TIMEOUT_MS = 90_000;
 
-export type Lane = "operator" | "feed" | "rewards";
+export type Lane = "operator" | "feed" | "rewards" | "welcome";
 
 function account(lane: Lane = "operator") {
   const env = serverEnv();
@@ -35,6 +35,11 @@ function account(lane: Lane = "operator") {
     // Cashback and referral payouts only ever come from the rewards wallet's capped float, never the operator.
     if (!env.REWARDS_KEY) throw new Error("REWARDS_KEY is not configured");
     return privateKeyToAccount(env.REWARDS_KEY as Hex);
+  }
+  if (lane === "welcome") {
+    // Free first bills are paid from the welcome wallet's own float (S3), funded separately from everything else.
+    if (!env.WELCOME_KEY) throw new Error("WELCOME_KEY is not configured");
+    return privateKeyToAccount(env.WELCOME_KEY as Hex);
   }
   const key = lane === "feed" && env.FEED_KEY ? env.FEED_KEY : env.OPERATOR_KEY;
   if (!key) throw new Error("OPERATOR_KEY is not configured");

@@ -134,6 +134,20 @@
       "when": 1795531204429,
       "tag": "0018_fonbnk_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795968203490,
+      "tag": "0019_pay_inboxes",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795968607691,
+      "tag": "0020_trials",
+      "breakpoints": true
     }
   ]
 }

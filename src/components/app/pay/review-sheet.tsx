@@ -37,6 +37,7 @@ import { billLines } from "./bill-lines";
 import { LoanEntry, LoanPanel } from "./loan-panel";
 import { useSaleMode } from "./sale-mode";
 import { StepStatus } from "../step-status";
+import { SendQie, type SendQieBill } from "./send-qie";
 
 /**
  * The review sheet: stacked cards, the fee in the totals, one button.
@@ -247,6 +248,22 @@ function ReviewBody({
 
   const { service, phone, plan, demoLine, bill, bulk, payLink } = request;
   const word = RECIPIENT_WORD[service.recipient];
+  // Pay without the app (S4): the bill's own QIE address. Not for the demo line, shop sales or bulk sales.
+  const [sendMode, setSendMode] = useState(false);
+  const sendable = !demoLine && !bulk && !sale && service.provider === "vtpass";
+  const sendBill: SendQieBill = payLink
+    ? { payLink: payLink.id }
+    : {
+        serviceId: service.id,
+        recipient: bill ? bill.recipient : (phone ?? undefined),
+        amountLocal: request.amountLocal,
+        planCode: bill?.planCode ?? plan?.code,
+        meterType: bill?.meterType,
+        subscriptionType: bill?.subscriptionType,
+        quantity: bill?.quantity,
+        contactPhone: bill?.contactPhone,
+        confirmRepeat: confirmRepeat || undefined,
+      };
   const quote = useQuery({
     queryKey: [
       "quote",
@@ -291,7 +308,7 @@ function ReviewBody({
               shop: sale ? undefined : storedShop()?.handle,
             },
       ),
-    enabled: Boolean(address) && (!(sale || request.bulk) || session.signedIn) && !payment.spent,
+    enabled: Boolean(address) && (!(sale || request.bulk) || session.signedIn) && !payment.spent && !sendMode,
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
     // Kept as long as the price lives, so switching QIE ↔ QUSDC and back reuses it instead of re-pricing.
@@ -336,6 +353,22 @@ function ReviewBody({
   const currency = COUNTRY_CURRENCY[service.country];
   // An agent price can land on kobo (₦992.50): show them rather than round the amount paid.
   const nairaText = formatLocal(naira, currency, { kobo: !Number.isInteger(naira) });
+
+  if (sendMode) {
+    return (
+      <div className="space-y-3 pb-2">
+        <section className="flex items-center gap-3 rounded-[26px] border border-border bg-card p-4">
+          <OperatorLogo name={service.shortName} logo={service.logo} className="size-11" />
+          <div className="min-w-0 flex-1">
+            <p className="amount truncate font-semibold tracking-[-0.01em]">{billLines(request).title}</p>
+            <p className="truncate text-sm text-muted-foreground">{billLines(request).subtitle}</p>
+          </div>
+          <p className="amount font-display text-2xl font-semibold tracking-[-0.04em]">{nairaText}</p>
+        </section>
+        <SendQie bill={sendBill} onBack={() => setSendMode(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 pb-2">
@@ -667,6 +700,16 @@ function ReviewBody({
           {!needsApproval || !q ? <StepStatus step={payment.step} /> : null}
         </>
       )}
+
+      {sendable && !payment.busy && !payment.spent ? (
+        <button
+          type="button"
+          onClick={() => setSendMode(true)}
+          className="min-h-11 w-full text-center text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          Pay from another wallet or an exchange
+        </button>
+      ) : null}
     </div>
   );
 }

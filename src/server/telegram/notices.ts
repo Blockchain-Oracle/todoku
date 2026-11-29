@@ -238,7 +238,7 @@ export async function notifyOrder(orderId: string, status: string): Promise<{ se
 
   // The wallet that paid. A drop's payer is the funder: one claim isn't news to them.
   if (order.surface !== "drop") {
-    for (const { wallet, chatId } of await chatsFor([order.payer])) {
+    for (const { wallet, chatId } of await chatsFor([order.owner ?? order.payer])) {
       const autoReminder = order.status === "released" && (await planReminders(order, wallet));
       const notice = order.status === "released" ? deliveredNotice(view, autoReminder, order.surface === "pay_link") : refundedNotice(view);
       if (await noticeOnce(order, chatId, "payer", () => deliver(chatId, notice.text, notice.keyboard, order.status === "released" ? card : undefined))) sent++;

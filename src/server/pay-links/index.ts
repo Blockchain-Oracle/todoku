@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { and, desc, eq, gt, inArray, isNotNull, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import { type Address, getAddress, zeroAddress } from "viem";
 
 import { PAY_LINK, QUOTE } from "@/config/constants";
@@ -83,7 +83,8 @@ export async function payLinkView(id: string): Promise<PayLinkView | null> {
   if (!service) return null;
 
   const [paid] = await db()
-    .select({ id: orders.id, receiptSlug: orders.receiptSlug, status: orders.status, payer: orders.payer })
+    // A bill paid through its own address names the person (its owner), not the inbox contract.
+    .select({ id: orders.id, receiptSlug: orders.receiptSlug, status: orders.status, payer: sql<string>`coalesce(${orders.owner}, ${orders.payer})` })
     .from(orders)
     .where(and(eq(orders.payLinkId, id), isNotNull(orders.paidAt), notInArray(orders.status, NOT_PAID)))
     .orderBy(desc(orders.createdAt))

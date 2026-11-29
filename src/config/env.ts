@@ -46,6 +46,8 @@ const serverSchema = z.object({
   QUOTE_SIGNER_KEY: optionalSecret,
   OPERATOR_KEY: optionalSecret,
   REWARDS_KEY: optionalSecret,
+  /** Pays each new account's free first bill into the escrow (S3); its own capped float, never the operator's. */
+  WELCOME_KEY: optionalSecret,
   /**
    * Owns the naira feed and signs its updates on a lane of its own (its own nonce and lock), so a stuck feed
    * update never holds up a release or refund. Unset: the operator key signs them (local development).
@@ -78,6 +80,8 @@ const serverSchema = z.object({
   // Telegram (add-on 7).
   TELEGRAM_BOT_TOKEN: optionalSecret,
   TELEGRAM_OPS_CHAT_ID: z.string().optional(),
+  /** PayInboxFactory for this deployment's escrow (pay a bill by sending QIE to its own address, S4). */
+  PAY_INBOX_FACTORY: address.optional(),
   /** Privy (passkey wallets and wallet sign-in): the app secret verifies identity tokens on the server. */
   PRIVY_APP_SECRET: z.string().optional(),
 });

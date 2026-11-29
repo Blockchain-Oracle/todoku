@@ -72,7 +72,8 @@ export async function accrueRewards(
 
     const result: { cashback?: string; referral?: string; shop?: string } = {};
     result.cashback = await earn(tx, {
-      wallet: order.payer,
+      // A bill paid through its inbox: the cashback goes to the person (the owner), never to the inbox contract.
+      wallet: order.owner ?? order.payer,
       kind: "cashback",
       orderId: order.id,
       currency: order.currency,

@@ -139,7 +139,8 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
     .from(orders)
     .where(
       and(
-        eq(orders.payer, payer),
+        // The person: their own wallet, or the owner of a bill paid through its inbox address (S4).
+        sql`coalesce(${orders.owner}, ${orders.payer}) = ${payer}`,
         gte(orders.createdAt, since),
         sql`${orders.status} not in ('quoted', 'expired')`,
         // Drop claims are paid from a pot the funder already paid into: they aren't new spending.
@@ -155,7 +156,14 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
       total: sql<string>`sum(${orders.amountQusdc})`,
     })
     .from(orders)
-    .where(and(eq(orders.payer, payer), eq(orders.status, "quoted"), sql`${orders.quoteExpiresAt} > now()`, sql`${orders.surface} <> 'drop'`))
+    .where(
+      and(
+        sql`coalesce(${orders.owner}, ${orders.payer}) = ${payer}`,
+        eq(orders.status, "quoted"),
+        sql`${orders.quoteExpiresAt} > now()`,
+        sql`${orders.surface} <> 'drop'`,
+      ),
+    )
     .groupBy(orders.recipientHash, orders.serviceId, orders.amountLocal);
   const asking = new Set(current.map(lineKey));
   if (live.some((q) => asking.has(lineKey(q)) && q.copies >= MAX_LIVE_COPIES)) {
@@ -213,7 +221,7 @@ export async function assertNoOpenGift(payer: string): Promise<void> {
     .from(orders)
     .where(
       and(
-        eq(orders.payer, payer.toLowerCase()),
+        sql`coalesce(${orders.owner}, ${orders.payer}) = ${payer.toLowerCase()}`,
         eq(orders.surface, "demo_line"),
         inArray(orders.status, ["awaiting_payment", "held", "delivering", "needs_review"]),
       ),

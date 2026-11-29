@@ -27,7 +27,8 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
 
   const order = await orderById(parsed.data);
   // The same answer for "no such order" and "not yours", so ids can't be probed.
-  if (!order || order.payer !== wallet.toLowerCase()) {
+  const me = wallet.toLowerCase();
+  if (!order || (order.payer !== me && order.owner !== me)) {
     return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
   }
   if (!DELIVERED.has(order.status)) return Response.json({ error: "not_ready" }, { status: 404, headers: NO_STORE });
