@@ -132,6 +132,8 @@ let tokens: Tokens | null = null;
 let searched: Tok[] | null = null;
 let searchSeq = 0;
 let deposit: { address: string; requestId: string; wqieOut: string; wqieMin: string } | null = null;
+/** A Solana or Tron source: the person's own address there, where Relay sends a refund. */
+let refundOn = "";
 let steps: StepView[] = [];
 let phase: Phase = "idle";
 let runError = "";
@@ -153,6 +155,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const chainOf = (id: number) => config.chains.find((c) => c.id === id);
 const chainName = (id: number) => chainOf(id)?.name ?? "";
 const isEvm = (id: number) => chainOf(id)?.kind === "evm";
+/** Solana and Tron send by scanning a deposit address (Relay has none on TON). */
+const scansIn = (id: number) => ["svm", "tvm"].includes(chainOf(id)?.kind ?? "");
+/** The chain's own coin, as Relay names it on Solana (System Program) and Tron. */
+const NON_EVM_NATIVE = ["11111111111111111111111111111111", "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb"];
+/** Roughly the address a chain uses (the server checks it properly). */
+const looksLike = (id: number, a: string) => (chainOf(id)?.kind === "svm" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a) : /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a));
 const short = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 const txUrl = (chainId: number, hash: string) => {
   const c = chainOf(chainId);
@@ -267,7 +275,7 @@ const blocking = (r: Route | null) => r?.conditions.find((c) => c.blocks) ?? nul
 /** Why this transfer can't be signed in the card (it finishes on Todoku Bridge's page), or null when it can. */
 function elsewhere(r: Route | null): string | null {
   if (!from) return null;
-  if (!isEvm(from.chainId)) return `${chainName(from.chainId)} wallets connect on Todoku Bridge’s page. It opens with ${r?.usdIn ? `${usd(r.usdIn)} of ` : ""}${to?.symbol ?? "QIE"} to get; pick ${from.symbol} on ${chainName(from.chainId)} there.`;
+  if (!isEvm(from.chainId) && !scansIn(from.chainId)) return `${chainName(from.chainId)} wallets connect on Todoku Bridge’s page. It opens with ${r?.usdIn ? `${usd(r.usdIn)} of ` : ""}${to?.symbol ?? "QIE"} to get; pick ${from.symbol} on ${chainName(from.chainId)} there.`;
   if (r?.kind === "plan") return "This route has more legs than the card runs. Todoku Bridge’s page runs it, step by step.";
   if (recipient) return "Sending to someone else finishes on Todoku Bridge’s page.";
   return null;
@@ -713,8 +721,14 @@ async function startDeposit(): Promise<void> {
   view = "deposit";
   deposit = null;
   runError = "";
+  // Solana and Tron: ask where a refund goes first (the deposit view's field), then come back here.
+  if (scansIn(from.chainId) && !looksLike(from.chainId, refundOn.trim())) {
+    render();
+    return;
+  }
   render();
-  const r = await call<{ address: string; requestId: string; wqieOut: string; wqieMin: string; usdIn: number | null }>("bridge_deposit", { from: { chainId: from.chainId, address: from.address }, amount: amountRaw, user: me.address });
+  const origin = scansIn(from.chainId) ? { origin: refundOn.trim() } : {};
+  const r = await call<{ address: string; requestId: string; wqieOut: string; wqieMin: string; usdIn: number | null }>("bridge_deposit", { from: { chainId: from.chainId, address: from.address }, amount: amountRaw, user: me.address, ...origin });
   if (!r.ok) {
     runError = r.error;
     render();
@@ -920,7 +934,14 @@ function mainView(): string {
   let actions: string;
   if (!tools()) actions = `<button class="primary" data-act="open-link">${OPEN}Open in Todoku Bridge</button>`;
   else if (away) actions = `<p class="hint">${esc(away)}</p><button class="primary" data-act="open-link">${OPEN}Finish in Todoku Bridge</button>`;
-  else if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect wallet</button>`;
+  else if (scansIn(from.chainId) && !out()) {
+    // Solana and Tron: the money comes from any wallet or exchange by scanning; the release on BNB Chain is still
+    // signed in the person's own EVM wallet, where the QIE lands.
+    const chain = esc(chainName(from.chainId));
+    actions = me
+      ? `<button class="primary" data-act="deposit" ${best && !block && !quoting && samePriced() ? "" : "disabled"}>${quoting || !samePriced() ? "Pricing…" : `Send from any ${chain} wallet`}</button><p class="hint">Scan with your ${chain} wallet or send from an exchange. The QIE lands at ${esc(short(me.address))}, which signs one release.</p>`
+      : `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">You’ll send the ${esc(from.symbol)} by scanning from any ${chain} wallet or exchange. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.</p>`;
+  } else if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect wallet</button>`;
   else {
     const canDeposit = Boolean(best && !out() && isEvm(from.chainId) && to.chainId === QIE.id && to.symbol === "QIE");
     actions = `<button class="primary" data-act="review" ${best && !block && !quoting && samePriced() ? "" : "disabled"}>${quoting || !samePriced() ? "Pricing…" : "Review"}</button>${canDeposit ? '<button class="ghost" data-act="deposit">Send from an exchange instead</button>' : ""}`;
@@ -997,10 +1018,29 @@ function reviewView(): string {
     <button class="primary" data-act="sign" ${quoting || blocking(r) || !samePriced() ? "disabled" : ""}>${quoting ? '<span class="spin"></span>Pricing again' : `Sign in ${esc(me.name)}`}</button></div>`;
 }
 
+/** What the QR carries: Solana Pay's transfer request (amount and token, read by Solana wallets), else the address. */
+function depositQr(address: string): string {
+  if (!from || chainOf(from.chainId)?.kind !== "svm") return address;
+  const amount = formatUnits(BigInt(amountRaw), from.decimals);
+  return `solana:${address}?amount=${amount}${NON_EVM_NATIVE.includes(from.address) ? "" : `&spl-token=${from.address}`}`;
+}
+
+function refundForm(): string {
+  if (!from) return "";
+  const chain = esc(chainName(from.chainId));
+  return `<label class="field"><span>Your ${chain} address, in case it comes back</span><input id="refund" autocomplete="off" spellcheck="false" placeholder="${chainOf(from.chainId)?.kind === "svm" ? "Solana address" : "T…"}" value="${esc(refundOn)}"></label>
+    <p class="hint">If Relay can’t fill it, your ${esc(from.symbol)} goes back there, not to an exchange that may not credit it.</p>
+    <p class="error" role="alert">${esc(runError)}</p>
+    <button class="primary" data-act="deposit-go">Get the deposit address</button>`;
+}
+
 function depositView(): string {
   if (!from) return "";
+  if (!deposit && scansIn(from.chainId) && !runError.startsWith("Deposit addresses") && (!looksLike(from.chainId, refundOn.trim()) || runError)) {
+    return `<div class="sheet">${sheetHead(`Send ${formatUnits(BigInt(amountRaw), from.decimals)} ${from.symbol}`, "back-main", `From any ${chainName(from.chainId)} wallet or exchange, by scanning. The release after it is signed in your connected wallet.`)}${refundForm()}</div>`;
+  }
   const body = deposit
-    ? `<div class="qrbox">${qr(deposit.address, "Deposit address")}<p class="addr">${esc(deposit.address.slice(0, 6))}<b></b>${esc(deposit.address.slice(6, -4))}<b>${esc(deposit.address.slice(-4))}</b></p>
+    ? `<div class="qrbox">${qr(depositQr(deposit.address), "Deposit address")}<p class="addr">${esc(deposit.address.slice(0, 6))}<b></b>${esc(deposit.address.slice(6, -4))}<b>${esc(deposit.address.slice(-4))}</b></p>
       <div class="btns"><button class="ghost" data-act="copy-address">${COPY}${copied === "address" ? "Copied" : "Copy address"}</button><button class="ghost" data-act="copy-amount">${COPY}${copied === "amount" ? "Copied" : "Copy amount"}</button></div></div>
       <ul class="facts"><li><span>Send exactly</span><span>${esc(formatUnits(BigInt(amountRaw), from.decimals))} ${esc(from.symbol)}</span></li><li><span>Network</span><span>${esc(chainName(from.chainId))} only</span></li><li><span>You get about</span><span>${num(run?.quotedQie ?? deposit.wqieOut, 18)} QIE</span></li><li><span>Then</span><span>Release in ${esc(me?.name ?? "your wallet")}</span></li></ul>
       <div class="watch">${runError ? `<span class="error">${esc(runError)}</span>` : `<span class="ping" aria-hidden="true"></span>Watching for your ${esc(from.symbol)}`}</div>`
@@ -1127,6 +1167,17 @@ root.addEventListener("click", (event) => {
       return void startRun();
     case "deposit":
       return void startDeposit();
+    case "deposit-go": {
+      if (!from) return;
+      const typed = (document.getElementById("refund") as HTMLInputElement | null)?.value.trim() ?? refundOn;
+      refundOn = typed;
+      if (!looksLike(from.chainId, typed)) {
+        runError = `That doesn’t look like a ${chainName(from.chainId)} address.`;
+        return render();
+      }
+      runError = "";
+      return void startDeposit();
+    }
     case "retry":
       return retry();
     case "release":
@@ -1165,6 +1216,8 @@ root.addEventListener("click", (event) => {
 });
 root.addEventListener("input", (event) => {
   const el = event.target as HTMLInputElement;
+  // Kept as typed, so a redraw (a fresh price) doesn't wipe it.
+  if (el.id === "refund") refundOn = el.value.trim();
   if (el.id === "amount") {
     amountText = el.value.replace(/,/g, ".").replace(/[^\d.]/g, "");
     if (el.value !== amountText) el.value = amountText;

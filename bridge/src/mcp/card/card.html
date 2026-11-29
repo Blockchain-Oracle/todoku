@@ -30,6 +30,10 @@ body{font:14px/1.45 var(--font);color:var(--fg);-webkit-font-smoothing:antialias
 button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
 button:focus-visible,input:focus-visible{outline:2px solid var(--live);outline-offset:2px}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:14px;display:grid;gap:10px;max-width:560px}
+/* The refund address a Solana or Tron deposit asks for. */
+.field{display:grid;gap:6px;font-size:12px;font-weight:600;color:var(--body)}
+.field input{font:inherit;font-size:14px;font-weight:500;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;width:100%;outline:none;font-family:ui-monospace,"Geist Mono",monospace}
+.field input:focus{border-color:var(--fg)}
 .card.enter{animation:enter .32s cubic-bezier(.2,.8,.2,1) both}
 @keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .top{display:flex;align-items:center;gap:8px;padding:0 4px}

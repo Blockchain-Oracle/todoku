@@ -264,12 +264,17 @@ export function createBridgeMcpServer(ip: string, connectorUrl: string, forClaud
     "bridge_deposit",
     {
       title: "Send it yourself",
-      description: "Internal to the Todoku Bridge card: a deposit address for this transfer (from any wallet or exchange); the WQIE lands at the person's own address on BNB Chain for the release.",
-      inputSchema: z.object({ from: z.object({ chainId: z.number().int(), address: z.string().max(64) }), amount: z.string().regex(/^\d{1,40}$/), user: evmAddress }),
+      description: "Internal to the Todoku Bridge card: a deposit address for this transfer (from any wallet or exchange, on an EVM chain, Solana or Tron); the WQIE lands at the person's own EVM address on BNB Chain for the release.",
+      inputSchema: z.object({
+        from: z.object({ chainId: z.number().int(), address: z.string().max(64) }),
+        amount: z.string().regex(/^\d{1,40}$/),
+        user: evmAddress,
+        origin: z.string().min(20).max(64).optional().describe("Solana or Tron: the person's own address there, for a refund"),
+      }),
       _meta: APP_ONLY,
     },
-    async ({ from, amount, user }) => {
-      const answer = await bridgeApi.deposit<{ address: string; requestId: string; wqieOut: string; wqieMin: string; usdIn: number | null }>({ from, amount, user, slippageBps: null }, ip);
+    async ({ from, amount, user, origin: refundOn }) => {
+      const answer = await bridgeApi.deposit<{ address: string; requestId: string; wqieOut: string; wqieMin: string; usdIn: number | null }>({ from, amount, user, origin: refundOn, slippageBps: null }, ip);
       return answer.ok ? result(answer.data, "ok") : failure(answer.error);
     },
   );
