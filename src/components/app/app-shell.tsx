@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
+  ArrowUpRight,
   BookOpen,
   Check,
   ChevronsUpDown,
@@ -22,24 +23,18 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { type ReactNode, Suspense, createContext, useContext, useEffect, useState } from "react";
 
 import { Wordmark } from "@/components/site/wordmark";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConnection } from "@/hooks/use-connection";
+import { formatMoney, useCurrency } from "@/hooks/use-currency";
 import { useTestMode } from "@/hooks/use-test-mode";
 import { useWalletSession } from "@/hooks/use-wallet-session";
-import { formatNaira } from "@/lib/format";
 import { isTestnet } from "@/lib/network";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +66,11 @@ const PLACES: readonly Place[] = [
   { href: "/app/drops", label: "Gifts & links", icon: Send },
   { href: "/app/agent", label: "Shop", icon: Store },
 ];
-const SETTINGS: Place = { href: "/app/account", label: "Settings", icon: Settings };
+const SETTINGS: Place = {
+  href: "/app/account",
+  label: "Settings",
+  icon: Settings,
+};
 /** The phone dock: the four places people come back to, then everything else. */
 const DOCK = PLACES.slice(0, 4);
 
@@ -203,7 +202,7 @@ function Sidebar({ active }: { active: string | null }) {
           <RailLink key={place.href} place={place} active={active === place.href} />
         ))}
       </nav>
-      <GetStarted />
+      <SidebarCard />
       <div className="space-y-0.5">
         <RailLink place={SETTINGS} active={active === SETTINGS.href} />
         <div className="flex items-center justify-between px-3 pt-2">
@@ -238,9 +237,18 @@ function RailLink({ place, active }: { place: Place; active: boolean }) {
 /** The top of the sidebar (NEAR's treasury card): who you are, what you hold, and the account menu. */
 function AccountCard() {
   const { address } = useConnection();
-  const wallet = useQuery({ ...walletQuery(address), enabled: Boolean(address) });
+  const wallet = useQuery({
+    ...walletQuery(address),
+    enabled: Boolean(address),
+  });
+  const currency = useCurrency();
   if (!address) return null;
-  const total = wallet.data?.totalNgn;
+  const total = wallet.data
+    ? formatMoney(currency, {
+        ngn: wallet.data.totalNgn,
+        usd: wallet.data.totalUsd,
+      })
+    : "—";
   return (
     <AccountMenu side="bottom" align="start">
       <button type="button" className="w-full rounded-2xl bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10">
@@ -250,7 +258,7 @@ function AccountCard() {
             <span className="block truncate font-semibold">
               <IdentityName address={address} className="truncate" />
             </span>
-            <span className="amount block text-sm text-ink-foreground/65">{total != null ? formatNaira(total) : "—"}</span>
+            <span className="amount block text-sm text-ink-foreground/65">{total}</span>
           </span>
           <ChevronsUpDown className="size-4 opacity-60" />
         </span>
@@ -265,11 +273,15 @@ function AccountCard() {
  */
 const GET_STARTED_KEY = "todoku:get-started-dismissed";
 
-function GetStarted() {
+/** The sidebar's card above Settings: "Get started" until it's done or hidden, then your AI apps. */
+function SidebarCard() {
   const { address } = useConnection();
   const session = useWalletSession();
   const trial = useQuery({ ...trialQuery(), enabled: session.signedIn });
-  const wallet = useQuery({ ...walletQuery(address), enabled: Boolean(address) });
+  const wallet = useQuery({
+    ...walletQuery(address),
+    enabled: Boolean(address),
+  });
   const [dismissed, setDismissed] = useState(true);
   useEffect(() => {
     try {
@@ -282,12 +294,89 @@ function GetStarted() {
 
   const hasQie = (wallet.data?.tokens ?? []).some((t) => t.use === "pays" && t.balance !== null && BigInt(t.balance) > 0n);
   const steps = [
-    { label: "Create your account", done: session.signedIn, href: null as string | null },
-    { label: "Your first bill, on us", done: Boolean(trial.data?.used) || !trial.data?.open, href: "/app/try" },
+    {
+      label: "Create your account",
+      done: session.signedIn,
+      href: null as string | null,
+    },
+    {
+      label: "Your first bill, on us",
+      done: Boolean(trial.data?.used) || !trial.data?.open,
+      href: "/app/try",
+    },
     { label: "Add QIE to your wallet", done: hasQie, href: "/app/wallet" },
   ];
   const doneCount = steps.filter((s) => s.done).length;
-  if (dismissed || doneCount === steps.length) return null;
+  if (dismissed || doneCount === steps.length) return <AiAppsCard />;
+  return (
+    <GetStarted
+      steps={steps}
+      doneCount={doneCount}
+      onDismiss={() => {
+        setDismissed(true);
+        try {
+          localStorage.setItem(GET_STARTED_KEY, "1");
+        } catch {
+          // Not remembered this time.
+        }
+      }}
+    />
+  );
+}
+
+const AI_PROMPTS = ["Buy ₦500 MTN airtime for 0803…", "Pay my IKEDC prepaid meter ₦5,000", "Renew my DStv Compact", "Send a WAEC PIN to my sister"];
+const AI_MARKS = ["/logos/claude.svg", "/logos/openai.svg", "/logos/mcp.svg"];
+
+/** Pay from your AI: the apps, one real request typing itself, and the way to set it up (Settings → AI apps). */
+function AiAppsCard() {
+  const reduce = useReducedMotion();
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (reduce) return;
+    const t = setInterval(() => setI((n) => (n + 1) % AI_PROMPTS.length), 3600);
+    return () => clearInterval(t);
+  }, [reduce]);
+  return (
+    <Link href="/app/account#ai" className="group block rounded-2xl bg-white/[0.06] p-4 transition-colors hover:bg-white/10">
+      <span className="flex items-center justify-between">
+        <span className="flex -space-x-1.5">
+          {AI_MARKS.map((logo) => (
+            // eslint-disable-next-line @next/next/no-img-element -- local marks
+            <img key={logo} src={logo} alt="" width={28} height={28} className="size-7 rounded-lg bg-white p-1.5 ring-2 ring-ink" />
+          ))}
+        </span>
+        <ArrowUpRight className="size-4 text-ink-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </span>
+      <span className="mt-3 block text-sm font-semibold">Pay from your AI</span>
+      <span className="mt-2 block h-[38px] overflow-hidden rounded-xl bg-black/30 px-3 py-2.5 font-mono text-[11.5px] text-ink-foreground/80">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={i}
+            className="block truncate"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25 }}
+          >
+            {AI_PROMPTS[i]}
+            <span className="ml-0.5 inline-block h-3 w-1.5 translate-y-0.5 animate-pulse bg-live" />
+          </motion.span>
+        </AnimatePresence>
+      </span>
+      <span className="mt-2 block text-xs text-ink-foreground/55">Claude, ChatGPT, Claude Code, Codex</span>
+    </Link>
+  );
+}
+
+function GetStarted({
+  steps,
+  doneCount,
+  onDismiss,
+}: {
+  steps: { label: string; done: boolean; href: string | null }[];
+  doneCount: number;
+  onDismiss: () => void;
+}) {
   return (
     <section className="rounded-2xl bg-white/[0.06] p-4">
       <div className="flex items-center justify-between">
@@ -299,14 +388,7 @@ function GetStarted() {
           <button
             type="button"
             aria-label="Hide Get started"
-            onClick={() => {
-              setDismissed(true);
-              try {
-                localStorage.setItem(GET_STARTED_KEY, "1");
-              } catch {
-                // Not remembered this time.
-              }
-            }}
+            onClick={onDismiss}
             className="grid size-6 place-items-center rounded-full text-ink-foreground/60 hover:bg-white/10"
           >
             <X className="size-3.5" />
@@ -326,7 +408,17 @@ function GetStarted() {
               {step.label}
             </span>
           );
-          return <li key={step.label}>{step.href && !step.done ? <Link href={step.href} className="hover:underline">{body}</Link> : body}</li>;
+          return (
+            <li key={step.label}>
+              {step.href && !step.done ? (
+                <Link href={step.href} className="hover:underline">
+                  {body}
+                </Link>
+              ) : (
+                body
+              )}
+            </li>
+          );
         })}
       </ul>
     </section>
@@ -373,7 +465,10 @@ function Dock({ active }: { active: string | null }) {
             type="button"
             onClick={() => setMore(true)}
             aria-label="More places"
-            className={cn("relative grid h-12 w-14 place-items-center rounded-full", inMore ? "bg-ink-foreground text-ink" : "text-ink-foreground/65")}
+            className={cn(
+              "relative grid h-12 w-14 place-items-center rounded-full",
+              inMore ? "bg-ink-foreground text-ink" : "text-ink-foreground/65",
+            )}
           >
             <LayoutGrid className="size-5" />
           </button>
@@ -389,14 +484,21 @@ function Dock({ active }: { active: string | null }) {
                 href={place.href}
                 onClick={() => setMore(false)}
                 aria-current={active === place.href ? "page" : undefined}
-                className={cn("flex h-24 flex-col justify-between rounded-3xl p-4 text-[15px] font-semibold", active === place.href ? "bg-ink text-ink-foreground" : "bg-wash")}
+                className={cn(
+                  "flex h-24 flex-col justify-between rounded-3xl p-4 text-[15px] font-semibold",
+                  active === place.href ? "bg-ink text-ink-foreground" : "bg-wash",
+                )}
               >
                 <Icon className="size-5" />
                 {place.label}
               </Link>
             );
           })}
-          <Link href="/docs" onClick={() => setMore(false)} className="flex h-24 flex-col justify-between rounded-3xl bg-wash p-4 text-[15px] font-semibold">
+          <Link
+            href="/docs"
+            onClick={() => setMore(false)}
+            className="flex h-24 flex-col justify-between rounded-3xl bg-wash p-4 text-[15px] font-semibold"
+          >
             <BookOpen className="size-5" />
             Docs
           </Link>
@@ -480,7 +582,9 @@ function ModeChip() {
   if (!isTestnet && !testMode) return null;
   return (
     <span
-      title={isTestnet ? undefined : "Bills go through VTpass’s test system until live access opens. Your QIE and the escrow are real, on QIE mainnet."}
+      title={
+        isTestnet ? undefined : "Bills go through VTpass’s test system until live access opens. Your QIE and the escrow are real, on QIE mainnet."
+      }
       className="rounded-full bg-butter px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-foreground"
     >
       {isTestnet ? "Testnet" : "Test mode"}

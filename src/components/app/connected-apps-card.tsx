@@ -27,7 +27,8 @@ function appLogo(label: string): string | null {
   return null;
 }
 
-export function ConnectedAppsCard() {
+/** `connections` shows only the apps connected to this wallet (Settings shows the address and setup above it). */
+export function ConnectedAppsCard({ variant = "full" }: { variant?: "full" | "connections" }) {
   const { address } = useConnection();
   const session = useWalletSession();
   const queryClient = useQueryClient();
@@ -57,23 +58,32 @@ export function ConnectedAppsCard() {
 
   return (
     <section className="space-y-4 rounded-[28px] border border-border bg-card p-5">
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-wash">
-          <Bot className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">AI apps</h2>
-          <p className="text-sm text-muted-foreground">Add Todoku to Claude, ChatGPT or Codex and pay bills by asking.</p>
-        </div>
-      </div>
+      {variant === "full" ? (
+        <>
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-wash">
+              <Bot className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-semibold">AI apps</h2>
+              <p className="text-sm text-muted-foreground">Add Todoku to Claude, ChatGPT or Codex and pay bills by asking.</p>
+            </div>
+          </div>
 
-      <div className="flex items-center gap-2 rounded-2xl bg-wash py-1.5 pr-1.5 pl-4">
-        <code className="min-w-0 flex-1 truncate font-mono text-xs">{endpoint}</code>
-        <Button size="sm" variant="outline" onClick={copy} aria-label="Copy the Todoku MCP address">
-          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </div>
+          <div className="flex items-center gap-2 rounded-2xl bg-wash py-1.5 pr-1.5 pl-4">
+            <code className="min-w-0 flex-1 truncate font-mono text-xs">{endpoint}</code>
+            <Button size="sm" variant="outline" onClick={copy} aria-label="Copy the Todoku MCP address">
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <h3 className="font-semibold">Connected to your wallet</h3>
+          <p className="text-sm text-muted-foreground">An AI app you connect can pay your saved numbers and read your bills. Disconnect ends it at once.</p>
+        </div>
+      )}
 
       {!session.signedIn ? (
         <SignInCard compact title="Connected apps" body="Sign in to see the AI apps connected to this wallet." className="border-dashed" />

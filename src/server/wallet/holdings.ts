@@ -22,6 +22,8 @@ export interface Holding {
   address: string | null;
   /** Base units, as a string; null when it couldn't be read. */
   balance: string | null;
+  /** Dollars for one whole token; null when its price couldn't be read. */
+  price: number | null;
   usd: number | null;
   ngn: number | null;
 }
@@ -78,6 +80,7 @@ export async function holdingsOf(owner: Address): Promise<Holdings> {
       use: t.use,
       address: t.address,
       balance: raw === null ? null : raw.toString(),
+      price,
       usd,
       ngn: usd !== null && ngnPerUsd ? usd * ngnPerUsd : null,
     };

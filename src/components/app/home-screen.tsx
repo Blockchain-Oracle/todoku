@@ -7,8 +7,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConnection } from "@/hooks/use-connection";
+import { formatMoney, useCurrency } from "@/hooks/use-currency";
 import { bridgeLink } from "@/lib/bridge";
-import { formatNaira } from "@/lib/format";
 import { historyQuery } from "@/lib/query-keys";
 
 import { useShell } from "./app-shell";
@@ -93,6 +93,7 @@ function Banner({ title, body, actions }: { title: string; body: string; actions
 /** Balances (NEAR's card): your wallet on QIE and your QIE back, each one row into its place. */
 function Balances({ address }: { address: string | undefined }) {
   const wallet = useQuery({ ...walletQuery(address), enabled: Boolean(address) });
+  const currency = useCurrency();
   const held = (wallet.data?.tokens ?? []).filter((t) => t.balance !== null && BigInt(t.balance) > 0n);
   return (
     <section className="rounded-[28px] border border-border bg-card p-2">
@@ -103,7 +104,7 @@ function Balances({ address }: { address: string | undefined }) {
           icon={<Wallet className="size-4" />}
           title="Wallet"
           sub={wallet.isPending ? "…" : `${held.length} ${held.length === 1 ? "token" : "tokens"} on QIE`}
-          value={wallet.data?.totalNgn != null ? formatNaira(wallet.data.totalNgn) : wallet.isPending ? null : "—"}
+          value={wallet.data ? formatMoney(currency, { ngn: wallet.data.totalNgn, usd: wallet.data.totalUsd }) : wallet.isPending ? null : "—"}
         />
         <Row href="/app/rewards" icon={<Gift className="size-4" />} title="QIE back" sub="On every bill that arrives" value="See rewards" />
       </ul>
