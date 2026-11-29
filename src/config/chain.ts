@@ -86,6 +86,14 @@ export const QIE_CONTRACTS = {
   wqie: "0x0087904D95BEe9E5F24dc8852804b547981A9139",
   /** QIE stablecoin, 6 decimals, no permit. */
   qusdc: "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+  /** What QIE's bridge mints on QIE for other chains' coins (they can't pay gas on QIE). */
+  wbnb: "0x9e02ba5dE6d26D5Ca5688Ed3999C6bcF4F3e966E",
+  wethBridged: "0xAC8d365ECc9074a679f75B3E6b2bbF303e466728",
+  wusdcEth: "0x0e93FAcc0a2cfD418403f3AD3EEfB5C8b2dfAec7",
+  wusdtEth: "0xCB7bBC584475dce754a918ccD92FF6E0211f3CEE",
+  /** QIE Oracle feeds (AggregatorV3, 8 decimals) used to value bridged BNB and ETH. */
+  bnbUsdtFeed: "0x775A56117Fdb8b31877E75Ceeb68C96765b031e6",
+  ethUsdtFeed: "0x4bb7012Fbc79fE4Ae9B664228977b442b385500d",
   /** WQIE/QUSDC pair: token0 = WQIE, token1 = QUSDC. */
   wqieQusdcPair: "0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe",
   /** QUSDC → WUSDC (burnAndWithdraw), then the stablecoin bridge to USDC on Ethereum. */

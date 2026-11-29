@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { GetQieScreen } from "@/components/app/get-qie-screen";
-
-export const metadata: Metadata = { title: "Get QIE" };
-
+/** Get QIE lives in the Wallet now (S2): your holdings, Receive, and every way QIE gets here. */
 export default function GetQiePage() {
-  return <GetQieScreen />;
+  redirect("/app/wallet");
 }

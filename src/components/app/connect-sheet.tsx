@@ -152,12 +152,8 @@ function SignInOptions({ onWallet }: { onWallet: () => void }) {
           <span className="block font-semibold">Connect a wallet</span>
           <span className="block text-sm text-muted-foreground">QIE Wallet, MetaMask, or a phone wallet by QR</span>
         </span>
-        <span className="flex -space-x-2">
-          {["/logos/qie-wallet.png", "/logos/metamask.png", "/logos/walletconnect.png"].map((src) => (
-            // eslint-disable-next-line @next/next/no-img-element -- local wallet marks
-            <img key={src} src={src} alt="" width={28} height={28} className="size-7 rounded-full border-2 border-card bg-white object-contain" />
-          ))}
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- local wallet mark */}
+        <img src="/logos/qie-wallet.png" alt="" width={28} height={28} className="size-7 rounded-full bg-white object-contain" />
       </button>
 
       {error ? <FormError className="text-center">{error}</FormError> : null}

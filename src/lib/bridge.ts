@@ -4,8 +4,10 @@
  */
 export const BRIDGE_URL = "https://bridge.todokupay.xyz";
 
-export function bridgeLink({ to = "QIE", usd }: { to?: "QIE" | "QUSDC"; usd?: number } = {}): string {
+export function bridgeLink({ to = "QIE", usd, recipient }: { to?: "QIE" | "QUSDC"; usd?: number; recipient?: string } = {}): string {
   const params = new URLSearchParams({ to: to.toLowerCase() });
+  // Where it lands: this person's Todoku wallet (a passkey wallet isn't the wallet they bridge from).
+  if (recipient) params.set("recipient", recipient);
   // Cents, rounded up: the bridge's own fees come out of what you send.
   if (usd !== undefined && Number.isFinite(usd) && usd > 0) params.set("usd", (Math.ceil(usd * 100) / 100).toFixed(2));
   return `${BRIDGE_URL}/app?${params}`;

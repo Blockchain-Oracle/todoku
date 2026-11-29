@@ -54,7 +54,7 @@ export function TryScreen() {
   return (
     <div className="space-y-6 pb-4">
       <header className="space-y-2 pt-2">
-        <h1 className="font-display text-4xl font-semibold leading-[0.95] tracking-[-0.04em]">Try it from anywhere</h1>
+        <h1 className="font-display text-3xl font-semibold leading-[0.95] tracking-[-0.04em]">Or gift with your own QIE</h1>
         <p className="text-[15px] text-muted-foreground">
           No Nigerian number needed. Gift airtime to the Todoku demo line, pay in {qieSymbol}, and watch it arrive. Your
           payment waits in the escrow on QIE and goes to Todoku only once the airtime is delivered.
