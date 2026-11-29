@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { toast } from "sonner";
+
 import { Toaster } from "@/components/ui/sonner";
 import { clientEnv } from "@/config/env";
 import { useConnection } from "@/hooks/use-connection";
@@ -77,12 +79,14 @@ export function AppProviders({ children }: { children: ReactNode }) {
  * no extra signature: Privy already proved it); switched wallet → re-synced; signed out of Privy → cookie cleared.
  */
 function SessionSync() {
-  const { ready, authenticated } = usePrivy();
+  const { ready, authenticated, logout } = usePrivy();
   const { identityToken } = useIdentityToken();
   const { address } = useConnection();
   const session = useQuery(sessionQuery());
   const queryClient = useQueryClient();
   const syncing = useRef<string | null>(null);
+  const failures = useRef(0);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     // Local screenshots run as a fixed address (use-connection.ts): leave that session alone.
@@ -100,10 +104,20 @@ function SessionSync() {
       })
         .then(async (response) => {
           if (!response.ok) throw new Error("sign_in_refused");
+          failures.current = 0;
           await queryClient.invalidateQueries({ queryKey: ["session"] });
         })
         .catch(() => {
           syncing.current = null;
+          failures.current += 1;
+          if (failures.current < 2) {
+            setTimeout(() => setRetry((n) => n + 1), 1500);
+            return;
+          }
+          // Twice refused: start over from the sign-in page with the reason, instead of a spinner that never ends.
+          failures.current = 0;
+          toast.error("Couldn’t finish signing you in. Try again.");
+          void logout();
         });
       return;
     }
@@ -111,7 +125,7 @@ function SessionSync() {
       syncing.current = null;
       void fetch("/api/auth/logout", { method: "POST" }).then(() => queryClient.invalidateQueries({ queryKey: ["session"] }));
     }
-  }, [ready, authenticated, identityToken, address, session.isPending, session.data?.address, queryClient]);
+  }, [ready, authenticated, identityToken, address, session.isPending, session.data?.address, queryClient, retry, logout]);
 
   return null;
 }

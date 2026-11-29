@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ingestTransaction } from "@/server/chain/escrow-events";
 import { db } from "@/server/db/client";
-import { orders } from "@/server/db/schema";
+import { orders, payInboxes, trials } from "@/server/db/schema";
 import { orderById, transitionOrder } from "@/server/orders/transition";
 import { orderView } from "@/server/orders/view";
 
@@ -30,6 +30,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (!order) return Response.json({ error: "not_found" }, { status: 404 });
   // A drop claim is paid from its pot by the operator, never by a hash someone posts here.
   if (order.surface === "drop") return Response.json({ error: "not_payable" }, { status: 409 });
+  // Same for a bill paid through its own address (the inbox) or a free first bill: only chain events move those.
+  const [inbox] = await db().select({ id: payInboxes.orderId }).from(payInboxes).where(eq(payInboxes.orderId, order.id)).limit(1);
+  const [trial] = inbox ? [] : await db().select({ id: trials.orderId }).from(trials).where(eq(trials.orderId, order.id)).limit(1);
+  if (inbox || trial) return Response.json({ error: "not_payable" }, { status: 409 });
 
   const txHash = b.data.txHash.toLowerCase() as Hex;
   // A bulk sale is one payment for every line of the batch: they all wait for it together.

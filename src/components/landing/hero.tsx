@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Wordmark } from "@/components/site/wordmark";
 import { SITE_LINKS } from "@/config/site-links";
+import { BRIDGE_URL } from "@/lib/bridge";
 import { PayHero, PayHeroStats, type PayHeroStat } from "@/components/ui/pay-hero";
 
 /**
@@ -14,11 +15,19 @@ import { PayHero, PayHeroStats, type PayHeroStat } from "@/components/ui/pay-her
 const LINKS = SITE_LINKS.map((l) => ({ label: l.label, href: l.href }));
 
 /** The phone keeps the headline to three lines; the promise opens the line under it instead. */
+const HERO_LINK = "font-semibold underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current";
 const DESCRIPTION = (
   <>
     <span className="sm:hidden">Delivered, or your money back. </span>
-    Pick the bill and pay from your QIE wallet. The money waits in an escrow on QIE until the bill arrives, and comes back
-    to you if it doesn’t.
+    Pay from your QIE wallet, or{" "}
+    <a href="#ai" className={HERO_LINK}>
+      ask your AI
+    </a>
+    . No QIE yet?{" "}
+    <a href={BRIDGE_URL} className={HERO_LINK}>
+      Todoku Bridge
+    </a>{" "}
+    brings it from any chain. The money waits in an escrow on QIE until the bill arrives, and comes back if it doesn’t.
   </>
 );
 

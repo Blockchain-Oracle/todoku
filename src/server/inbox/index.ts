@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, lt } from "drizzle-orm";
 import { type Address, type Hex, encodeFunctionData, getAddress, isAddress } from "viem";
 
 import { INBOX } from "@/config/constants";
@@ -60,7 +60,7 @@ export interface InboxView {
 }
 
 export async function openInbox(input: Omit<QuoteRequest, "payer" | "asset" | "onBehalf">, refundTo: string): Promise<InboxView> {
-  if (!isAddress(refundTo)) throw new InboxError("bad_request", "Enter the wallet address refunds should go to");
+  if (!isAddress(refundTo) || BigInt(refundTo) === 0n) throw new InboxError("bad_request", "Enter the wallet address refunds should go to");
   const factory = factoryAddress();
   const refund = getAddress(refundTo);
   const chainOrderId = `0x${randomBytes(32).toString("hex")}` as Hex;
@@ -212,6 +212,18 @@ export async function tendInboxes(): Promise<{ paid: number; partial: number; re
     if (await sweep(inbox, "inbox_sweep")) result.swept++;
   }
 
+  // Late or second transfers: an address already paid, refunded or expired that holds QIE again (an exchange
+  // withdrawal that arrived late, a payment sent twice) sends it back to the refund address. Watched for a week.
+  const finished = await db()
+    .select({ inbox: payInboxes })
+    .from(payInboxes)
+    .where(and(inArray(payInboxes.status, ["paid", "refunded", "expired"]), gt(payInboxes.updatedAt, new Date(Date.now() - 7 * 24 * 60 * 60 * 1000))));
+  for (const { inbox } of finished) {
+    const balance = await client.getBalance({ address: getAddress(inbox.address) }).catch(() => 0n);
+    if (balance === 0n) continue;
+    if (await sweep(inbox, "inbox_late_refund", `${inbox.orderId}:${balance.toString()}`)) result.refunded++;
+  }
+
   // Tidy: addresses that never received anything and are long past their hold.
   await db()
     .update(payInboxes)
@@ -220,10 +232,14 @@ export async function tendInboxes(): Promise<{ paid: number; partial: number; re
   return result;
 }
 
-async function sweep(inbox: typeof payInboxes.$inferSelect, purpose: "inbox_refund" | "inbox_sweep"): Promise<boolean> {
+async function sweep(
+  inbox: typeof payInboxes.$inferSelect,
+  purpose: "inbox_refund" | "inbox_sweep" | "inbox_late_refund",
+  refId: string = inbox.orderId,
+): Promise<boolean> {
   const sent = await sendOperatorTx({
     purpose,
-    refId: inbox.orderId,
+    refId,
     to: getAddress(inbox.factory),
     data: encodeFunctionData({
       abi: payInboxFactoryAbi,

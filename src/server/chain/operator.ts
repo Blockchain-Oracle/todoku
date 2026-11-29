@@ -66,7 +66,25 @@ function lockKey(signer: string): number {
   return Number.parseInt(signer.slice(2, 9), 16) & 0x7fffffff;
 }
 
+/** Callers queue here, in this process, before taking a connection: only one of them ever waits on the database lock. */
+const localQueue = new Map<string, Promise<void>>();
+
 async function withSignerLock<T>(signer: string, fn: () => Promise<T>): Promise<T> {
+  const before = localQueue.get(signer) ?? Promise.resolve();
+  let done!: () => void;
+  const mine = new Promise<void>((resolve) => (done = resolve));
+  const tail = before.then(() => mine);
+  localQueue.set(signer, tail);
+  await before;
+  try {
+    return await withDbSignerLock(signer, fn);
+  } finally {
+    done();
+    if (localQueue.get(signer) === tail) localQueue.delete(signer);
+  }
+}
+
+async function withDbSignerLock<T>(signer: string, fn: () => Promise<T>): Promise<T> {
   const conn = await pool().connect();
   try {
     await conn.query("select pg_advisory_lock($1)", [lockKey(signer)]);

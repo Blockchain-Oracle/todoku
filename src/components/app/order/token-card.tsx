@@ -23,7 +23,8 @@ import { SignInCard } from "../sign-in-card";
 export function TokenCard({ view }: { view: OrderView }) {
   const { address } = useConnection();
   const session = useWalletSession();
-  const isPayer = address?.toLowerCase() === view.payer.toLowerCase();
+  // The person the order belongs to: its owner when a bill address or a free bill paid it, else the payer.
+  const isPayer = address?.toLowerCase() === (view.owner ?? view.payer).toLowerCase();
   const vault = useQuery(secretQuery(view.id, address, isPayer && session.signedIn && view.hasToken));
 
   if (!isPayer || !view.hasToken) return null;

@@ -43,6 +43,8 @@ export interface OrderView {
   chainOrderId: string;
   escrow: string;
   payer: string;
+  /** Who the order belongs to when someone else paid it (a bill address, a free first bill); else null (the payer). */
+  owner: string | null;
   /** A gift to the Todoku demo line: no recipient to show, save or buy again. */
   demoLine: boolean;
   /** Delivered by VTpass's test system (Test mode at quote time). */
@@ -133,6 +135,7 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     chainOrderId: order.chainOrderId,
     escrow: getAddress(order.escrowAddress),
     payer: getAddress(order.payer),
+    owner: order.owner ? getAddress(order.owner) : null,
     demoLine: order.surface === "demo_line",
     /** Delivered by VTpass's test system (recorded at quote time; stays true after the switch to live). */
     testMode: Boolean((order.terms as { testMode?: boolean } | null)?.testMode),

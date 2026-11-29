@@ -11,7 +11,7 @@ import { ingestTransaction } from "@/server/chain/escrow-events";
 import { laneAddress, sendOperatorTx } from "@/server/chain/operator";
 import { identifierHash } from "@/server/crypto/pii";
 import { db } from "@/server/db/client";
-import { trials } from "@/server/db/schema";
+import { chainTxs, trials } from "@/server/db/schema";
 import { demoLine } from "@/server/demo-line";
 import { enqueueTelegramOps } from "@/server/jobs/queues";
 import { transitionOrder } from "@/server/orders/transition";
@@ -87,8 +87,10 @@ export async function trialStatus(owner: string | null): Promise<TrialStatus> {
   const line = demoLine();
   const testMode = deploymentTestMode();
   const [row] = owner ? await db().select().from(trials).where(eq(trials.owner, owner.toLowerCase())).limit(1) : [];
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [today] = await db().select({ n: count() }).from(trials).where(gte(trials.createdAt, dayAgo));
   return {
-    open: welcomeConfigured() && (await welcomeFunded()),
+    open: welcomeConfigured() && (today?.n ?? 0) < TRIAL.perDay && (await welcomeFunded()),
     used: Boolean(row),
     orderId: row?.orderId ?? null,
     testMode,
@@ -98,7 +100,19 @@ export async function trialStatus(owner: string | null): Promise<TrialStatus> {
   };
 }
 
-export async function startTrial(input: { owner: Address; ip: string | null; deviceId: string | null; recipient?: string }): Promise<{ orderId: string }> {
+/**
+ * Claims run one at a time in this process: the daily and per-address counts, the wallet's balance (and the operator's
+ * reserve) are read after the previous claim has paid, so a burst from a judging room can't overshoot any of them.
+ */
+let trialQueue: Promise<unknown> = Promise.resolve();
+
+export function startTrial(input: { owner: Address; ip: string | null; deviceId: string | null; recipient?: string }): Promise<{ orderId: string }> {
+  const run = trialQueue.then(() => claimTrial(input));
+  trialQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function claimTrial(input: { owner: Address; ip: string | null; deviceId: string | null; recipient?: string }): Promise<{ orderId: string }> {
   if (!welcomeConfigured()) throw new TrialError("not_open", "Free bills open shortly");
   const owner = input.owner.toLowerCase();
 
@@ -182,9 +196,12 @@ export async function startTrial(input: { owner: Address; ip: string | null; dev
       await ingestTransaction(txHash, quote.escrow).catch(() => "pending");
     }
   } catch (error) {
-    // Nothing was paid: give the person their free bill back.
-    await db().delete(trials).where(eq(trials.owner, owner));
     console.error(`[trial] pay ${quote.orderId} failed`, error);
+    // Signed already? Then it may still land (the signer rebroadcasts after a timeout): keep the claim and show the order.
+    const [signed] = await db().select({ id: chainTxs.id }).from(chainTxs).where(and(eq(chainTxs.purpose, "trial_pay"), eq(chainTxs.refId, quote.orderId))).limit(1);
+    if (signed) return { orderId: quote.orderId };
+    // Nothing was signed: give the person their free bill back.
+    await db().delete(trials).where(eq(trials.owner, owner));
     throw new TrialError("paused", "Free bills are paused for a moment");
   }
 
