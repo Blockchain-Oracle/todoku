@@ -140,16 +140,25 @@ export { QuoteError };
  */
 export async function replacePayLink(
   id: string,
-  changes: { recipient?: string; amountLocal?: number; planCode?: string; note?: string | null },
+  changes: { serviceId?: string; recipient?: string; amountLocal?: number; planCode?: string; note?: string | null },
 ): Promise<{ id: string; amountLocal: number }> {
   const base = await payLinkLine(id);
   const [link] = await db().select().from(payLinks).where(eq(payLinks.id, id)).limit(1);
   if (!link) throw new QuoteError("link_closed", "This pay link doesn’t exist");
 
-  let serviceId = base.serviceId;
+  // A biller the person picked (MTN → Airtel, a ported number, another disco) wins over the number's network.
+  const picked = changes.serviceId && changes.serviceId !== base.serviceId ? serviceById(changes.serviceId) : undefined;
+  if (changes.serviceId && changes.serviceId !== base.serviceId) {
+    const before = serviceById(base.serviceId);
+    if (!picked || !before || picked.kind !== before.kind || picked.country !== before.country) {
+      throw new QuoteError("bad_request", "Pick a biller of the same kind");
+    }
+    if (picked.planBased && !changes.planCode) throw new QuoteError("bad_request", `Pick a ${picked.name} plan`);
+  }
+  let serviceId = picked?.id ?? base.serviceId;
   const service = serviceById(serviceId);
   const recipient = changes.recipient?.replace(/\D/g, "") || base.recipient;
-  if (service && changes.recipient && (service.kind === "airtime" || service.kind === "data") && service.country === "NG") {
+  if (!picked && service && changes.recipient && (service.kind === "airtime" || service.kind === "data") && service.country === "NG") {
     // A number on another network: airtime follows it; data plans belong to one network, so ask for a new plan.
     const network = ngNetworkForPhone(recipient ?? "");
     const current = serviceId.replace(/^ng-(airtime|data)-/, "");

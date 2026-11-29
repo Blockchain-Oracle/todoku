@@ -405,6 +405,14 @@ export const MCP = {
   ipCeilingPerMinute: 1_500,
   /** Orders `my_orders` returns at most. */
   myOrdersMax: 20,
+  /**
+   * The card's own calls, counted per pay link (the card holds that link's edit key) instead of per caller: hosted
+   * chat apps share a few IPs, so a per-IP bucket made one person's edits block everyone's. Live price previews are
+   * cheap (no provider call); name checks reach VTpass, so they have their own smaller bucket per link.
+   */
+  editsPerLinkPerMinute: 20,
+  pricesPerLinkPerMinute: 90,
+  verifiesPerLinkPerMinute: 12,
 } as const;
 
 // ── Fonbnk: airtime outside Nigeria, paid from Todoku's Fonbnk USD merchant balance ──

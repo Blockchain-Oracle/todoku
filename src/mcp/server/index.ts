@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { MCP, PAY } from "@/config/constants";
 import { clientEnv, serverEnv } from "@/config/env";
-import { COUNTRY_CURRENCY, SERVICES, type ServiceEntry, serviceById } from "@/config/services";
+import { COUNTRY_CURRENCY, SERVICES, type ServiceEntry, ngNetworkForPhone, serviceById } from "@/config/services";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
 import { type BillCard, EDIT_KEY_META, formatNaira, recipientLabel } from "@/mcp/bill-card";
 import { isCompleteRecipient } from "@/lib/bills";
@@ -25,9 +25,11 @@ import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
 import { fonbnkOpen } from "@/server/providers/fonbnk/open";
 import { rateLimit } from "@/server/rate-limit";
+import { type RateCurrency, currentRate } from "@/server/rates";
+import { qiePerUsd } from "@/server/rates/qie";
 
 import { cardFromOrder, cardFromPayLink, cardText } from "./card";
-import { BILL_CARD_HTML } from "../generated/bill-card-html";
+import { BILL_CARD_SHELL, BILL_CARD_VERSION } from "../generated/bill-card-html";
 
 /**
  * The agent endpoint: Todoku as an MCP server, so an AI agent can pay a Nigerian bill for someone. It never
@@ -40,14 +42,18 @@ const INSTRUCTIONS = [
   "Todoku pays Nigerian airtime, data, electricity, TV and exam PINs with the QIE coin. The money waits in an escrow on QIE until the bill arrives, and comes back on its own if it doesn't.",
   "Flow: list_services (pick a service; pass serviceId to see its plans) → verify_recipient (meters, smartcards and JAMB profiles: the holder's name, the minimum, what's due) → quote → order_status.",
   "quote returns a pay link for a person to open and pay. To pay from a wallet you control, pass `payer`: you get the unsigned transaction(s) to sign within the quote's lifetime instead.",
-  "Hosts that draw MCP Apps show quote and order_status as a Todoku card (QR code, Open to pay, live progress to Delivered, and Edit to change the amount, number or plan before anyone pays); when it shows, point the person to it instead of repeating the link.",
+  "Hosts that draw MCP Apps show quote and order_status as a Todoku card: the person can change the biller, amount, number, plan or note right on it before anyone pays (priced live in QIE), then pay from its QR or Open to pay, and it follows the bill to Delivered. When it shows, point the person to it instead of repeating the link.",
   "To call off a pay link nobody has paid, use cancel_bill (or the card's Cancel).",
   "Signing in is optional. my_orders and my_recipients (and quote with savedRecipientId) ask the person to connect Todoku with their wallet first; after that, pay links are made in their name. A sign-in never moves money.",
   "Never ask anyone for a private key. Amounts are in naira.",
 ].join("\n\n");
 
-/** The in-chat card (MCP Apps). Bump the suffix when a change to the card would break old chats' results. */
-const BILL_CARD_URI = "ui://todoku/bill-card-v1.html";
+/**
+ * The in-chat card (MCP Apps). Hosts cache a card by its URI, so a new card gets a new one; the old URI keeps serving
+ * the current card for chats that drew it before (the card reads both result shapes).
+ */
+const BILL_CARD_URI = "ui://todoku/bill-card-v2.html";
+const OLD_CARD_URIS = ["ui://todoku/bill-card-v1.html"];
 const CARD_META = {
   ui: { resourceUri: BILL_CARD_URI },
   // Older spellings some hosts still read (the 2025 key and ChatGPT's alias).
@@ -146,6 +152,7 @@ function describeService(service: ServiceEntry) {
     choosesPlan: service.planBased,
     checksRecipient: service.verifiable,
     minimumNaira: service.minLocal ?? null,
+    logoUrl: service.logo ? `${appOrigin()}/logos/${service.logo}` : null,
   };
 }
 
@@ -174,22 +181,26 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
   const signedIn = wallet && isAddress(wallet) ? getAddress(wallet) : null;
   const server = new McpServer(serverInfo(), { instructions: INSTRUCTIONS });
 
-  server.registerResource(
-    "bill-card",
-    BILL_CARD_URI,
-    { title: "Todoku bill card", description: "A bill with its QR code, Open to pay and live progress", mimeType: MCP_APP_MIME },
-    async (uri) => ({
-      contents: [
-        {
-          uri: uri.href,
-          mimeType: MCP_APP_MIME,
-          text: BILL_CARD_HTML,
-          // Operator logos load from Todoku; status comes through order_status, so no network access is asked for.
-          _meta: { ui: { prefersBorder: false, csp: { resourceDomains: [appOrigin()] }, permissions: { clipboardWrite: {} } } },
-        },
-      ],
-    }),
-  );
+  // The card is a small page; its code (card.js) and the billers' logos load from Todoku's own origin. Everything it
+  // reads goes through tools, so it asks for no network access of its own.
+  const cardHtml = BILL_CARD_SHELL.replace("__CARD_SRC__", `${appOrigin()}/mcp-card/bill.js?v=${BILL_CARD_VERSION}`);
+  for (const [i, cardUri] of [BILL_CARD_URI, ...OLD_CARD_URIS].entries()) {
+    server.registerResource(
+      i === 0 ? "bill-card" : `bill-card-${i}`,
+      cardUri,
+      { title: "Todoku bill card", description: "A bill you can change in place, with its QR code, Open to pay and live progress", mimeType: MCP_APP_MIME },
+      async (uri) => ({
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: MCP_APP_MIME,
+            text: cardHtml,
+            _meta: { ui: { prefersBorder: false, csp: { resourceDomains: [appOrigin()] }, permissions: { clipboardWrite: {} } } },
+          },
+        ],
+      }),
+    );
+  }
 
   server.registerTool(
     "list_services",
@@ -434,10 +445,11 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
     {
       title: "Change a pay link",
       description:
-        "Used by the Todoku card's Edit button: change an unpaid pay link's amount, number, plan or note. It makes a fresh link (checked again) and closes the old one. Needs the editKey the card got from quote.",
+        "Used by the Todoku card: change an unpaid pay link's biller (same kind), amount, number, plan or note. It makes a fresh link (checked again) and closes the old one. Needs the editKey the card got from quote.",
       inputSchema: z.object({
         payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/),
         editKey: z.string().max(64),
+        serviceId: z.string().max(64).optional().describe("Another biller of the same kind (MTN → Airtel)"),
         amountNaira: z.number().positive().max(10_000_000).optional(),
         recipient: z.string().max(32).optional(),
         planCode: z.string().max(64).optional(),
@@ -448,13 +460,14 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
       _meta: { ui: { resourceUri: BILL_CARD_URI, visibility: ["app"] } },
     },
     async (input) => {
-      const caller = signedIn ? `wallet:${signedIn.toLowerCase()}` : ip;
-      if (!rateLimit(`mcp-quote:${caller}`, MCP.quotesPerMinute, 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
+      if (!editKeyMatches(input.payLinkId, input.editKey)) return failure("forbidden: this card can't change that pay link");
+      // Counted per link (the card's own), not per caller: hosted chat apps share IPs. The global cap still holds.
+      if (!rateLimit(`mcp-edit:${input.payLinkId}`, MCP.editsPerLinkPerMinute, 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
         return failure("rate_limited: wait a minute");
       }
-      if (!editKeyMatches(input.payLinkId, input.editKey)) return failure("forbidden: this card can't change that pay link");
       try {
         const fresh = await replacePayLink(input.payLinkId, {
+          serviceId: input.serviceId,
           recipient: input.recipient,
           amountLocal: input.amountNaira,
           planCode: input.planCode,
@@ -463,6 +476,35 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
         const view = await payLinkView(fresh.id);
         if (!view) return failure("Something went wrong on Todoku's side. Try again in a moment.");
         return cardResult(cardFromPayLink(view), { replaced: input.payLinkId }, editKeyFor(fresh.id));
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "price_bill",
+    {
+      title: "Preview a change to a pay link",
+      description:
+        "Used by the Todoku card while the person edits: the price of a bill in QIE now, the minimum, the holder's name for meters and smartcards, and the network a phone number is on. Reads only; nothing changes until update_bill.",
+      inputSchema: z.object({
+        payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/),
+        editKey: z.string().max(64),
+        serviceId: z.string().max(64),
+        amountNaira: z.number().positive().max(10_000_000).optional(),
+        planCode: z.string().max(64).optional(),
+        recipient: z.string().max(32).optional(),
+        meterType: z.enum(["prepaid", "postpaid"]).optional(),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: BILL_CARD_URI, visibility: ["app"] } },
+    },
+    async (input) => {
+      if (!editKeyMatches(input.payLinkId, input.editKey)) return failure("forbidden: this card can't change that pay link");
+      if (!rateLimit(`mcp-price:${input.payLinkId}`, MCP.pricesPerLinkPerMinute, 60_000).ok) return failure("rate_limited: wait a minute");
+      try {
+        return result(await priceBill(input, input.payLinkId));
       } catch (error) {
         return failureFor(error);
       }
@@ -484,7 +526,8 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null):
     },
     async ({ payLinkId, editKey }) => {
       const caller = signedIn ? `wallet:${signedIn.toLowerCase()}` : ip;
-      if (!rateLimit(`mcp-quote:${caller}`, MCP.quotesPerMinute, 60_000).ok) return failure("rate_limited: wait a minute");
+      const bucket = editKey ? `mcp-edit:${payLinkId}` : `mcp-quote:${caller}`;
+      if (!rateLimit(bucket, editKey ? MCP.editsPerLinkPerMinute : MCP.quotesPerMinute, 60_000).ok) return failure("rate_limited: wait a minute");
       try {
         const view = await payLinkView(payLinkId);
         if (!view) return failure("not_found: no such pay link");
@@ -601,4 +644,76 @@ async function orderStatus(orderId: string | undefined, payLinkId: string | unde
     deliveredAt: view.deliveredAt,
     transactions: view.tx,
   });
+}
+
+type PriceInput = {
+  serviceId: string;
+  amountNaira?: number;
+  planCode?: string;
+  recipient?: string;
+  meterType?: "prepaid" | "postpaid";
+};
+
+/**
+ * price_bill: what the card shows while someone edits, without making anything. The QIE amount is an estimate at
+ * today's rate (the pay page prices it exactly when they pay).
+ */
+async function priceBill(input: PriceInput, payLinkId: string) {
+  const service = serviceById(input.serviceId);
+  if (!service) throw new QuoteError("unknown_service", `Unknown service ${input.serviceId}`);
+  const currency = COUNTRY_CURRENCY[service.country] as RateCurrency;
+
+  let amount = input.amountNaira ?? null;
+  let plan: string | null = null;
+  if (service.planBased && input.planCode) {
+    const found = (await getPlans(service.providerServiceId)).find((p) => p.code === input.planCode);
+    if (!found) return { problem: "That plan isn't offered any more. Pick another." };
+    amount = found.amount;
+    plan = found.name;
+  }
+  const minimum = service.planBased ? null : (service.minLocal ?? null);
+  const problem = amount !== null && minimum !== null && amount < minimum ? `The least ${service.name} takes is ${formatNaira(minimum)}.` : null;
+
+  // A phone number on another network: airtime follows it (data plans belong to one network).
+  const digits = (input.recipient ?? "").replace(/\D/g, "");
+  let network: { serviceId: string; name: string } | null = null;
+  if (service.recipient === "phone" && service.country === "NG" && (service.kind === "airtime" || service.kind === "data") && digits.length >= 11) {
+    const on = ngNetworkForPhone(digits);
+    const moved = on ? serviceById(`ng-${service.kind}-${on}`) : undefined;
+    if (moved && moved.id !== service.id) network = { serviceId: moved.id, name: moved.name };
+  }
+
+  // The holder's name, for meters, smartcards and JAMB profiles, once the number is complete.
+  let holder: string | null = null;
+  let checkProblem: string | null = null;
+  const meter = service.kind === "electricity" ? (input.meterType ?? "prepaid") : undefined;
+  if (service.verifiable && digits && isCompleteRecipient(service, digits, meter) && isVtpassConfigured()) {
+    const allowed =
+      rateLimit(`mcp-verify-link:${payLinkId}`, MCP.verifiesPerLinkPerMinute, 60_000).ok && rateLimit("mcp-verify:all", MCP.verifyPerMinuteAll, 60_000).ok;
+    if (allowed) {
+      const type = meter ?? (service.recipient === "jamb_profile" ? input.planCode : undefined);
+      const verified = await verifyRecipient(service.providerServiceId, digits, type).catch(() => null);
+      if (verified?.ok) holder = maskName(verified.holderName);
+      else if (verified) checkProblem = verified.problem ?? "Not found with the provider";
+    }
+  }
+
+  let qie: number | null = null;
+  if (amount !== null) {
+    const [rate, perUsd] = await Promise.all([currentRate(currency).catch(() => null), qiePerUsd().catch(() => null)]);
+    if (rate && perUsd) qie = Math.round(((amount * perUsd) / rate.localPerUsd) * 100) / 100;
+  }
+
+  return {
+    serviceId: service.id,
+    amountNaira: amount,
+    currency,
+    plan,
+    qieEstimate: qie,
+    minimumNaira: minimum,
+    problem,
+    network,
+    holder,
+    checkProblem,
+  };
 }
