@@ -1,49 +1,38 @@
 flowchart TB
-  you(["Payer · QIE Wallet"])
-  shop(["Shops · drops · pay links"])
-  ai(["AI apps · Claude · ChatGPT · Codex"])
+  subgraph people["Who pays"]
+    you(["You<br/>passkey · guest · any wallet"])
+    ai(["AI apps<br/>Claude · ChatGPT · Codex"])
+    any(["Any wallet or exchange"])
+  end
 
   subgraph todoku["Todoku"]
-    web["Web app<br/>pay screens · receipts"]
-    mcp["MCP endpoint<br/>bill card · sign-in"]
-    worker["Worker<br/>vend · requery · settle<br/>indexer · rewards"]
-    db[("Postgres<br/>numbers encrypted")]
+    web["Web app + MCP<br/>prices · signs the quote"]
+    worker["Worker<br/>buys the bill · settles"]
   end
 
   subgraph qie["QIE mainnet · chain 1990"]
     escrow["TodokuEscrow<br/>holds every payment"]
-    dex["QIEDEX → QUSDC"]
-    feed["FiatRateFeed<br/>NGN / USD"]
-    qid["QIE ID"]
+    inbox["PayInbox<br/>a bill's own address"]
+    dex["QIEDEX · Oracle · QIE ID"]
   end
 
-  subgraph outside["Outside services"]
-    vtpass["VTpass<br/>Nigerian bills"]
-    fonbnk["Fonbnk<br/>Kenya · Ghana<br/>switched off"]
-    rate["Paycrest rate"]
-    tg["Telegram"]
-  end
+  vtpass["VTpass<br/>Nigerian billers"]
+  bridge["Todoku Bridge<br/>any chain → QIE"]
 
-  you -- "picks a bill" --> web
-  shop --> web
-  ai --> mcp
-  you == "pays · one signature" ==> escrow
-  web --- db
-  mcp --- db
-  db --- worker
-  escrow -- "swap" --> dex
-  worker -- "reads events · release / refund" --> escrow
-  worker -- "rate" --> feed
-  web --> qid
-  worker -- "buys the bill" --> vtpass
-  worker -.-> fonbnk
-  rate -.-> worker
-  worker -.-> tg
+  you --> web
+  ai --> web
+  you == "one signature" ==> escrow
+  any -- "sends QIE" --> inbox
+  inbox --> escrow
+  escrow --- dex
+  web --- worker
+  worker -- "buys" --> vtpass
+  worker -- "release / refund" --> escrow
+  bridge -. "QIE lands in your wallet" .-> you
 
-  class you,shop you
+  class you,any you
   class ai ai
-  class web,mcp,db,worker app
-  class escrow escrow
-  class dex,feed,qid chain
-  class vtpass,rate,tg outside
-  class fonbnk off
+  class web,worker app
+  class escrow,inbox escrow
+  class dex chain
+  class vtpass,bridge outside

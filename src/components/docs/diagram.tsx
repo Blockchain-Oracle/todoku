@@ -6,7 +6,7 @@ import { ImageZoom } from "fumadocs-ui/components/image-zoom";
  */
 
 const SIZE = {
-  system: [2974, 2172],
+  system: [1844, 1972],
   payment: [3000, 1440],
   "status-map": [2116, 2540],
   qie: [2612, 1012],

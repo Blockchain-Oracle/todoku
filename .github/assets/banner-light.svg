@@ -68,6 +68,6 @@
   </g>
   <g filter="url(#shadow)">
     <rect x="1976" y="118" width="506" height="1058" rx="62" fill="#161617" />
-    <image x="1992" y="134" width="474" height="1026" preserveAspectRatio="xMidYMin slice" clip-path="url(#screen2)" href="../../public/docs/shots/phone/order-delivered.webp" />
+    <image x="1992" y="134" width="474" height="1026" preserveAspectRatio="xMidYMin slice" clip-path="url(#screen2)" href="../../public/docs/shots/phone/app-home.webp" />
   </g>
 </svg>
