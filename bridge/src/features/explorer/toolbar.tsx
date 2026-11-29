@@ -89,7 +89,7 @@ export function ExplorerToolbar({
 }: {
   chains: { id: number; n: number }[];
   statuses: { id: RowStatus; n: number }[];
-  counts: { all: number; in: number; out: number };
+  counts: { all: number; in: number; out: number; local: number };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -153,6 +153,7 @@ export function ExplorerToolbar({
               { key: "", short: "All", long: "All", n: counts.all },
               { key: "in", short: "In", long: "Into QIE", n: counts.in },
               { key: "out", short: "Out", long: "Out of QIE", n: counts.out },
+              { key: "local", short: "QIE", long: "On QIE", n: counts.local },
             ] as const
           ).map((f) => (
             <button

@@ -21,5 +21,6 @@ export function useActivity(address: string | undefined) {
   });
   const transfers = query.data ?? [];
   const open = transfers.filter(isOpen);
-  return { transfers, open, loading: query.isPending && Boolean(address), refetch: query.refetch };
+  // A failed read is its own state (bug B20): never shown as "no transfers yet".
+  return { transfers, open, loading: query.isPending && Boolean(address), error: query.isError && !query.data, refetch: query.refetch };
 }

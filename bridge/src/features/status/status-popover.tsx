@@ -90,6 +90,10 @@ export function StatusPopover() {
           health={!d?.services ? "checking" : d.services.qiedex ? "up" : "down"}
           detail={!d?.services ? "Checking…" : d.services.qiedex ? "Swaps on QIE" : "Not answering: swaps on QIE wait"}
         />
+        {/* The whole picture (RPCs, fee cover per chain, the watcher) lives on its own page. */}
+        <a href="/status" className="mt-1 block rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">
+          Full status →
+        </a>
       </PopoverContent>
     </Popover>
   );

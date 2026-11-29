@@ -5,5 +5,5 @@ export const STATUS: Record<RowStatus, { label: string; dot: string }> = {
   pending: { label: "In progress", dot: "bg-live" },
   done: { label: "Delivered", dot: "bg-success-ink" },
   refunded: { label: "Refunded", dot: "bg-refund" },
-  failed: { label: "Failed", dot: "bg-destructive" },
+  waiting: { label: "Waiting on the sender", dot: "bg-[#d99a1e]" },
 };

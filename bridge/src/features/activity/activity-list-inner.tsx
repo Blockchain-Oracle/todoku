@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
+import { COPY } from "@/config/copy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TransferRows } from "@/features/explorer/list";
 import { LogoImage } from "@/components/ui/token-logo";
@@ -151,12 +152,22 @@ function NotConnected({ onConnect }: { onConnect: () => void }) {
 export default function ActivityListInner() {
   const { address } = useConnection();
   const { open } = useAppKit();
-  const { transfers, loading } = useActivity(address);
+  const { transfers, loading, error, refetch } = useActivity(address);
   const now = useNow(30_000);
   const groups = useMemo(() => groupsOf(transfers, now), [transfers, now]);
 
   if (!address) return <NotConnected onConnect={() => void open({ view: "Connect", namespace: "eip155" })} />;
   if (loading) return <Skeleton className="h-44 rounded-[28px]" />;
+  if (error) {
+    return (
+      <div role="alert" className="flex flex-col items-center gap-4 rounded-[28px] bg-warning px-6 py-12 text-center text-warning-foreground">
+        <p>{COPY.activityUnread}</p>
+        <Button variant="secondary" className="h-12 rounded-full px-6" onClick={() => void refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (!transfers.length) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-[28px] border-2 border-dashed border-border px-6 py-12 text-center">

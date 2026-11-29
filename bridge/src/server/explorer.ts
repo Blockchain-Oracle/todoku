@@ -96,6 +96,7 @@ export function ledgerTotals(entries: Entry[]) {
   const ended = entries.filter((e) => e.status !== "pending").length;
   const chains = new Map<number, { into: number; out: number }>(EVM_SOURCE_CHAINS.map((c) => [c.id, { into: 0, out: 0 }]));
   for (const e of entries) {
+    if (e.direction === "local") continue; // a swap on QIE crosses no chain
     const other = e.direction === "in" ? e.from.chainId : e.to.chainId;
     if (other === QIE_CHAIN_ID) continue;
     const seen = chains.get(other) ?? { into: 0, out: 0 };
@@ -123,7 +124,7 @@ function publicRow(e: Entry): TransferRowView {
 
 export interface LedgerQuery {
   q?: string;
-  dir?: "in" | "out";
+  dir?: "in" | "out" | "local";
   chain?: number;
   status?: ExplorerStatus;
   page?: number;
@@ -153,6 +154,7 @@ export function queryLedger(entries: Entry[], query: LedgerQuery) {
       all: searched.length,
       in: searched.filter((e) => e.direction === "in").length,
       out: searched.filter((e) => e.direction === "out").length,
+      local: searched.filter((e) => e.direction === "local").length,
     },
     chains: [...chainCounts].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n),
     statuses: STATUSES.map((id) => ({ id, n: byChain.filter((e) => e.status === id).length })),

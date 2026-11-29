@@ -27,7 +27,7 @@ async function Ledger({ searchParams }: { searchParams: Promise<Search> }) {
   const dir = one(asked.dir);
   const result = queryLedger(ledger.entries, {
     q: one(asked.q),
-    dir: dir === "in" || dir === "out" ? dir : undefined,
+    dir: dir === "in" || dir === "out" || dir === "local" ? dir : undefined,
     chain: Number(one(asked.chain)) || undefined,
     status: STATUSES.find((s) => s === one(asked.status)),
     page: Number(one(asked.page)) || 1,

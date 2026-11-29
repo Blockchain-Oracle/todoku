@@ -26,8 +26,8 @@ export function ticketStatus(row: TransferRowView, mine?: boolean): { text: stri
       return { text: "Delivered", className: "bg-mint text-success-ink" };
     case "refunded":
       return { text: "Refunded", className: "bg-sky text-refund" };
-    case "failed":
-      return { text: "Failed", className: "bg-danger-surface text-destructive" };
+    case "waiting":
+      return { text: "Waiting on the sender", className: "bg-butter text-foreground" };
     default:
       return { text: "In progress", className: "bg-butter text-foreground", pulse: true };
   }

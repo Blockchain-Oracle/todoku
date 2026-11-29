@@ -12,7 +12,8 @@ import type { ServerTransfer } from "@/features/flow/api";
  * computed once from the server's record (rule 3). Pure: the server and the browser both call it.
  */
 
-export const STATUSES = ["pending", "done", "refunded", "failed"] as const;
+/** The statuses the server really writes (bug B18: "failed" never happened, so its filter could never match). */
+export const STATUSES = ["pending", "waiting", "done", "refunded"] as const;
 export type RowStatus = (typeof STATUSES)[number];
 
 /** A chain as a board shows it: a short code, like an airport's (BASE → QIE). */
@@ -35,7 +36,8 @@ export interface RowSide {
 export interface TransferRowView {
   id: string;
   at: number;
-  direction: "in" | "out";
+  /** "local": a swap on QIE itself (both ends on QIE), never counted as into QIE. */
+  direction: "in" | "out" | "local";
   status: RowStatus;
   /** In progress because the sender has a step to sign (not because anyone else is slow). */
   waitingOnSender: boolean;
@@ -51,10 +53,11 @@ function amountText(raw: string | null | undefined, decimals: number): string | 
   return n >= 1 ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : String(Number(n.toPrecision(4)));
 }
 
+/** "waiting": the next step is the sender's signature (Relay filled, or a plan leg sits unsigned past 30 min). */
 export function rowStatus(state: ServerTransfer["state"]): RowStatus {
   if (state === "done") return "done";
   if (state === "refunded") return "refunded";
-  if (state === "failed") return "failed";
+  if (state === "filled" || state === "partial") return "waiting";
   return "pending";
 }
 
@@ -67,7 +70,7 @@ export function transferRow(t: ServerTransfer): TransferRowView {
   const toSymbol = t.to?.symbol ?? (t.deliver === "wqie" ? "WQIE" : "QIE");
   const toDecimals = t.to?.decimals ?? 18;
   const toToken = t.to?.token ?? "0x0000000000000000000000000000000000000000";
-  const direction: "in" | "out" = t.from.chainId === QIE_CHAIN_ID && toChainId !== QIE_CHAIN_ID ? "out" : "in";
+  const direction: TransferRowView["direction"] = t.from.chainId === QIE_CHAIN_ID ? (toChainId === QIE_CHAIN_ID ? "local" : "out") : "in";
 
   let route: string;
   if (plan) {

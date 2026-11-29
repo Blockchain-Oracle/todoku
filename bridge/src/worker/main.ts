@@ -9,12 +9,15 @@ import { db, pool } from "@/server/db/client";
 import { runDrip } from "@/server/drip/send";
 import { createBoss } from "@/server/jobs/boss";
 import { type DripJob, ensureQueues, QUEUES } from "@/server/jobs/queues";
+import { checkAndAlert } from "@/server/system/alerts";
 import { WORKER_PROCESS, writeHeartbeat } from "@/server/system/heartbeat";
 import { watchOnce } from "@/server/transfers/watcher";
 
 /** Watch open transfers every few seconds (QIE has no public WebSocket, so we poll). */
 const WATCH_EVERY_MS = 5_000;
 const LEDGER_EVERY_MS = 30_000;
+/** Ops alerts (fee cover low, a router down, stalled transfers): checked every five minutes. */
+const ALERTS_EVERY_MS = 5 * 60_000;
 
 /** The bridge worker: migrate → pg-boss (fee cover) → transfer watcher → ledger flush → heartbeat. */
 async function main(): Promise<void> {
@@ -45,6 +48,7 @@ async function main(): Promise<void> {
   };
   const watchTimer = setInterval(watch, WATCH_EVERY_MS);
   const ledgerTimer = setInterval(() => void flushLedger().catch((e) => console.error("[worker] ledger", e)), LEDGER_EVERY_MS);
+  const alertsTimer = setInterval(() => void checkAndAlert().catch((e) => console.error("[worker] alerts", e)), ALERTS_EVERY_MS);
 
   const beat = () =>
     writeHeartbeat(db(), WORKER_PROCESS, { pid: process.pid }).catch((error) => {
@@ -61,6 +65,7 @@ async function main(): Promise<void> {
     clearInterval(heartbeatTimer);
     clearInterval(watchTimer);
     clearInterval(ledgerTimer);
+    clearInterval(alertsTimer);
     await boss.stop({ graceful: true, timeout: 30_000 });
     await pool().end();
     process.exit(0);

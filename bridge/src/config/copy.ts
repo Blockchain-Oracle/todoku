@@ -25,6 +25,7 @@ export const COPY = {
   minimumWhy: "Relay's fees and the gas for the next step come out of it.",
   fromExchange: (sym: string) => `Sending ${sym} from an exchange or another wallet? Use a deposit address`,
   fromExchangeQie: "Have QIE on an exchange? Withdraw it straight to QIE",
+  activityUnread: "Todoku Bridge's server didn't answer, so your transfers can't be listed right now. Your money is where each transfer left it.",
   strandedOn: (chain: string) => `waiting on ${chain} · one tap finishes it`,
   otherWallet: (who: string) => `That transfer was sent from ${who}. Connect that wallet to continue it.`,
   twoWallets: (vm: string) => `Your ${vm} wallet sends it; your EVM wallet receives it on BNB Chain and signs QIE's release.`,
