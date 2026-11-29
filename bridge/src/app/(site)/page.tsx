@@ -11,7 +11,7 @@ import { landingData } from "@/server/landing";
 
 export const metadata: Metadata = {
   title: { absolute: "Todoku Bridge · Bridge to QIE, and back" },
-  description: "Bring any coin from seven chains into QIE as the token you choose, take it back out, or swap on QIE. No sign-in, no fee from Todoku.",
+  description: "Bring any coin from ten chains (Ethereum, Base, BNB Chain, Solana, Tron, TON and more) into QIE as the token you choose, take it back out, or swap on QIE. No sign-in, no fee from Todoku.",
 };
 
 /** Everything that reads live data (a quote, the explorer's records) renders per request, after the shell. */

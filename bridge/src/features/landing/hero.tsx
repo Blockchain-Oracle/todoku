@@ -48,7 +48,7 @@ export function Hero({ data }: { data: LandingData }) {
           <span className="text-second">and back.</span>
         </h1>
         <p className="max-w-[36rem] text-balance text-[1.0625rem] leading-relaxed text-muted-foreground sm:text-lg">
-          Bring any coin from seven chains into QIE as the token you choose, and take it back out. No sign-in, no fee from us.
+          Bring any coin from ten chains into QIE as the token you choose, from Ethereum and Base to Solana, Tron and TON, and take it back out. No sign-in, no fee from us.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link

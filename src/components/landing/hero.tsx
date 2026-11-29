@@ -18,16 +18,15 @@ const LINKS = SITE_LINKS.map((l) => ({ label: l.label, href: l.href }));
 const HERO_LINK = "font-semibold underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current";
 const DESCRIPTION = (
   <>
-    <span className="sm:hidden">Delivered, or your money back. </span>
-    Pay from your QIE wallet, or{" "}
-    <a href="#ai" className={HERO_LINK}>
-      ask your AI
-    </a>
-    . No QIE yet?{" "}
+    Airtime, data, power and TV, held in an escrow on QIE until they arrive, or your money comes back.{" "}
     <a href={BRIDGE_URL} className={HERO_LINK}>
       Todoku Bridge
     </a>{" "}
-    brings it from any chain. The money waits in an escrow on QIE until the bill arrives, and comes back if it doesn’t.
+    brings coins from Ethereum, Base, BNB Chain, Solana, Tron, TON and more into QIE, and back out. Or just{" "}
+    <a href="#ai" className={HERO_LINK}>
+      ask your AI
+    </a>
+    .
   </>
 );
 
@@ -72,8 +71,8 @@ export function Hero({ badge, showcase, shelf }: { badge: ReactNode; showcase: R
       logoLabel="Todoku home"
       logoHref="/"
       badge={badge}
-      titleLines={["Buy Nigerian airtime, data, power and TV with QIE.", "*Delivered, or your money back.*"]}
-      titleLinesPhone={["Buy Nigerian airtime,", "data, power and TV", "with QIE."]}
+      titleLines={["Pay Nigerian bills with QIE,", "*and bridge to QIE from ten chains.*"]}
+      titleLinesPhone={["Pay Nigerian bills", "with QIE, and bridge", "to QIE from ten chains."]}
       description={DESCRIPTION}
       showcase={showcase}
       shelf={shelf}
@@ -81,7 +80,7 @@ export function Hero({ badge, showcase, shelf }: { badge: ReactNode; showcase: R
       // S3: a stranger's first click gets a real bill delivered free (passkey account, no QIE); holders open the app.
       signUp={{ label: "Open the app", href: "/app" }}
       primaryAction={{ label: "Try it free", href: "/app/try" }}
-      secondaryAction={{ label: "Open the app", href: "/app" }}
+      secondaryAction={{ label: "Open the bridge", href: BRIDGE_URL }}
       locale="en-NG"
       fonts={{
         sans: "var(--font-funnel-display), ui-sans-serif, system-ui, sans-serif",

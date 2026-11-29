@@ -454,7 +454,7 @@ function AddQie({ address }: { address: `0x${string}` }) {
           </span>
           <h3 className="mt-4 font-semibold">From another chain</h3>
           <p className="mt-1 text-sm text-ink-foreground/65">
-            USDC, USDT, ETH, BNB or SOL from Ethereum, Base, BNB Chain or Solana. Todoku Bridge swaps it and sends QIE to this wallet.
+            USDC, USDT, ETH, BNB, SOL, TRX or TON from ten chains: Ethereum, Base, BNB Chain, Solana, Tron, TON and more. Todoku Bridge sends QIE to this wallet.
           </p>
           <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold">
             Open Todoku Bridge <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />

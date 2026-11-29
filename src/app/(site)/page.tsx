@@ -32,9 +32,9 @@ import { scorecard } from "@/server/scorecard";
  */
 
 export const metadata: Metadata = {
-  title: { absolute: "Todoku · Nigerian airtime, data, power and TV, paid with QIE" },
+  title: { absolute: "Todoku · Pay Nigerian bills with QIE, and bridge to QIE from ten chains" },
   description:
-    "Buy Nigerian airtime, data, electricity, TV and exam PINs with QIE. An escrow on QIE holds each payment until the bill arrives, and refunds it if it doesn’t.",
+    "Pay Nigerian airtime, data, electricity, TV and exam PINs with QIE, held in an escrow on QIE until the bill arrives. Todoku Bridge brings coins from Ethereum, Base, BNB Chain, Solana, Tron, TON and more into QIE, and back out.",
 };
 
 // Each Nigerian biller once: data is sold by the same four networks as airtime (4 networks, 12 DisCos, 4 TV, 2 exams).
@@ -184,8 +184,8 @@ export default function Landing() {
       <AiApps />
 
       <Section id="bridge" ground="surface" phoneScreens={2}>
-        <Head title="No QIE yet? Bring it from any chain.">
-          <p>Todoku Bridge takes the coins you already have and sends QIE to your wallet. No account, one signature.</p>
+        <Head title="Bridge to QIE from ten chains, and back.">
+          <p>Todoku Bridge takes the coins you already hold on Ethereum, Base, BNB Chain, Solana, Tron, TON and four more, and sends QIE to your wallet. Or takes it back out. No account, no fee from us.</p>
         </Head>
         <BridgeDoor bridgeUrl={bridgeLink({ to: "QIE" })} />
       </Section>

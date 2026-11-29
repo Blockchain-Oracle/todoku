@@ -120,7 +120,7 @@ export function WaysIn({ address }: { address: `0x${string}` }) {
       >
         <span>
           <span className="block font-semibold">From another chain</span>
-          <span className="block text-xs text-muted-foreground">USDC, ETH, BNB, SOL… lands here as QIE</span>
+          <span className="block text-xs text-muted-foreground">From ten chains, lands here as QIE</span>
         </span>
         <ArrowUpRight className="size-4 shrink-0" />
       </a>

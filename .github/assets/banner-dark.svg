@@ -37,13 +37,14 @@
   <circle cx="438" cy="156" r="11" fill="#ff5a1f" />
 
   <!-- Hero pair, the same words as the landing page -->
-  <text class="display" font-size="118" letter-spacing="-4.5" fill="#f6efe6">
-    <tspan x="152" y="452">Buy Nigerian airtime,</tspan>
-    <tspan x="152" y="580">data, power and TV</tspan>
-    <tspan x="152" y="708">with QIE.</tspan>
+  <text class="display" font-size="112" letter-spacing="-4.5" fill="#f6efe6">
+    <tspan x="152" y="440">Pay Nigerian bills</tspan>
+    <tspan x="152" y="562">with QIE, and bridge</tspan>
+    <tspan x="152" y="684">to QIE from ten chains.</tspan>
   </text>
-  <text x="156" y="826" class="display" font-size="72" letter-spacing="-2.5" fill="#ff8a57">Delivered, or your money back.</text>
-  <text x="158" y="912" class="body" font-size="38" fill="#b9aea4">An escrow on QIE holds every payment until the bill arrives.</text>
+  <text x="156" y="806" class="display" font-size="66" letter-spacing="-2.5" fill="#ff8a57">Delivered, or your money back.</text>
+  <text x="158" y="884" class="body" font-size="34" fill="#b9aea4">Bills wait in an escrow on QIE until they arrive. Coins come in</text>
+  <text x="158" y="930" class="body" font-size="34" fill="#b9aea4">from Ethereum, Base, BNB Chain, Solana, Tron, TON and more.</text>
 
   <!-- The order strip from the landing hero -->
   <g transform="translate(152 990)">

@@ -214,7 +214,7 @@ export function BothWays() {
   return (
     <section className="wrap py-20 sm:py-28">
       <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-        <Heading eyebrow="Both ways" first="And back out." second="To any of seven chains." />
+        <Heading eyebrow="Both ways" first="And back out." second="To any of ten chains." />
         <BothWaysStage />
       </div>
     </section>
