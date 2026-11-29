@@ -65,6 +65,18 @@ export interface QuoteLine {
   confirmRepeat?: boolean;
 }
 
+/**
+ * Paid by an address that isn't the person's own wallet (server only): a bill's inbox contract (S4: the owner is the
+ * refund address, the escrow order id is fixed in advance and the price holds 30 minutes) or Todoku's welcome wallet
+ * paying a free first bill (S3). Limits, history, tokens and cashback follow `owner`.
+ */
+export interface OnBehalf {
+  owner: Address;
+  chainOrderId?: Hex;
+  holdSeconds?: number;
+  trial?: boolean;
+}
+
 export interface QuoteRequest extends QuoteLine {
   payer: string;
   asset: PayAsset;
@@ -76,8 +88,8 @@ export interface QuoteRequest extends QuoteLine {
   shop?: string;
   /** `pay_link`: paying someone's pay-for-me link; the server fills in the bill from the link. */
   payLinkId?: string;
-  /** Server only (never from a request body): a bill paid by sending QIE to its own address (server/inbox). */
-  inbox?: { refundTo: Address; chainOrderId: Hex };
+  /** Server only (never from a request body): paid by an address that isn't the person's own wallet. */
+  onBehalf?: OnBehalf;
 }
 
 export interface BulkQuoteRequest {
@@ -447,12 +459,7 @@ async function quoteLines(input: {
   ref?: string;
   shop?: string;
   payLinkId?: string;
-  /**
-   * Paid by sending QIE to the bill's own address (S4): `payer` is that inbox contract; limits, rewards and history
-   * belong to `refundTo` (the order's owner); the escrow order id is fixed in advance (it is part of the address);
-   * and the price holds for `INBOX.holdSeconds`.
-   */
-  inbox?: { refundTo: Address; chainOrderId: Hex };
+  onBehalf?: OnBehalf;
 }): Promise<{ result: QuoteResult; details: BulkQuoteResult["lineDetails"] }> {
   const env = serverEnv();
   if (!env.ESCROW_ADDRESS) throw new QuoteError("not_configured", "Payments are not open yet");
@@ -509,7 +516,7 @@ async function quoteLines(input: {
 
   // ── Rules ───────────────────────────────────────────────────────────────────────────────────────
   // The person behind the payment: the payer's own wallet, or, for a bill's inbox, the refund address.
-  const person = input.inbox?.refundTo ?? payer;
+  const person = input.onBehalf?.owner ?? payer;
   const identity = await identityFor(person);
   await assertDailyCap(
     person.toLowerCase(),
@@ -528,7 +535,7 @@ async function quoteLines(input: {
     await assertFloat(provider, total, { payer: person.toLowerCase(), lines: lineKeys });
   }
   if (surface === "demo_line") {
-    await assertNoOpenGift(payer);
+    await assertNoOpenGift(person);
   } else {
     const seen = new Map<string, number>();
     for (const [i, { line }] of priced.entries()) {
@@ -589,12 +596,12 @@ async function quoteLines(input: {
   const shop = !agent && input.shop ? await resolveShop(input.shop, payer).catch(() => null) : null;
 
   // ── Store and sign ──────────────────────────────────────────────────────────────────────────────
-  const expiry = Math.floor(Date.now() / 1000) + (input.inbox ? INBOX.holdSeconds : QUOTE.ttlSeconds);
+  const expiry = Math.floor(Date.now() / 1000) + (input.onBehalf?.holdSeconds ?? QUOTE.ttlSeconds);
   const batchId = bulk ? randomUUID() : null;
-  if (input.inbox && priced.length !== 1) throw new QuoteError("bad_request", "Send QIE for one bill at a time");
+  if (input.onBehalf && priced.length !== 1) throw new QuoteError("bad_request", "One bill at a time");
   const stored = priced.map((p) => ({
     ...p,
-    chainOrderId: input.inbox?.chainOrderId ?? randomHex32(),
+    chainOrderId: input.onBehalf?.chainOrderId ?? randomHex32(),
     receiptSlug: randomBytes(12).toString("base64url"),
   }));
   const signature = await signQuote(escrow, {
@@ -645,6 +652,7 @@ async function quoteLines(input: {
         ...s.terms,
         swap: asset === "QIE" ? { maxQieWei: maxQieWei?.toString(), costPct: swapCostPct, lines: stored.length } : null,
         testMode: providerTestMode(line.service.provider),
+        ...(input.onBehalf?.trial ? { trial: true } : {}),
       };
       const [order] = await tx
         .insert(orders)
@@ -684,7 +692,7 @@ async function quoteLines(input: {
           customerLabelEnc: line.customerLabel ? encrypt(line.customerLabel) : null,
           viaShop: shop?.wallet ?? null,
           payLinkId: input.payLinkId ?? null,
-          owner: input.inbox ? input.inbox.refundTo.toLowerCase() : null,
+          owner: input.onBehalf ? input.onBehalf.owner.toLowerCase() : null,
         })
         .returning({ id: orders.id });
       await tx
@@ -804,7 +812,7 @@ export async function createQuote(request: QuoteRequest): Promise<QuoteResult> {
     ref: req.ref,
     shop: req.shop,
     payLinkId: req.surface === "pay_link" ? req.payLinkId : undefined,
-    inbox: req.inbox,
+    onBehalf: req.onBehalf,
   });
   return result;
 }

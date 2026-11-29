@@ -221,7 +221,7 @@ export async function assertNoOpenGift(payer: string): Promise<void> {
     .from(orders)
     .where(
       and(
-        eq(orders.payer, payer.toLowerCase()),
+        sql`coalesce(${orders.owner}, ${orders.payer}) = ${payer.toLowerCase()}`,
         eq(orders.surface, "demo_line"),
         inArray(orders.status, ["awaiting_payment", "held", "delivering", "needs_review"]),
       ),

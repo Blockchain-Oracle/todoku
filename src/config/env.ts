@@ -46,6 +46,8 @@ const serverSchema = z.object({
   QUOTE_SIGNER_KEY: optionalSecret,
   OPERATOR_KEY: optionalSecret,
   REWARDS_KEY: optionalSecret,
+  /** Pays each new account's free first bill into the escrow (S3); its own capped float, never the operator's. */
+  WELCOME_KEY: optionalSecret,
   /**
    * Owns the naira feed and signs its updates on a lane of its own (its own nonce and lock), so a stuck feed
    * update never holds up a release or refund. Unset: the operator key signs them (local development).

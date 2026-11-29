@@ -59,7 +59,7 @@ export interface InboxView {
   currency: string;
 }
 
-export async function openInbox(input: Omit<QuoteRequest, "payer" | "asset" | "inbox">, refundTo: string): Promise<InboxView> {
+export async function openInbox(input: Omit<QuoteRequest, "payer" | "asset" | "onBehalf">, refundTo: string): Promise<InboxView> {
   if (!isAddress(refundTo)) throw new InboxError("bad_request", "Enter the wallet address refunds should go to");
   const factory = factoryAddress();
   const refund = getAddress(refundTo);
@@ -71,7 +71,12 @@ export async function openInbox(input: Omit<QuoteRequest, "payer" | "asset" | "i
     args: [chainOrderId, refund],
   });
 
-  const quote = await createQuote({ ...input, payer: address, asset: "QIE", inbox: { refundTo: refund, chainOrderId } });
+  const quote = await createQuote({
+    ...input,
+    payer: address,
+    asset: "QIE",
+    onBehalf: { owner: refund, chainOrderId, holdSeconds: INBOX.holdSeconds },
+  });
   await db()
     .insert(payInboxes)
     .values({

@@ -593,6 +593,30 @@ export const payLinks = pgTable(
   (t) => [index("pay_links_requester_idx").on(t.requester, t.createdAt)],
 );
 
+// ── Your first bill is on us (S3) ────────────────────────────────────────────────────────────
+
+/** One free first bill per person, paid into the escrow by Todoku's welcome wallet (the person owns the order). */
+export const trials = pgTable(
+  "trials",
+  {
+    /** The person's wallet (their passkey wallet or their own), lowercase. */
+    owner: text("owner").primaryKey(),
+    orderId: uuid("order_id").notNull(),
+    /** The number it went to, hashed (live mode: one free bill per number too). Null for the demo line. */
+    phoneHash: text("phone_hash"),
+    ip: text("ip"),
+    /** A random id kept on the device (one free bill per device too). */
+    deviceId: text("device_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("trials_created_idx").on(t.createdAt),
+    index("trials_ip_idx").on(t.ip, t.createdAt),
+    uniqueIndex("trials_phone_uidx").on(t.phoneHash),
+    uniqueIndex("trials_device_uidx").on(t.deviceId),
+  ],
+);
+
 // ── Pay by sending QIE (S4) ──────────────────────────────────────────────────────────────────
 
 /**

@@ -360,6 +360,18 @@ export const DEMO_LINE = {
 } as const;
 
 // ── Borrow to pay on QIELend ─────────────────────────────────────────────────────────
+// ── Your first bill is on us (S3) ────────────────────────────────────────────────────────────────
+export const TRIAL = {
+  /** The free bill: this much airtime, to the demo line (Test mode) or the person's own number (live). */
+  amountLocal: 100,
+  /** Free bills from one internet address a day (a judging room shares one address). */
+  perIpPerDay: 30,
+  /** Free bills a day across everyone (Abu, 29 Nov). */
+  perDay: 100,
+  /** Alert the ops chat when the welcome wallet holds less than this (wei: 2 QIE ≈ 4 free bills). */
+  lowFloatWei: 2_000_000_000_000_000_000n,
+} as const;
+
 // ── Pay by sending QIE to the bill's own address (S4) ──────────────────────────────────────────
 export const INBOX = {
   /** How long a bill's address holds its price (the escrow quote is signed for this long). */
