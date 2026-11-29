@@ -70,15 +70,20 @@ function parseAmount(value: string, decimals: number): bigint | null {
   }
 }
 
-/** `/?to=qie&usd=5` (Todoku's "Not enough QIE", its balance card, Get QIE): what to get and how many dollars of it. */
-function readPrefill(): { to: Token | null; usd: string | null } {
-  if (typeof window === "undefined") return { to: null, usd: null };
+/**
+ * `/?to=qie&usd=5&recipient=0x…` (Todoku's "Not enough QIE", its Wallet and Receive): what to get, how many dollars of
+ * it, and where it lands (a Todoku passkey wallet isn't the wallet people bridge from).
+ */
+function readPrefill(): { to: Token | null; usd: string | null; recipient: string | null } {
+  if (typeof window === "undefined") return { to: null, usd: null, recipient: null };
   const params = new URLSearchParams(window.location.search);
   const want = params.get("to")?.toLowerCase();
   const usd = Number(params.get("usd"));
+  const recipient = params.get("recipient");
   return {
     to: QIE_SIDE.find((t) => t.symbol.toLowerCase() === want) ?? null,
     usd: Number.isFinite(usd) && usd > 0 ? usd.toFixed(2).replace(/\.00$/, "") : null,
+    recipient: recipient && /^0x[0-9a-fA-F]{40}$/.test(recipient) ? recipient : null,
   };
 }
 
@@ -134,10 +139,10 @@ export default function CardInner() {
   const holdings = useMemo(() => [...evmHeld.holdings, ...vmHeld.holdings].sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0)), [evmHeld.holdings, vmHeld.holdings]);
   const loading = evmHeld.loading || vmHeld.loading;
   const known = useCallback((t: Token) => (vmOf(t.chainId) === "evm" ? evmHeld.known(t) : vmHeld.known(t)), [evmHeld, vmHeld]);
-  const settings = useBridgeSettings(address);
+  const [prefill] = useState(readPrefill);
+  const settings = useBridgeSettings(address, prefill.recipient);
   const runner = useRunner();
   const activity = useActivity(address);
-  const [prefill] = useState(readPrefill);
   const [from, setFrom] = useState<Token | null>(null);
   const [to, setTo] = useState<Token | null>(prefill.to ?? QIE_NATIVE);
   /** What the user typed, in the token or in dollars (MetaMask's switch under the amount). */
@@ -185,9 +190,10 @@ export default function CardInner() {
   // The prefill is read once; drop it from the address bar so a reload starts clean.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!params.has("to") && !params.has("usd")) return;
+    if (!params.has("to") && !params.has("usd") && !params.has("recipient")) return;
     params.delete("to");
     params.delete("usd");
+    params.delete("recipient");
     const rest = params.toString();
     window.history.replaceState(null, "", rest ? `/app?${rest}` : "/app");
   }, []);
