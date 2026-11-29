@@ -1,25 +1,32 @@
 "use client";
 
+import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
 import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
-import { parseUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TokenLogo } from "@/components/ui/token-logo";
+import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
 import { isNative, QIE_FAMILY, type Token, tokenKey } from "@/engine/tokens";
-import { COPY } from "@/config/copy";
 import { useEvmHoldings } from "@/features/balances/use-holdings";
 import { TokenPicker } from "@/features/picker/token-picker";
+import { RouteList, RouteSummary } from "@/features/routes/route-row";
+import { useRoutes } from "@/features/routes/use-routes";
 import { usePopularTokens } from "@/features/tokens/use-tokens";
 import { useWalletGuard } from "@/features/wallets/use-wallet-guard";
+import { useDebounced } from "@/hooks/use-debounced";
 import { formatAmount, formatUsd } from "@/lib/format";
 
 const QIE_NATIVE = QIE_FAMILY[0];
 const SOURCE_CHAIN_IDS = EVM_SOURCE_CHAINS.map((c) => c.id);
+/** Quote 300 ms after the last keystroke (Hashi's timing, context/bridge/05 §3.1). */
+const QUOTE_DEBOUNCE_MS = 300;
 
 function parseAmount(value: string, decimals: number): bigint | null {
   if (!/^\d*\.?\d*$/.test(value) || value === "" || value === ".") return null;
@@ -30,8 +37,10 @@ function parseAmount(value: string, decimals: number): bigint | null {
   }
 }
 
+type ButtonState = { label: string; action?: () => void; disabled?: boolean };
+
 /** The bridge card: what you send (any token you hold) and what lands (native QIE on QIE, gas included). */
-export default function CardInner() {
+export default function CardInner({ onReview }: { onReview?: (routeId: string) => void }) {
   const { address } = useConnection();
   const { open } = useAppKit();
   const tokens = usePopularTokens();
@@ -40,22 +49,39 @@ export default function CardInner() {
   const [from, setFrom] = useState<Token | null>(null);
   const [amount, setAmount] = useState("");
   const [picking, setPicking] = useState(false);
+  const [showRoutes, setShowRoutes] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
 
   const holding = useMemo(() => (from ? holdings.find((h) => tokenKey(h.token) === tokenKey(from)) : undefined), [from, holdings]);
   const raw = from ? parseAmount(amount, from.decimals) : null;
+  const settledRaw = useDebounced(raw, QUOTE_DEBOUNCE_MS);
   const fromChain = from ? findChain(from.chainId) : undefined;
   const usdEach = holding && holding.usd !== null && holding.amount > 0 ? holding.usd / holding.amount : null;
 
-  /** One ordered label: the first missing thing (context/bridge/06 §3.2, fidelity surfaces §2). */
-  const button = (() => {
+  const quote = useRoutes(from && settledRaw ? { fromChainId: from.chainId, fromToken: from.address, amount: settledRaw, user: address } : null);
+  const routes = quote.data?.routes ?? [];
+  const route = routes.find((r) => r.id === chosen) ?? routes[0];
+  const stale = quote.isFetching || settledRaw !== raw;
+  const qieOut = route ? Number(formatUnits(route.qieOut, 18)) : 0;
+
+  const button: ButtonState = (() => {
     if (!address) return { label: "Connect wallet", action: () => void open({ view: "Connect", namespace: "eip155" }) };
     if (guard && !guard.ok) return { label: COPY.contractWallet, disabled: true };
     if (!from) return { label: "Pick a token", action: () => setPicking(true) };
     if (!raw || raw === 0n) return { label: "Enter an amount", disabled: true };
-    if (holding && raw > holding.raw) return { label: COPY.insufficient(formatAmount(holding.amount), from.symbol, fromChain?.name ?? ""), disabled: true };
-    if (!holding) return { label: `No ${from.symbol} on ${fromChain?.name}`, disabled: true };
-    return { label: "Finding routes…", disabled: true };
+    if (!holding) return { label: COPY.insufficient("0", from.symbol, fromChain?.name ?? ""), disabled: true };
+    if (raw > holding.raw) return { label: COPY.insufficient(formatAmount(holding.amount), from.symbol, fromChain?.name ?? ""), disabled: true };
+    if (!route) {
+      if (quote.isFetching || stale) return { label: "Finding routes…", disabled: true };
+      if (quote.error) return { label: quote.error.message, disabled: true };
+      return { label: quote.data?.notices[0] ?? COPY.noRoute(from.symbol, fromChain?.name ?? ""), disabled: true };
+    }
+    const blocked = route.conditions.find((c) => c.blocks);
+    if (blocked) return { label: blocked.copy, disabled: true };
+    if (stale) return { label: "Updating price…", disabled: true };
+    return { label: "Review", action: () => onReview?.(route.id) };
   })();
+  const warning = route?.conditions.find((c) => !c.blocks);
 
   function setMax() {
     if (!holding || !from) return;
@@ -109,14 +135,27 @@ export default function CardInner() {
       <section className="mt-1.5 rounded-[22px] bg-secondary/60 p-4" aria-label="You get">
         <div className="text-sm text-muted-foreground">You get</div>
         <div className="mt-2 flex items-center gap-3">
-          <span className="min-w-0 flex-1 font-display text-4xl font-semibold tracking-[-0.04em] text-second">0</span>
+          <span className={`min-w-0 flex-1 font-display text-4xl font-semibold tracking-[-0.04em] transition-opacity ${route ? "" : "text-second"} ${route && stale ? "opacity-50" : ""}`}>
+            {quote.isPending && settledRaw ? (
+              <Skeleton className="h-10 w-32 rounded-xl" />
+            ) : (
+              <NumberFlow value={qieOut} format={{ maximumFractionDigits: qieOut < 1 ? 4 : 2 }} />
+            )}
+          </span>
           <span className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-4 font-semibold">
             <TokenLogo logo={QIE_NATIVE.logo} symbol="QIE" chain={findChain(QIE_CHAIN_ID)} size={36} />
             QIE
           </span>
         </div>
-        <p className="mt-1 h-5 text-sm text-muted-foreground">Native QIE on QIE. Gas included.</p>
+        <p className="mt-1 h-5 text-sm text-muted-foreground">{route?.usdOut ? `${formatUsd(route.usdOut)} · native QIE, gas included` : "Native QIE on QIE. Gas included."}</p>
       </section>
+      {route ? (
+        <div className="mt-1.5 rounded-[22px] bg-secondary/60 p-1">
+          <RouteSummary route={route} count={routes.length} open={showRoutes} onToggle={() => setShowRoutes((v) => !v)} dim={stale} />
+          {showRoutes ? <RouteList routes={routes} selectedId={route.id} onSelect={(id) => { setChosen(id); setShowRoutes(false); }} /> : null}
+          {warning ? <p className="px-3 pb-2 text-sm text-warning-foreground">{warning.copy}</p> : null}
+        </div>
+      ) : null}
       <Button className="mt-2 h-14 w-full rounded-[22px] text-base" disabled={button.disabled} onClick={button.action}>
         {button.label}
       </Button>
@@ -128,7 +167,10 @@ export default function CardInner() {
         chainIds={SOURCE_CHAIN_IDS}
         tokens={tokens.data ?? []}
         holdings={holdings.filter((h) => h.token.chainId !== QIE_CHAIN_ID)}
-        onSelect={setFrom}
+        onSelect={(t) => {
+          setFrom(t);
+          setChosen(null);
+        }}
       />
     </div>
   );

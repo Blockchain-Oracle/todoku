@@ -10,6 +10,7 @@ export const COPY = {
   thinPool: (pct: string) => `Pools are thin at this size: about ${pct}% goes to price`,
   tooLarge: (max: string) => `Too large for today's pools (max about ${max})`,
   ethCap: (left: string, t: string) => `QIE's Ethereum bridge has ${left} QIE left today, resets in ${t}`,
+  ethPerTx: (max: string) => `QIE's Ethereum bridge takes at most ${max} QIE per transfer`,
   lanePaused: (chain: string) => `QIE's bridge on ${chain} is paused`,
   laneReserve: (max: string) => `QIE's bridge can pay out ${max} QIE right now`,
   routerDown: (router: string) => `${router} isn't answering; showing other routes`,
