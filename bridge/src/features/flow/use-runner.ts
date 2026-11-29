@@ -532,7 +532,14 @@ export function useRunner() {
    * watches for it, then the transfer runs on as usual (fill, release in the EVM wallet, QIE lands).
    */
   const startDeposit = useCallback(
-    (route: Route, from: Token, amountText: string, rawAmount: bigint, deposit: { address: string; requestId: string }, options: { deliver: "qie" | "wqie" }) => {
+    (
+      route: Route,
+      from: Token,
+      amountText: string,
+      rawAmount: bigint,
+      deposit: { address: string; requestId: string; wqieOut: string; wqieMin: string },
+      options: { deliver: "qie" | "wqie"; recipient?: string | null; recipientName?: string | null },
+    ) => {
       if (!address) return;
       const local: LocalTransfer = {
         id: newTransferId(),
@@ -548,16 +555,18 @@ export function useRunner() {
         router: "relay",
         requestId: deposit.requestId,
         lane: "bsc",
-        quotedQie: route.qieOut.toString(),
-        minQie: route.qieOutMin.toString(),
+        // The deposit address's own price (it can cost more than the wallet route: an address is swept on chain).
+        quotedQie: deposit.wqieOut,
+        minQie: deposit.wqieMin,
         doneSteps: [],
         deliver: options.deliver,
-        recipient: null,
-        recipientName: null,
+        // Opened from Todoku with its wallet as the recipient: the QIE goes on there, as for a wallet transfer.
+        recipient: options.recipient ?? null,
+        recipientName: options.recipientName ?? null,
         depositAddress: deposit.address,
         state: "signing",
       };
-      const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: route.qieOut, deliver: options.deliver, recipient: null, recipientName: null };
+      const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: BigInt(deposit.wqieOut), deliver: options.deliver, recipient: options.recipient ?? null, recipientName: options.recipientName ?? null };
       ctx.current = { route: null, local, meta: m, quotedAt: Date.now() };
       setMeta(m);
       setTransfer(null);

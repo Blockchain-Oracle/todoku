@@ -123,11 +123,15 @@ function quoteText(from: Token, to: Token, amount: string, q: WireQuote, link: s
   return [`Todoku Bridge: ${head}.`, ...lines, `Approve it in the Todoku Bridge card, in your own wallet, or at ${link}`].join("\n");
 }
 
-/** The bridge app with this transfer filled in as far as it reads links: what lands, the dollar amount, who gets it. */
-const prefill = (to: Token, usd: number | null, recipient?: string | null) => {
+/** The bridge app with this transfer filled in: what lands, what's sent and how much, the dollar amount, who gets it. */
+const prefill = (to: Token, usd: number | null, recipient?: string | null, from?: Token, amount?: bigint) => {
   const q = new URLSearchParams({ to: to.symbol.toLowerCase() });
   if (usd) q.set("usd", usd.toFixed(2));
   if (recipient) q.set("recipient", recipient);
+  if (from && amount !== undefined) {
+    q.set("from", `${from.chainId}:${from.address.toLowerCase()}`);
+    q.set("amount", formatUnits(amount, from.decimals));
+  }
   return `${origin()}/app?${q}`;
 };
 
@@ -205,7 +209,7 @@ export function createBridgeMcpServer(ip: string, connectorUrl: string, forClaud
           ip,
         );
         if (!answer.ok) return failure(answer.error);
-        const link = prefill(to, answer.data.routes[0]?.usdIn ?? null, input.recipient);
+        const link = prefill(to, answer.data.routes[0]?.usdIn ?? null, input.recipient, from, BigInt(amount));
         return result({ mode: "quote", from, to, amount, user: input.user ?? null, recipient: input.recipient ?? null, origin: sender ?? null, link, quote: answer.data }, quoteText(from, to, amount, answer.data, link));
       } catch (error) {
         return failureFor(error);

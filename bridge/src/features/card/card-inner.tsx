@@ -33,7 +33,7 @@ import { useRoutes } from "@/features/routes/use-routes";
 import { SettingsPopover } from "@/features/settings/settings-popover";
 import { SLIPPAGE_OPTIONS, useBridgeSettings } from "@/features/settings/use-settings";
 import { StatusPopover } from "@/features/status/status-popover";
-import { usePopularTokens } from "@/features/tokens/use-tokens";
+import { usePopularTokens, useTokenSearch } from "@/features/tokens/use-tokens";
 import { useVmHoldings } from "@/features/balances/use-vm-holdings";
 import { NON_EVM_TOKENS } from "@/engine/non-evm-tokens";
 import { isVmAddress, SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID, vmOf } from "@/engine/vm";
@@ -70,20 +70,38 @@ function parseAmount(value: string, decimals: number): bigint | null {
   }
 }
 
+interface Prefill {
+  to: Token | null;
+  usd: string | null;
+  recipient: string | null;
+  /** The token to send, as `tokenKey` writes it ("8453:0x833…", "792703809:epjf…"). */
+  from: string | null;
+  /** How much of `from`, in its own units. */
+  amount: string | null;
+}
+
+/** Every link parameter the card reads (and drops from the address bar once read). */
+const PREFILL_KEYS = ["to", "usd", "recipient", "from", "amount"];
+
 /**
  * `/?to=qie&usd=5&recipient=0x…` (Todoku's "Not enough QIE", its Wallet and Receive): what to get, how many dollars of
- * it, and where it lands (a Todoku passkey wallet isn't the wallet people bridge from).
+ * it, and where it lands (a Todoku passkey wallet isn't the wallet people bridge from). A hand-off from the chat card
+ * adds `from=<chainId>:<token address>&amount=<in that token>`, so the transfer opens exactly as it was priced.
  */
-function readPrefill(): { to: Token | null; usd: string | null; recipient: string | null } {
-  if (typeof window === "undefined") return { to: null, usd: null, recipient: null };
+function readPrefill(): Prefill {
+  if (typeof window === "undefined") return { to: null, usd: null, recipient: null, from: null, amount: null };
   const params = new URLSearchParams(window.location.search);
   const want = params.get("to")?.toLowerCase();
   const usd = Number(params.get("usd"));
   const recipient = params.get("recipient");
+  const from = params.get("from")?.trim().toLowerCase();
+  const amount = params.get("amount")?.trim();
   return {
     to: QIE_SIDE.find((t) => t.symbol.toLowerCase() === want) ?? null,
     usd: Number.isFinite(usd) && usd > 0 ? usd.toFixed(2).replace(/\.00$/, "") : null,
     recipient: recipient && /^0x[0-9a-fA-F]{40}$/.test(recipient) ? recipient : null,
+    from: from && /^\d{1,12}:[a-z0-9_-]{1,96}$/.test(from) ? from : null,
+    amount: amount && /^\d{1,18}(\.\d{1,18})?$/.test(amount) && Number(amount) > 0 ? amount : null,
   };
 }
 
@@ -148,8 +166,10 @@ export default function CardInner() {
   /** What the user typed, in the token or in dollars (MetaMask's switch under the amount). */
   const [typed, setTyped] = useState(prefill.usd ?? "");
   const [usdMode, setUsdMode] = useState(prefill.usd !== null);
-  /** A prefilled dollar amount still waiting for a token to send. */
-  const [prefilled, setPrefilled] = useState(prefill.usd !== null);
+  /** A prefilled dollar amount still waiting for a token to send (a linked token, below, takes its place). */
+  const [prefilled, setPrefilled] = useState(prefill.usd !== null && prefill.from === null);
+  /** The linked token to send (`from=`), until it's found in the lists. */
+  const [linkedFrom, setLinkedFrom] = useState(prefill.from);
   // The chains whose QIE-bridge step pays "the same address" (none for a swap on QIE itself).
   const guardChains = useMemo(() => {
     if (!from || !to) return [];
@@ -190,10 +210,8 @@ export default function CardInner() {
   // The prefill is read once; drop it from the address bar so a reload starts clean.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!params.has("to") && !params.has("usd") && !params.has("recipient")) return;
-    params.delete("to");
-    params.delete("usd");
-    params.delete("recipient");
+    if (!PREFILL_KEYS.some((key) => params.has(key))) return;
+    for (const key of PREFILL_KEYS) params.delete(key);
     const rest = params.toString();
     window.history.replaceState(null, "", rest ? `/app?${rest}` : "/app");
   }, []);
@@ -210,6 +228,27 @@ export default function CardInner() {
       .then((t) => (t.user.toLowerCase() === address.toLowerCase() ? resumeTransfer(t) : setNotice({ text: COPY.otherWallet(shortAddress(t.user)) })))
       .catch(() => undefined);
   }, [address, runner.phase, resumeTransfer]);
+
+  // A linked token (`from=`) is picked once it's in the lists; an EVM token outside the popular list is looked up.
+  const linkedAddress = linkedFrom?.split(":")[1] ?? "";
+  const listed = linkedFrom ? tokens.find((t) => tokenKey(t) === linkedFrom) : undefined;
+  const lookup = useTokenSearch(linkedFrom && !listed && popular.isSuccess && /^0x[0-9a-f]{40}$/.test(linkedAddress) ? linkedAddress : "");
+  const linked = listed ?? lookup.data?.find((t) => tokenKey(t) === linkedFrom);
+  // Set during render, like the dollar prefill below (React's "adjust state when props change" pattern).
+  if (linkedFrom && linked) {
+    setLinkedFrom(null);
+    const next = adjustPick("from", linked, { from, to });
+    setFrom(next.from);
+    setTo(next.to);
+    if (prefill.amount) {
+      setTyped(prefill.amount);
+      setUsdMode(false);
+    }
+  } else if (linkedFrom && popular.isSuccess && !listed && (lookup.isSuccess || lookup.isError || !/^0x/.test(linkedAddress))) {
+    // Not a token the bridge knows: fall back to the dollar amount, if there was one.
+    setLinkedFrom(null);
+    if (prefill.usd !== null) setPrefilled(true);
+  }
 
   const holding = useMemo(() => (from ? holdings.find((h) => tokenKey(h.token) === tokenKey(from)) : undefined), [from, holdings]);
   // A prefilled dollar amount starts from the holding that covers it best (off QIE), so one tap reaches Review.
@@ -649,10 +688,11 @@ export default function CardInner() {
           raw={raw}
           user={address}
           slippageBps={settings.slippageBps}
+          recipient={recipient}
           onWatch={(deposit) => {
             unlockSound();
             setDepositOpen(false);
-            runner.startDeposit(route, from, amount, raw, deposit, { deliver });
+            runner.startDeposit(route, from, amount, raw, deposit, { deliver, recipient: recipient?.address ?? null, recipientName: recipient?.name ?? null });
           }}
         />
       ) : null}

@@ -752,7 +752,6 @@ async function startDeposit(): Promise<void> {
     render();
     return;
   }
-  const route = chosen();
   view = "deposit";
   deposit = null;
   runError = "";
@@ -770,8 +769,9 @@ async function startDeposit(): Promise<void> {
     return;
   }
   deposit = r.data;
-  const bsc = quote?.routes.find((x) => x.lane === "bsc" && x.router === "relay") ?? route;
-  run = { id: newId(), user: me.address, from, amount: amountRaw, usd: r.data.usdIn, router: "relay", lane: "bsc", requestId: r.data.requestId, quotedQie: bsc?.qieOut ?? r.data.wqieOut, minQie: bsc?.qieOutMin ?? r.data.wqieMin, via: "deposit", sent: true, done: [] };
+  // The deposit address's own price: it can cost more than the wallet route (a Tron or Solana address is swept on
+  // chain), so what's promised is what this address will deliver, not the route's figure.
+  run = { id: newId(), user: me.address, from, amount: amountRaw, usd: r.data.usdIn, router: "relay", lane: "bsc", requestId: r.data.requestId, quotedQie: r.data.wqieOut, minQie: r.data.wqieMin, via: "deposit", sent: true, done: [] };
   save(run);
   store.set(`deposit:${run.id}`, JSON.stringify(deposit));
   render();
@@ -978,8 +978,9 @@ function mainView(): string {
       : `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">You’ll send the ${esc(from.symbol)} by scanning from any ${chain} wallet or exchange. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.</p>`;
   } else if (isTon(from.chainId) && !out()) {
     // TON: a TON wallet sends it (TON Connect), and the EVM wallet receives it and signs the one release.
-    if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">Then a TON wallet (Tonkeeper, Telegram Wallet…) sends the ${esc(from.symbol)}. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.</p>`;
-    else if (!ton) actions = `<button class="primary" data-act="ton-connect" ${best && !block ? "" : "disabled"}>Connect a TON wallet</button><p class="hint">Tonkeeper, Telegram Wallet or MyTonWallet sends the ${esc(from.symbol)}. The QIE lands at ${esc(short(me.address))}.</p>`;
+    // The wallet it comes from first (TON), then the EVM wallet it lands in, which signs the one release.
+    if (!ton) actions = `<button class="primary" data-act="ton-connect" ${best && !block ? "" : "disabled"}>Connect a TON wallet</button><p class="hint">Tonkeeper, Telegram Wallet or MyTonWallet sends the ${esc(from.symbol)}.${me ? ` The QIE lands at ${esc(short(me.address))}.` : " Then an EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE."}</p>`;
+    else if (!me) actions = `<div class="who-ton">TON: ${esc(ton.name)}<button class="x" data-act="ton-disconnect" aria-label="Disconnect the TON wallet" title="Disconnect">${CROSS}</button></div><button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">It receives WQIE on BNB Chain and signs one release to get QIE.</p>`;
     else actions = `<div class="who-ton">TON: ${esc(ton.name)}<button class="x" data-act="ton-disconnect" aria-label="Disconnect the TON wallet" title="Disconnect">${CROSS}</button></div><button class="primary" data-act="review" ${best && !block && !quoting && samePriced() && pricedTon === ton.raw ? "" : "disabled"}>${quoting || !samePriced() || pricedTon !== ton.raw ? "Pricing…" : "Review"}</button>`;
   } else if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect wallet</button>`;
   else {

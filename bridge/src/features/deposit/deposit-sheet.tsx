@@ -28,6 +28,7 @@ export function DepositSheet({
   raw,
   user,
   slippageBps,
+  recipient,
   onWatch,
 }: {
   open: boolean;
@@ -37,7 +38,9 @@ export function DepositSheet({
   raw: bigint;
   user: string;
   slippageBps: number | null;
-  onWatch: (deposit: { address: string; requestId: string }) => void;
+  /** Someone else (or the person's Todoku wallet) the QIE goes on to after the release. */
+  recipient?: { address: string; name: string | null } | null;
+  onWatch: (deposit: { address: string; requestId: string; wqieOut: string; wqieMin: string }) => void;
 }) {
   const chain = findChain(from.chainId);
   const deposit = useQuery({
@@ -101,10 +104,12 @@ export function DepositSheet({
           Only {from.symbol} on {chain?.name}. Another network or token can be lost.
         </p>
         <p className="px-1 text-sm text-muted-foreground">
-          It lands at {shortAddress(user)} on BNB Chain and you sign the release there to get QIE. If it can&apos;t be filled, it comes back to {shortAddress(user)} on {chain?.name}.
+          It lands at {shortAddress(user)} on BNB Chain and you sign the release there to get QIE
+          {recipient ? <>, then send it on to {recipient.name ?? shortAddress(recipient.address)} on QIE</> : null}. If it can&apos;t be filled, it comes back to{" "}
+          {shortAddress(user)} on {chain?.name}.
         </p>
 
-        <Button className="h-14 rounded-[22px] text-base" disabled={!deposit.data} onClick={() => deposit.data && onWatch({ address: deposit.data.address, requestId: deposit.data.requestId })}>
+        <Button className="h-14 rounded-[22px] text-base" disabled={!deposit.data} onClick={() => deposit.data && onWatch({ address: deposit.data.address, requestId: deposit.data.requestId, wqieOut: deposit.data.wqieOut, wqieMin: deposit.data.wqieMin })}>
           I&apos;ve sent it · watch for it
         </Button>
       </div>
