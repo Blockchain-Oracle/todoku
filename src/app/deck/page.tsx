@@ -536,7 +536,7 @@ export default function DeckPage() {
               </tr>
               <tr>
                 <td>AI apps</td>
-                <td className="s-mono">todokupay.xyz/api/mcp</td>
+                <td className="s-mono">mcp.todokupay.xyz/mcp</td>
               </tr>
             </tbody>
           </table>

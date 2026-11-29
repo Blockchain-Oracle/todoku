@@ -19,7 +19,7 @@ Chat apps that support MCP Apps draw the Todoku card. Every other app gets the s
 The address is the same everywhere, and your **Account** page has it with a copy button under **AI apps**:
 
 ```text
-https://todokupay.xyz/api/mcp
+https://mcp.todokupay.xyz/mcp
 ```
 
 <Tabs items={["Claude", "ChatGPT", "Claude Code", "Codex", "Cursor", "VS Code"]}>
@@ -39,26 +39,26 @@ https://todokupay.xyz/api/mcp
   </Tab>
   <Tab value="Claude Code">
     ```bash
-    claude mcp add --transport http todoku https://todokupay.xyz/api/mcp
+    claude mcp add --transport http todoku https://mcp.todokupay.xyz/mcp
     ```
     Then type `/mcp`, pick **todoku** and **Authenticate** to connect your wallet. Claude Code answers in text, with the pay link to open in your browser.
   </Tab>
   <Tab value="Codex">
     ```bash
-    codex mcp add todoku --url https://todokupay.xyz/api/mcp
+    codex mcp add todoku --url https://mcp.todokupay.xyz/mcp
     ```
     Codex opens the wallet sign-in right away; `codex mcp login todoku` signs in again later. Codex answers in text, with the pay link.
   </Tab>
   <Tab value="Cursor">
     Add Todoku to `~/.cursor/mcp.json` (or **Settings → MCP → Add new**):
     ```json
-    { "mcpServers": { "todoku": { "url": "https://todokupay.xyz/api/mcp" } } }
+    { "mcpServers": { "todoku": { "url": "https://mcp.todokupay.xyz/mcp" } } }
     ```
   </Tab>
   <Tab value="VS Code">
     Add Todoku to `.vscode/mcp.json`, then press **Start** above the entry and use it from Copilot's agent mode:
     ```json
-    { "servers": { "todoku": { "type": "http", "url": "https://todokupay.xyz/api/mcp" } } }
+    { "servers": { "todoku": { "type": "http", "url": "https://mcp.todokupay.xyz/mcp" } } }
     ```
   </Tab>
 </Tabs>

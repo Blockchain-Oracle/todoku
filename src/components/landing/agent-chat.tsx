@@ -15,7 +15,7 @@ import type { AiClient } from "./ai-clients";
  * One request played through an AI app. In a chat app (Claude, ChatGPT) the AI calls Todoku's `quote` tool and the
  * same card the MCP server draws pops into the conversation, then moves from waiting to paid to delivered. In a
  * terminal app (Claude Code, Codex) the same tools answer as text with the pay link. Message reveal and the typing dots
- * follow the 21st.dev "Chat Messages" component, restyled to the site's tokens; the card mirrors src/widget/bill-card.html.
+ * follow the 21st.dev "Chat Messages" component, restyled to the site's tokens; the card mirrors src/mcp/cards/bill/card.html.
  * Plays once in view and calls onDone when a run ends; reduced-motion visitors see the finished conversation.
  */
 

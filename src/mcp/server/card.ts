@@ -2,7 +2,7 @@ import { getAddress } from "viem";
 
 import { clientEnv } from "@/config/env";
 import { serviceById } from "@/config/services";
-import { type BillCard, FINISHED_STAGES, formatCardMoney, recipientLabel, stageForOrder } from "@/lib/bill-card";
+import { type BillCard, FINISHED_STAGES, formatCardMoney, recipientLabel, stageForOrder } from "@/mcp/bill-card";
 import { shortAddress } from "@/lib/format";
 import { statusLabel } from "@/lib/order-copy";
 import { identityFor } from "@/server/identity/qie-id";
@@ -10,7 +10,7 @@ import type { OrderView } from "@/server/orders/view";
 import type { PayLinkView } from "@/server/pay-links";
 
 /**
- * Builds the bill card (`src/lib/bill-card.ts`) for the agent tools from a pay link or an order, plus the short prose a
+ * Builds the bill card (`src/mcp/bill-card.ts`) for the agent tools from a pay link or an order, plus the short prose a
  * model and a text-only host read. Nothing secret goes in: no token, PIN or full number.
  */
 

@@ -89,7 +89,7 @@ To watch every ending on purpose, open [staging.todokupay.xyz/app/try](https://s
 
 ## Ask an AI app
 
-Todoku is also an MCP server, so an AI app can do the asking. Add `https://todokupay.xyz/api/mcp` to Claude, ChatGPT, Claude Code, Codex, Cursor or VS Code, then ask: *"Top up my mum's MTN 0803 123 4567 with ₦500."* The AI prices the bill, checks the number with the provider and shows a **Todoku card**: the bill, a QR and **Open to pay**, with **Edit** and **Cancel** until someone pays. You pay in your own wallet, and the card turns **Delivered** in the chat. The AI never holds or moves money.
+Todoku is also an MCP server, so an AI app can do the asking. Add `https://mcp.todokupay.xyz/mcp` to Claude, ChatGPT, Claude Code, Codex, Cursor or VS Code, then ask: *"Top up my mum's MTN 0803 123 4567 with ₦500."* The AI prices the bill, checks the number with the provider and shows a **Todoku card**: the bill, a QR and **Open to pay**, with **Edit** and **Cancel** until someone pays. You pay in your own wallet, and the card turns **Delivered** in the chat. The AI never holds or moves money.
 
 <p align="center">
   <img src="public/docs/shots/card/mcp-card-waiting.webp" width="420" alt="The Todoku card in an AI chat: ₦500 MTN airtime to •••• 1111, Waiting for payment, Edit and Cancel, a QR with Open to pay and Copy link" />
@@ -98,8 +98,8 @@ Todoku is also an MCP server, so an AI app can do the asking. Add `https://todok
 </p>
 
 ```sh
-claude mcp add --transport http todoku https://todokupay.xyz/api/mcp   # Claude Code
-codex mcp add todoku --url https://todokupay.xyz/api/mcp               # Codex
+claude mcp add --transport http todoku https://mcp.todokupay.xyz/mcp   # Claude Code
+codex mcp add todoku --url https://mcp.todokupay.xyz/mcp               # Codex
 ```
 
 In Claude and ChatGPT, the same address goes in as a custom connector; chat apps draw the card (an MCP App), terminal apps get the same answers as text with the pay link.
@@ -176,7 +176,7 @@ The web app holds only the quote key, which can sign a price and nothing else. T
 | **FiatRateFeed** | Todoku's naira rate published on QIE mainnet in the Chainlink `AggregatorV3` shape, for any QIE app to read | [`FiatRateFeed.sol`](contracts/src/FiatRateFeed.sol), [`feed.ts`](src/server/rates/feed.ts) |
 | **QIE Bridge** | Todoku Bridge calls all of its lanes from the user's own wallet: WQIE in from BNB Chain or Ethereum as native QIE, QIE back out, and the WBNB, WETH, wUSDC.eth, wUSDT.eth and QUSDC routes. It is also how Todoku's own wallets were funded | [`bridge/src/engine`](bridge/src/engine), [MAINNET.md](MAINNET.md) |
 
-Also: **VTpass** delivers Nigerian bills ([`providers/vtpass`](src/server/providers/vtpass)); **Fonbnk** delivers Kenya and Ghana airtime, switched off until Fonbnk enables orders ([`providers/fonbnk`](src/server/providers/fonbnk)); **Telegram** sends delivery and refund notices ([`telegram/`](src/server/telegram)); **MCP** lets AI apps price bills and make pay links at `todokupay.xyz/api/mcp` ([`mcp/`](src/server/mcp)).
+Also: **VTpass** delivers Nigerian bills ([`providers/vtpass`](src/server/providers/vtpass)); **Fonbnk** delivers Kenya and Ghana airtime, switched off until Fonbnk enables orders ([`providers/fonbnk`](src/server/providers/fonbnk)); **Telegram** sends delivery and refund notices ([`telegram/`](src/server/telegram)); **MCP** lets AI apps price bills and make pay links at `mcp.todokupay.xyz/mcp` ([`mcp/`](src/server/mcp)).
 
 ## Todoku Bridge
 

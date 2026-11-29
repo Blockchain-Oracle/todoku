@@ -5,12 +5,12 @@
  * calling `order_status` through the host until the bill is delivered or refunded. It never touches a wallet: paying
  * happens on Todoku's pay page.
  *
- * Bundled into one HTML string by scripts/build-widget.mjs.
+ * Bundled into one HTML string by scripts/build-widget.mjs (into src/mcp/generated).
  */
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import QRCode from "qrcode";
 
-import { type BillCard, EDIT_KEY_META, formatCardMoney } from "@/lib/bill-card";
+import { type BillCard, EDIT_KEY_META, formatCardMoney } from "@/mcp/bill-card";
 
 type Plan = { planCode: string; name: string; amountNaira: number };
 

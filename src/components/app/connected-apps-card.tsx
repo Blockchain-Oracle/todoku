@@ -10,6 +10,7 @@ import { FormError } from "@/components/ui/form-error";
 import { useConnection } from "@/hooks/use-connection";
 import { useWalletSession } from "@/hooks/use-wallet-session";
 import { connectedAppsQuery } from "@/lib/query-keys";
+import { mcpEndpoint } from "@/mcp/url";
 
 import { SignInCard } from "./sign-in-card";
 
@@ -34,7 +35,7 @@ export function ConnectedAppsCard() {
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const endpoint = typeof window === "undefined" ? "/api/mcp" : `${window.location.origin}/api/mcp`;
+  const endpoint = mcpEndpoint();
 
   async function copy() {
     await navigator.clipboard.writeText(endpoint).catch(() => {});

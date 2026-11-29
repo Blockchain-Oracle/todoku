@@ -2,6 +2,7 @@ import { type OAuthMetadata, buildOAuthProtectedResourceMetadata, getOAuthProtec
 
 import { OAUTH } from "@/config/constants";
 import { clientEnv } from "@/config/env";
+import { MCP_PATH, mcpOrigin } from "@/mcp/url";
 
 /**
  * Agent sign-in: Todoku is its own OAuth authorization server for its MCP endpoint. The wallet is the login: one
@@ -12,9 +13,12 @@ export function issuer(): string {
   return new URL(clientEnv.NEXT_PUBLIC_APP_URL).origin;
 }
 
-/** The MCP endpoint every token is issued for (RFC 8707). Exactly what people paste into their AI app. */
+/**
+ * The MCP endpoint every token is issued for (RFC 8707), on its own host: exactly what people paste into their AI app
+ * (https://mcp.todokupay.xyz/mcp). The authorization server stays the main site; the resource metadata says so.
+ */
 export function mcpResource(): URL {
-  return new URL("/api/mcp", issuer());
+  return new URL(MCP_PATH, mcpOrigin());
 }
 
 export function resourceMetadataUrl(): string {

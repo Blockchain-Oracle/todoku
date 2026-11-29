@@ -11,14 +11,16 @@ import {
 import { connection } from "next/server";
 
 import { MCP, OAUTH } from "@/config/constants";
-import { createTodokuMcpServer, needsSignIn } from "@/server/mcp";
 import { mcpResource, resourceMetadataUrl } from "@/server/oauth/config";
 import { tokenVerifier } from "@/server/oauth/grants";
 import { GuardError, assertNotPaused } from "@/server/orders/guards";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
+import { createTodokuMcpServer, needsSignIn } from "./server";
+
 /**
- * /api/mcp: Todoku's MCP server over streamable HTTP, stateless (a fresh server per request). It serves the
+ * The MCP endpoint (https://mcp.todokupay.xyz/mcp, routed by src/app/mcp/route.ts; src/proxy.ts keeps it to the MCP
+ * host). Todoku's MCP server over streamable HTTP, stateless (a fresh server per request). It serves the
  * current protocol and falls back to 2025-era stateless clients. No cookies or sessions are read here, so a browser
  * page can't borrow anyone's sign-in through it.
  *

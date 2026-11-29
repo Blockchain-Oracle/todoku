@@ -1,5 +1,5 @@
 /**
- * The bill card: what the agent tools return for one bill and what the in-chat card (an MCP App, `src/widget`) draws.
+ * The bill card: what the agent tools return for one bill and what the in-chat card (an MCP App, `src/mcp/cards/bill`) draws.
  * The server decides the stage and the words; the card only draws them, so every host shows the same thing.
  */
 

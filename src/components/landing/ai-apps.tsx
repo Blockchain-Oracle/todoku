@@ -1,4 +1,4 @@
-import { clientEnv } from "@/config/env";
+import { mcpEndpoint } from "@/mcp/url";
 
 import { AiShowcase } from "./ai-showcase";
 import { Head, Section } from "./frame";
@@ -9,7 +9,7 @@ import { Head, Section } from "./frame";
  * the card; only the payer's own wallet can pay it.
  */
 export function AiApps() {
-  const url = `${new URL(clientEnv.NEXT_PUBLIC_APP_URL).origin}/api/mcp`;
+  const url = mcpEndpoint();
   return (
     <Section id="ai" ground="ink" phoneScreens={2}>
       <Head title="Ask your AI for a bill.">

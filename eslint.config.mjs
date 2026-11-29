@@ -18,7 +18,7 @@ const eslintConfig = defineConfig([
     "contracts/cache/**",
     "contracts/lib/**",
     // The bundled in-chat bill card (scripts/build-widget.mjs).
-    "src/server/mcp/generated/**",
+    "src/mcp/generated/**",
     // Todoku Bridge is its own app with its own lint (bridge/).
     "bridge/**",
   ]),

@@ -53,4 +53,4 @@ contracts/broadcast/*/1983
 .taste-skill/
 
 # the bundled MCP Apps card (scripts/build-widget.mjs)
-/src/server/mcp/generated/
+/src/mcp/generated/

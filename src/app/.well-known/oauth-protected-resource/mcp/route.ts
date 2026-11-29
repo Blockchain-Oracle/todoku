@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { protectedResourceMetadata } from "@/server/oauth/config";
 import { OPEN_CORS, preflight } from "@/server/oauth/http";
 
-/** RFC 9728: where AI apps learn that /api/mcp signs in with Todoku. */
+/** RFC 9728: where AI apps learn that https://mcp.todokupay.xyz/mcp signs in with Todoku (served on the MCP host). */
 export async function GET() {
   await connection();
   return Response.json(protectedResourceMetadata(), { headers: { ...OPEN_CORS, "cache-control": "public, max-age=300" } });

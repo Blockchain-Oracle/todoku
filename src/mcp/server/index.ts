@@ -8,7 +8,7 @@ import { MCP, PAY } from "@/config/constants";
 import { clientEnv, serverEnv } from "@/config/env";
 import { COUNTRY_CURRENCY, SERVICES, type ServiceEntry, serviceById } from "@/config/services";
 import { todokuEscrowAbi } from "@/lib/abi/escrow";
-import { type BillCard, EDIT_KEY_META, formatNaira, recipientLabel } from "@/lib/bill-card";
+import { type BillCard, EDIT_KEY_META, formatNaira, recipientLabel } from "@/mcp/bill-card";
 import { isCompleteRecipient } from "@/lib/bills";
 import { statusLabel } from "@/lib/order-copy";
 import { describePlan } from "@/lib/plans";
@@ -27,7 +27,7 @@ import { fonbnkOpen } from "@/server/providers/fonbnk/open";
 import { rateLimit } from "@/server/rate-limit";
 
 import { cardFromOrder, cardFromPayLink, cardText } from "./card";
-import { BILL_CARD_HTML } from "./generated/bill-card-html";
+import { BILL_CARD_HTML } from "../generated/bill-card-html";
 
 /**
  * The agent endpoint: Todoku as an MCP server, so an AI agent can pay a Nigerian bill for someone. It never
