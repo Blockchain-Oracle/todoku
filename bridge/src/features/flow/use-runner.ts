@@ -1,27 +1,29 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { BaseError, erc20Abi, formatUnits, type Hash, UserRejectedRequestError } from "viem";
+import { BaseError, erc20Abi, formatUnits, type Hash, parseAbi, parseEther, UserRejectedRequestError } from "viem";
 import { useConnection } from "wagmi";
 import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 
 import { COPY } from "@/config/copy";
+import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { chainById, findChain } from "@/engine/chains";
 import { BSC_LANE, ETH_LANE, qieBridgeV1Abi } from "@/engine/lanes";
 import { LANE_INFO, type Route } from "@/engine/route";
 import type { Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
 import { wagmiConfig } from "@/features/wallets/config";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, shortAddress } from "@/lib/format";
 
 import { api, type ServerTransfer } from "./api";
 import { type LocalTransfer, newTransferId, saveLocal } from "./local-store";
 
 /**
- * The step runner (fidelity flows §3.1): source signatures → Relay's fill → fee cover if needed → the user's burn →
- * QIE's release. Saved after every step. A decline or a revert stops at that step with its reason; "Try again"
- * resumes there and never re-sends a step that already has a transaction. Nothing here holds funds: every leg pays
- * the user's own address.
+ * The step runner (fidelity flows §3.1): source signatures → Relay's fill → fee cover if needed → the user's release
+ * signature on the lane chain → QIE pays native QIE → (optional) wrap into WQIE and/or send to someone else on QIE.
+ * Saved after every step. A decline or a revert stops at that step with its reason; "Try again" resumes there and
+ * never re-sends a step that already has a transaction. Nothing here holds funds: every leg pays the user's own
+ * address, and only the user's own last step sends anywhere else.
  */
 
 export type StepState = "preview" | "active" | "progress" | "done" | "failed" | "skipped";
@@ -33,21 +35,40 @@ export interface StepView {
   who: "you" | "wait";
   state: StepState;
   tx?: string;
+  /** Who gives the estimate (the timer says "over Relay's estimate"). */
+  etaBy?: string;
   etaSeconds?: number;
   startedAt?: number;
   note?: string;
 }
 
-export type Phase = "review" | "running" | "done" | "refunded" | "failed";
+export type Phase = "idle" | "running" | "done" | "refunded" | "failed";
+
+export interface TransferMeta {
+  id: string;
+  fromSymbol: string;
+  fromChainId: number;
+  fromLogo?: string;
+  fromAmountText: string;
+  /** Native QIE expected (18 decimals), then what actually landed once known. */
+  qie: bigint;
+  deliver: "qie" | "wqie";
+  recipient: string | null;
+  recipientName: string | null;
+}
 
 const POLL_MS = 3_000;
 const COVER_TIMEOUT_MS = 120_000;
+/** Native QIE kept back for the gas of the last step on QIE (QIE gas is ~1 gwei: a wrap costs ~0.00005 QIE). */
+export const QIE_GAS_RESERVE = parseEther("0.01");
+const wqieAbi = parseAbi(["function deposit() payable", "function transfer(address to, uint256 amount) returns (bool)"]);
 const LANE_ADDR = {
   bsc: { bridge: BSC_LANE.bscBridge, wqie: BSC_LANE.bscWqie },
   eth: { bridge: ETH_LANE.vault, wqie: ETH_LANE.ethWqie },
 } as const;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const qieText = (raw: bigint) => formatAmount(Number(formatUnits(raw, 18)));
 
 function isRejection(error: unknown): boolean {
   return error instanceof BaseError ? Boolean(error.walk((e) => e instanceof UserRejectedRequestError)) : (error as { code?: number })?.code === 4001;
@@ -58,28 +79,48 @@ function reason(error: unknown): string {
   return error instanceof Error ? error.message.split("\n")[0] : String(error);
 }
 
-function stepLabel(id: string, symbol: string, chainId: number, amount: string): string {
+/** A transaction's confirmation, honestly: about three blocks, never under 6 s. */
+function confirmSeconds(chainId: number): number {
+  return Math.max(6, Math.round((findChain(chainId)?.blockMs ?? 3_000) * 3) / 1000);
+}
+
+function sourceLabel(id: string, symbol: string, chainId: number, amount: string): string {
   const chain = findChain(chainId)?.name ?? "";
   if (id.startsWith("approve")) return `Allow ${symbol} on ${chain}`;
   if (id.startsWith("deposit")) return `Send ${amount} ${symbol} on ${chain}`;
   return `Sign on ${chain}`;
 }
 
-function laterSteps(lane: "bsc" | "eth", fillEta: number): StepView[] {
-  const info = LANE_INFO[lane];
-  return [
-    { id: "fill", label: `Relay delivers WQIE on ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: fillEta },
-    { id: "cover", label: `Network fee on ${info.name}`, chainId: info.chainId, who: "wait", state: "preview" },
-    { id: "burn", label: `Burn WQIE on ${info.name} for QIE`, chainId: info.chainId, who: "you", state: "preview" },
-    { id: "release", label: "QIE's bridge pays QIE on QIE", chainId: 1990, who: "wait", state: "preview", etaSeconds: info.medianSeconds },
-  ];
+function recipientLabel(meta: Pick<TransferMeta, "recipient" | "recipientName">): string {
+  return meta.recipientName ?? (meta.recipient ? shortAddress(meta.recipient) : "");
 }
 
-export function initialSteps(route: Route, from: Token, amount: string): StepView[] {
+/** The steps after the user's source signatures, in plain words: WQIE is the bridge's inside, never the headline. */
+function laterSteps(lane: "bsc" | "eth", fillEta: number, meta: Pick<TransferMeta, "deliver" | "recipient" | "recipientName">): StepView[] {
+  const info = LANE_INFO[lane];
+  const steps: StepView[] = [
+    { id: "fill", label: `Relay moves it to ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: fillEta, etaBy: "Relay" },
+    { id: "cover", label: `Gas on ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: 15 },
+    { id: "burn", label: `Release your QIE`, chainId: info.chainId, who: "you", state: "preview", note: `One signature on ${info.name}` },
+    { id: "release", label: "Native QIE lands on QIE", chainId: QIE_CHAIN_ID, who: "wait", state: "preview", etaSeconds: info.medianSeconds },
+  ];
+  if (meta.deliver === "wqie") steps.push({ id: "wrap", label: "Wrap into WQIE on QIE", chainId: QIE_CHAIN_ID, who: "you", state: "preview" });
+  if (meta.recipient) steps.push({ id: "send", label: `Send to ${recipientLabel(meta)} on QIE`, chainId: QIE_CHAIN_ID, who: "you", state: "preview" });
+  return steps;
+}
+
+export function initialSteps(route: Route, from: Token, amount: string, meta: Pick<TransferMeta, "deliver" | "recipient" | "recipientName">): StepView[] {
   const lane = LANE_INFO[route.lane];
   return [
-    ...route.steps.map((s) => ({ id: s.id, label: stepLabel(s.id, from.symbol, s.chainId, amount), chainId: s.chainId, who: "you" as const, state: "preview" as StepState })),
-    ...laterSteps(route.lane, Math.max(5, route.etaSeconds - lane.medianSeconds)),
+    ...route.steps.map((s) => ({
+      id: s.id,
+      label: sourceLabel(s.id, from.symbol, s.chainId, amount),
+      chainId: s.chainId,
+      who: "you" as const,
+      state: "preview" as StepState,
+      etaSeconds: confirmSeconds(s.chainId),
+    })),
+    ...laterSteps(route.lane, Math.max(5, route.etaSeconds - lane.medianSeconds), meta),
   ];
 }
 
@@ -108,14 +149,15 @@ async function waitDeposit(chainId: number, hash: Hash, requestId: string | null
   }
 }
 
-type Ctx = { route: Route | null; from: Token | null; amount: string; local: LocalTransfer };
+type Ctx = { route: Route | null; local: LocalTransfer; meta: TransferMeta };
 
 export function useRunner() {
   const { address, chainId: walletChain, connector } = useConnection();
   const [steps, setSteps] = useState<StepView[]>([]);
-  const [phase, setPhase] = useState<Phase>("review");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<ServerTransfer | null>(null);
+  const [meta, setMeta] = useState<TransferMeta | null>(null);
   const running = useRef(false);
   const ctx = useRef<Ctx | null>(null);
 
@@ -154,6 +196,8 @@ export function useRunner() {
       quotedQie: local.quotedQie,
       minQie: local.minQie,
       sourceTx: local.sourceTx,
+      deliver: local.deliver ?? "qie",
+      recipient: local.recipient ?? null,
     });
   }, []);
 
@@ -163,7 +207,7 @@ export function useRunner() {
     running.current = true;
     setPhase("running");
     setError(null);
-    const { route, local } = c;
+    const { route, local, meta: m } = c;
     const lane = LANE_INFO[local.lane];
     const wallet = connector?.name ?? "your wallet";
     let currentStep = "";
@@ -173,10 +217,10 @@ export function useRunner() {
         for (const step of route.steps) {
           if (local.doneSteps.includes(step.id) || !step.tx) continue;
           currentStep = step.id;
-          patch(step.id, { state: "active", note: `Confirm in ${wallet}`, startedAt: Date.now() });
+          patch(step.id, { state: "active", startedAt: Date.now() });
           await ensureChain(step.chainId);
           const hash = await sendTransaction(wagmiConfig, { to: step.tx.to, data: step.tx.data, value: BigInt(step.tx.value || "0"), chainId: step.chainId });
-          patch(step.id, { state: "progress", tx: hash, note: undefined, startedAt: Date.now() });
+          patch(step.id, { state: "progress", tx: hash, startedAt: Date.now() });
           const isDeposit = step.id.startsWith("deposit") || step === route.steps.at(-1);
           if (isDeposit) {
             local.sourceTx = hash;
@@ -193,29 +237,29 @@ export function useRunner() {
         }
       }
       currentStep = "fill";
+      patch("fill", { state: "progress", startedAt: Date.now() });
       setTransfer(await ensureRecorded(local));
 
       // 2. Relay fills on the lane chain.
-      patch("fill", { state: "progress", startedAt: Date.now() });
       const filled = await waitFor(local.id, (t) => t.state !== "started");
       if (filled.state === "refunded") {
-        patch("fill", { state: "failed", note: `Relay refunded you on ${findChain(local.fromChainId)?.name}`, tx: filled.tx.refund ?? undefined });
+        patch("fill", { state: "failed", note: `Relay sent your ${local.fromSymbol} back on ${findChain(local.fromChainId)?.name}`, tx: filled.tx.refund ?? undefined });
         setPhase("refunded");
         await saveLocal({ ...local, state: "refunded" });
         return;
       }
-      patch("fill", { state: "done", tx: filled.tx.fill ?? undefined, note: `${formatAmount(Number(formatUnits(BigInt(filled.wqieArrived ?? "0"), 18)))} WQIE arrived` });
+      patch("fill", { state: "done", tx: filled.tx.fill ?? undefined, note: undefined });
       await saveLocal({ ...local, state: "filled" });
 
       if (!filled.tx.burn) {
-        // 3. Gas for the burn: the router's top-up, the user's own, or the fee cover.
+        // 3. Gas for the release: the router's top-up, the user's own, or the fee cover.
         currentStep = "cover";
         const client = readClient(lane.chainId);
         const need = ((await client.getGasPrice()) * lane.burnGas * 6n) / 5n;
         let balance = await client.getBalance({ address });
-        if (balance >= need) patch("cover", { state: "skipped", note: route?.gasTopup ? "Came with Relay's fill" : "You have it" });
+        if (balance >= need) patch("cover", { state: "skipped", note: route?.gasTopup ? "Came with Relay" : "You have it" });
         else {
-          patch("cover", { state: "progress", note: "We cover this network fee", startedAt: Date.now() });
+          patch("cover", { state: "progress", note: "Todoku covers it", startedAt: Date.now() });
           await api.drip(local.id).catch((e: Error) => patch("cover", { note: e.message }));
           const until = Date.now() + COVER_TIMEOUT_MS;
           while (balance < need && Date.now() < until) {
@@ -223,41 +267,78 @@ export function useRunner() {
             balance = await client.getBalance({ address });
           }
           if (balance < need) throw new Error(COPY.noSourceGas(formatAmount(Number(formatUnits(need, 18))), chainById(lane.chainId).native.symbol, lane.name));
-          patch("cover", { state: "done" });
+          patch("cover", { state: "done", note: undefined });
         }
 
-        // 4. The burn: exactly what this transfer brought, checked against a fresh balance and a fresh lane.
+        // 4. The release: burn exactly what this transfer brought, checked against a fresh balance and a fresh lane.
         currentStep = "burn";
         const lanes = await api.lanes();
         if (local.lane === "bsc" && lanes.bsc.paused) throw new Error(COPY.lanePaused(lane.name));
         const arrived = BigInt(filled.wqieArrived ?? "0");
         const held = await client.readContract({ address: LANE_ADDR[local.lane].wqie, abi: erc20Abi, functionName: "balanceOf", args: [address] });
         const amount = arrived < held ? arrived : held;
-        if (amount <= 0n) throw new Error("No WQIE from this transfer is in your wallet");
-        patch("burn", { state: "active", note: `Confirm in ${wallet}`, label: `Burn ${formatAmount(Number(formatUnits(amount, 18)))} WQIE on ${lane.name} for QIE`, startedAt: Date.now() });
+        if (amount <= 0n) throw new Error("The bridge token from this transfer isn't in your wallet any more");
+        patch("burn", { state: "active", label: `Release ${qieText(amount)} QIE`, startedAt: Date.now() });
         await ensureChain(lane.chainId);
         await client.simulateContract({ account: address, address: LANE_ADDR[local.lane].bridge, abi: qieBridgeV1Abi, functionName: "burn", args: [amount] });
         const burnTx = await writeContract(wagmiConfig, { address: LANE_ADDR[local.lane].bridge, abi: qieBridgeV1Abi, functionName: "burn", args: [amount], chainId: lane.chainId });
-        patch("burn", { state: "progress", tx: burnTx, note: undefined, startedAt: Date.now() });
+        patch("burn", { state: "progress", tx: burnTx, startedAt: Date.now(), etaSeconds: confirmSeconds(lane.chainId) });
         local.burnTx = burnTx;
         await saveLocal({ ...local, state: "burning" });
         await client.waitForTransactionReceipt({ hash: burnTx });
         await api.reportBurn(local.id, burnTx);
-        patch("burn", { state: "done" });
+        patch("burn", { state: "done", note: undefined });
       } else {
         patch("cover", { state: "skipped" });
-        patch("burn", { state: "done", tx: filled.tx.burn });
+        patch("burn", { state: "done", tx: filled.tx.burn, note: undefined });
       }
 
       // 5. QIE's bridge pays native QIE at the same address on QIE.
       currentStep = "release";
       patch("release", { state: "progress", startedAt: Date.now() });
       const done = await waitFor(local.id, (t) => t.state === "done");
-      patch("release", { state: "done", tx: done.tx.release ?? undefined, note: `${formatAmount(Number(formatUnits(BigInt(done.releasedQie ?? "0"), 18)))} QIE arrived` });
+      const released = BigInt(done.releasedQie ?? "0");
+      setMeta((prev) => (prev ? { ...prev, qie: released } : prev));
+      patch("release", { state: "done", tx: done.tx.release ?? undefined, note: `${qieText(released)} QIE arrived` });
+
+      // 6. The user's own last step on QIE: wrap into WQIE and/or send to someone else (keeps a little QIE for gas).
+      if ((m.deliver === "wqie" || m.recipient) && !done.tx.finish) {
+        const qie = readClient(QIE_CHAIN_ID);
+        const balance = await qie.getBalance({ address });
+        const spendable = balance > QIE_GAS_RESERVE ? balance - QIE_GAS_RESERVE : 0n;
+        const amount = released < spendable ? released : spendable;
+        if (amount <= 0n) throw new Error("Not enough QIE on QIE for this last step");
+        let last: Hash | null = null;
+        if (m.deliver === "wqie") {
+          currentStep = "wrap";
+          patch("wrap", { state: "active", label: `Wrap ${qieText(amount)} QIE into WQIE`, startedAt: Date.now() });
+          await ensureChain(QIE_CHAIN_ID);
+          last = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "deposit", value: amount, chainId: QIE_CHAIN_ID });
+          patch("wrap", { state: "progress", tx: last, startedAt: Date.now(), etaSeconds: confirmSeconds(QIE_CHAIN_ID) });
+          await qie.waitForTransactionReceipt({ hash: last });
+          patch("wrap", { state: "done" });
+        }
+        if (m.recipient) {
+          currentStep = "send";
+          patch("send", { state: "active", startedAt: Date.now() });
+          await ensureChain(QIE_CHAIN_ID);
+          last =
+            m.deliver === "wqie"
+              ? await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "transfer", args: [m.recipient as `0x${string}`, amount], chainId: QIE_CHAIN_ID })
+              : await sendTransaction(wagmiConfig, { to: m.recipient as `0x${string}`, value: amount, chainId: QIE_CHAIN_ID });
+          patch("send", { state: "progress", tx: last, startedAt: Date.now(), etaSeconds: confirmSeconds(QIE_CHAIN_ID) });
+          await qie.waitForTransactionReceipt({ hash: last });
+          patch("send", { state: "done", note: `${qieText(amount)} ${m.deliver === "wqie" ? "WQIE" : "QIE"} sent` });
+        }
+        if (last) setTransfer(await api.reportFinish(local.id, last));
+      } else if (done.tx.finish) {
+        patch("wrap", { state: "done" });
+        patch("send", { state: "done", tx: done.tx.finish });
+      }
       await saveLocal({ ...local, state: "done" });
       setPhase("done");
     } catch (e) {
-      const message = isRejection(e) ? `You declined in ${wallet}` : reason(e);
+      const message = isRejection(e) ? `You declined in ${wallet}. Nothing was sent.` : reason(e);
       if (currentStep) patch(currentStep, { state: "failed", note: message });
       setError(message);
       setPhase("failed");
@@ -268,7 +349,7 @@ export function useRunner() {
 
   /** Start a new transfer for this route. */
   const start = useCallback(
-    (route: Route, from: Token, amountText: string, rawAmount: bigint) => {
+    (route: Route, from: Token, amountText: string, rawAmount: bigint, options: { deliver: "qie" | "wqie"; recipient: string | null; recipientName: string | null }) => {
       if (!address) return;
       const local: LocalTransfer = {
         id: newTransferId(),
@@ -287,23 +368,42 @@ export function useRunner() {
         quotedQie: route.qieOut.toString(),
         minQie: route.qieOutMin.toString(),
         doneSteps: [],
+        deliver: options.deliver,
+        recipient: options.recipient,
+        recipientName: options.recipientName,
         state: "signing",
       };
-      ctx.current = { route, from, amount: amountText, local };
-      setSteps(initialSteps(route, from, amountText));
+      const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: route.qieOut, ...options };
+      ctx.current = { route, local, meta: m };
+      setMeta(m);
+      setTransfer(null);
+      setSteps(initialSteps(route, from, amountText, options));
       void run();
     },
     [address, run],
   );
 
-  /** Continue a saved transfer (after a reload or a closed modal) from where the server says it is. */
+  /** Continue a saved transfer (after a reload, in another browser, from Activity) from where the server says it is. */
   const resume = useCallback(
     (local: LocalTransfer) => {
       const amount = formatAmount(Number(formatUnits(BigInt(local.fromAmount), local.fromDecimals)));
-      ctx.current = { route: null, from: null, amount, local };
+      const m: TransferMeta = {
+        id: local.id,
+        fromSymbol: local.fromSymbol,
+        fromChainId: local.fromChainId,
+        fromLogo: local.fromLogo,
+        fromAmountText: amount,
+        qie: BigInt(local.quotedQie),
+        deliver: local.deliver ?? "qie",
+        recipient: local.recipient ?? null,
+        recipientName: local.recipientName ?? null,
+      };
+      ctx.current = { route: null, local, meta: m };
+      setMeta(m);
+      setTransfer(null);
       setSteps([
-        { id: "deposit", label: stepLabel("deposit", local.fromSymbol, local.fromChainId, amount), chainId: local.fromChainId, who: "you", state: local.sourceTx ? "done" : "failed", tx: local.sourceTx },
-        ...laterSteps(local.lane, 30),
+        { id: "deposit", label: sourceLabel("deposit", local.fromSymbol, local.fromChainId, amount), chainId: local.fromChainId, who: "you", state: local.sourceTx ? "done" : "failed", tx: local.sourceTx },
+        ...laterSteps(local.lane, 30, m),
       ]);
       void run();
     },
@@ -316,13 +416,18 @@ export function useRunner() {
     void run();
   }, [run]);
 
+  /** Back to a fresh card; a transfer still moving keeps going on the server and stays in Activity. */
   const reset = useCallback(() => {
+    if (running.current) return;
     ctx.current = null;
     setSteps([]);
-    setPhase("review");
+    setPhase("idle");
     setError(null);
     setTransfer(null);
+    setMeta(null);
   }, []);
 
-  return { steps, phase, error, transfer, start, resume, retry, reset };
+  return { steps, phase, error, transfer, meta, wallet: { name: connector?.name ?? "your wallet", icon: connector?.icon }, start, resume, retry, reset };
 }
+
+export type Runner = ReturnType<typeof useRunner>;

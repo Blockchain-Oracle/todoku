@@ -1,0 +1,75 @@
+"use client";
+
+import { Check, LoaderCircle, Settings2 } from "lucide-react";
+
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { shortAddress } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+import { type BridgeSettings, SLIPPAGE_OPTIONS, type Slippage } from "./use-settings";
+
+/** The card's gear (Hashi's settings popover): max slippage, and who gets the QIE. The gear lights up when changed. */
+export function SettingsPopover({ settings }: { settings: BridgeSettings }) {
+  const { recipient } = settings;
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label="Settings"
+        className={cn(
+          "hit-44 relative inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
+          settings.changed && "bg-secondary text-foreground",
+        )}
+      >
+        <Settings2 aria-hidden className="size-[18px]" />
+        {settings.changed ? <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-live" /> : null}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] rounded-[22px] p-4">
+        <div className="flex flex-col gap-4">
+          <section className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm font-medium">Max slippage</span>
+              <span className="font-mono text-xs text-muted-foreground">{settings.slippage === "auto" ? "Relay sets it" : "Your ceiling"}</span>
+            </div>
+            <SegmentedControl
+              label="Max slippage"
+              className="w-full"
+              options={SLIPPAGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              value={settings.slippage}
+              onValueChange={(v) => settings.setSlippage(v as Slippage)}
+            />
+          </section>
+          <section className="flex flex-col gap-2">
+            <label htmlFor="recipient" className="text-sm font-medium">
+              Send to another address
+            </label>
+            <div className="relative">
+              <Input
+                id="recipient"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="0x… or name.qie"
+                value={settings.recipientInput}
+                onChange={(e) => settings.setRecipientInput(e.target.value)}
+                className="h-11 rounded-2xl pr-9 font-mono text-sm"
+                aria-invalid={recipient.status === "bad"}
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                {recipient.status === "checking" ? <LoaderCircle aria-hidden className="size-4 animate-spin text-muted-foreground" /> : null}
+                {recipient.status === "ok" ? <Check aria-hidden className="size-4 text-success-ink" /> : null}
+              </span>
+            </div>
+            <p className={cn("text-xs", recipient.status === "bad" ? "text-destructive" : "text-muted-foreground")}>
+              {recipient.status === "bad"
+                ? recipient.reason
+                : recipient.status === "ok"
+                  ? `${recipient.name ? `${recipient.name} · ` : ""}${shortAddress(recipient.address)} on QIE · one more signature on QIE`
+                  : "Empty = your own wallet"}
+            </p>
+          </section>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

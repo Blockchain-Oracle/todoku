@@ -17,6 +17,8 @@ const createBody = z.object({
   quotedQie: z.string().regex(/^\d{1,40}$/),
   minQie: z.string().regex(/^\d{1,40}$/),
   sourceTx: z.string().refine((v) => isHash(v)),
+  deliver: z.enum(["qie", "wqie"]).default("qie"),
+  recipient: z.string().refine(isAddress).nullable().optional(),
 });
 
 /**
@@ -54,6 +56,8 @@ export async function POST(request: Request): Promise<Response> {
     quotedQie: b.quotedQie,
     minQie: b.minQie,
     sourceTx,
+    deliver: b.deliver,
+    recipient: b.recipient && b.recipient.toLowerCase() !== user.toLowerCase() ? getAddress(b.recipient).toLowerCase() : null,
   });
   const row = await getTransfer(b.id);
   return Response.json(row ? publicTransfer(row) : null, { status: 201 });

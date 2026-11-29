@@ -10,7 +10,7 @@ const CardInner = lazy(() => import("./card-inner"));
 
 function CardSkeleton() {
   return (
-    <div className="w-full max-w-[30rem] rounded-[28px] border border-border bg-card p-2">
+    <div className="w-full rounded-[28px] border border-border bg-card p-2">
       <Skeleton className="h-[9.5rem] rounded-[22px]" />
       <Skeleton className="mt-1.5 h-[9.5rem] rounded-[22px]" />
       <Skeleton className="mt-2 h-14 rounded-[22px]" />

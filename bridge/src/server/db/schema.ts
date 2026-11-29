@@ -45,6 +45,12 @@ export const transfers = pgTable(
     releasedQie: text("released_qie"),
     refundTx: text("refund_tx"),
     nudgedAt: timestamp("nudged_at", { withTimezone: true }),
+    /** What lands on QIE: native QIE (the default), or WQIE (one wrap the user signs on QIE after the release). */
+    deliver: text("deliver").notNull().default("qie"),
+    /** Someone else's QIE address (one send the user signs on QIE after the release); null = the user's own. */
+    recipient: text("recipient"),
+    /** The user's last step on QIE (the wrap or the send), verified on chain. */
+    finishTx: text("finish_tx"),
     error: text("error"),
   },
   (t) => [index("transfers_user_idx").on(t.userAddress), index("transfers_state_idx").on(t.state), index("transfers_created_idx").on(t.createdAt)],

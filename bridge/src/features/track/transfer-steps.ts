@@ -1,12 +1,13 @@
 import { formatUnits } from "viem";
 
+import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
 import { LANE_INFO } from "@/engine/route";
-import type { ServerTransfer } from "@/features/flow/api";
+import { needsFinish, type ServerTransfer } from "@/features/flow/api";
 import type { StepView } from "@/features/flow/use-runner";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, shortAddress } from "@/lib/format";
 
-/** The same timeline as the review modal's, derived from the server's record (rule 3: one record, every surface). */
+/** The same timeline as the card's tracker, in the same words, derived from the server's record (rule 3). */
 export function stepsFromTransfer(t: ServerTransfer): StepView[] {
   const lane = LANE_INFO[t.lane];
   const source = findChain(t.from.chainId)?.name ?? "";
@@ -14,31 +15,34 @@ export function stepsFromTransfer(t: ServerTransfer): StepView[] {
   const started = new Date(t.createdAt).getTime();
   const qie = (raw: string | null) => formatAmount(Number(formatUnits(BigInt(raw ?? "0"), 18)));
   const filled = t.state !== "started" && t.state !== "refunded";
+  const waitingOnYou = !t.tx.burn && (t.state === "filled" || t.state === "partial");
   const steps: StepView[] = [
-    { id: "deposit", label: `Sent ${amount} ${t.from.symbol} on ${source}`, chainId: t.from.chainId, who: "you", state: t.tx.source ? "done" : "progress", tx: t.tx.source ?? undefined },
+    { id: "deposit", label: `Send ${amount} ${t.from.symbol} on ${source}`, chainId: t.from.chainId, who: "you", state: t.tx.source ? "done" : "progress", tx: t.tx.source ?? undefined },
     {
       id: "fill",
-      label: `Relay delivers WQIE on ${lane.name}`,
+      label: `Relay moves it to ${lane.name}`,
       chainId: lane.chainId,
       who: "wait",
       state: t.state === "refunded" ? "failed" : filled ? "done" : "progress",
       tx: (t.state === "refunded" ? t.tx.refund : t.tx.fill) ?? undefined,
-      note: t.state === "refunded" ? `Relay refunded ${t.from.symbol} on ${source}` : t.wqieArrived ? `${qie(t.wqieArrived)} WQIE arrived` : undefined,
+      note: t.state === "refunded" ? `Relay sent your ${t.from.symbol} back on ${source}` : undefined,
       startedAt: started,
+      etaSeconds: 30,
+      etaBy: "Relay",
     },
     {
       id: "burn",
-      label: `Burn WQIE on ${lane.name} for QIE`,
+      label: t.wqieArrived ? `Release ${qie(t.burnAmount ?? t.wqieArrived)} QIE` : "Release your QIE",
       chainId: lane.chainId,
       who: "you",
-      state: t.tx.burn ? "done" : t.state === "filled" || t.state === "partial" ? "active" : "preview",
+      state: t.tx.burn ? "done" : "preview",
       tx: t.tx.burn ?? undefined,
-      note: !t.tx.burn && (t.state === "filled" || t.state === "partial") ? "Waiting for your signature: open the bridge with this wallet to finish" : undefined,
+      note: waitingOnYou ? `Waiting for your signature on ${lane.name}` : undefined,
     },
     {
       id: "release",
-      label: "QIE's bridge pays QIE on QIE",
-      chainId: 1990,
+      label: "Native QIE lands on QIE",
+      chainId: QIE_CHAIN_ID,
       who: "wait",
       state: t.state === "done" ? "done" : t.state === "burned" || t.state === "stalled" ? "progress" : "preview",
       tx: t.tx.release ?? undefined,
@@ -48,14 +52,19 @@ export function stepsFromTransfer(t: ServerTransfer): StepView[] {
         t.state === "done"
           ? `${qie(t.releasedQie)} QIE arrived`
           : t.state === "stalled"
-            ? "QIE's bridge hasn't released yet. Your funds are safe in its contract; it usually finishes in a minute."
+            ? "QIE's bridge hasn't paid yet. The money is safe in its contract."
             : undefined,
     },
   ];
+  const waitingToFinish = needsFinish(t) && t.state === "done";
+  const last = t.tx.finish ? "done" : "preview";
+  if (t.deliver === "wqie") steps.push({ id: "wrap", label: "Wrap into WQIE on QIE", chainId: QIE_CHAIN_ID, who: "you", state: t.tx.finish ? "done" : last, note: waitingToFinish ? "Waiting for your signature on QIE" : undefined });
+  if (t.recipient) steps.push({ id: "send", label: `Send to ${shortAddress(t.recipient)} on QIE`, chainId: QIE_CHAIN_ID, who: "you", state: t.tx.finish ? "done" : last, tx: t.tx.finish ?? undefined, note: waitingToFinish && t.deliver !== "wqie" ? "Waiting for your signature on QIE" : undefined });
   return steps;
 }
 
 export function stateLabel(t: ServerTransfer): { text: string; tone: "live" | "done" | "refund" | "warn" } {
+  if (t.state === "done" && needsFinish(t)) return { text: "Needs your signature", tone: "warn" };
   switch (t.state) {
     case "done":
       return { text: "Delivered", tone: "done" };
@@ -71,4 +80,9 @@ export function stateLabel(t: ServerTransfer): { text: string; tone: "live" | "d
     default:
       return { text: "In progress", tone: "live" };
   }
+}
+
+/** The user has a step to sign: the card can continue it (/?t=<id>). */
+export function canContinue(t: ServerTransfer): boolean {
+  return (!t.tx.burn && (t.state === "filled" || t.state === "partial")) || (t.state === "done" && needsFinish(t));
 }

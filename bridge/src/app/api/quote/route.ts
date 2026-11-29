@@ -10,7 +10,7 @@ const body = z.object({
   fromToken: z.string().min(1).max(64),
   amount: z.string().regex(/^\d{1,40}$/),
   user: z.string().refine((v) => isAddress(v)).optional(),
-  slippageBps: z.number().int().min(10).max(200).default(100),
+  slippageBps: z.number().int().min(10).max(200).nullable().default(null),
 });
 
 /** bigint-safe JSON: amounts travel as decimal strings. */

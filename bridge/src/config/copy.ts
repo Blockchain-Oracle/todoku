@@ -7,6 +7,7 @@ export const COPY = {
   contractWallet: "QIE's bridge pays the same address on QIE, so smart-contract wallets can't receive",
   noRoute: (sym: string, chain: string) => `No route from ${sym} on ${chain} right now`,
   belowMin: (min: string, sym: string) => `The smallest amount for this route is ${min} ${sym}`,
+  belowMinShort: (min: string) => `Needs at least ${min}`,
   thinPool: (pct: string) => `Pools are thin at this size: about ${pct}% goes to price`,
   tooLarge: (max: string) => `Too large for today's pools (max about ${max})`,
   ethCap: (left: string, t: string) => `QIE's Ethereum bridge has ${left} QIE left today, resets in ${t}`,

@@ -39,11 +39,31 @@ export interface QuoteInput {
   fromToken: string;
   amount: string;
   user?: Address;
-  slippageBps: number;
+  /** null = Auto (Relay decides per route). */
+  slippageBps: number | null;
+}
+
+/** A lane with no route for this input, and why (shown as a dashed row; a minimum comes with its fix). */
+export interface Unavailable {
+  lane: LaneId;
+  reason: "too-small" | "no-route";
+  copy: string;
+  /** too-small: the smallest input that works, in the token's units, rounded up with a little room. */
+  minAmount: string | null;
+}
+
+/** Relay's minimum is "greater than" at this moment's prices: ask for 5% more, rounded up to 2 significant digits. */
+export function roomyMinimum(raw: string): string {
+  const n = Number(raw) * 1.05;
+  if (!Number.isFinite(n) || n <= 0) return raw;
+  const digits = Math.max(0, 1 - Math.floor(Math.log10(n)));
+  const f = 10 ** digits;
+  return (Math.ceil(n * f) / f).toFixed(digits);
 }
 
 export interface QuoteResult {
   routes: Route[];
+  unavailable: Unavailable[];
   /** Why a router gave no route, one line each (graph copy). */
   notices: string[];
   lanes: LaneSnapshot;
@@ -85,6 +105,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
   const lanes = snapshot(await laneState());
   const user = input.user ?? PLACEHOLDER_USER;
   const notices: string[] = [];
+  const unavailable: Unavailable[] = [];
   const quotes = await Promise.all(
     (Object.keys(LANE_TARGETS) as LaneId[]).map(async (lane) => {
       if (!rateLimit("router:relay", RELAY_PER_MINUTE, 60_000).ok) {
@@ -108,14 +129,19 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal): Promi
           signal,
         );
       } catch (error) {
-        if (error instanceof RouterError && error.status < 500) notices.push(error.message);
-        else console.warn(`[quote] relay ${lane}`, error instanceof Error ? error.message : error);
+        if (error instanceof RouterError && error.minAmount) {
+          const min = roomyMinimum(error.minAmount);
+          unavailable.push({ lane, reason: "too-small", copy: COPY.belowMinShort(min), minAmount: min });
+        } else if (error instanceof RouterError && error.status < 500) {
+          unavailable.push({ lane, reason: "no-route", copy: error.message, minAmount: null });
+          notices.push(error.message);
+        } else console.warn(`[quote] relay ${lane}`, error instanceof Error ? error.message : error);
         return null;
       }
     }),
   );
   const routes = rankRoutes(quotes.filter((q) => q !== null).map((q) => composeRoute(q, lanes)));
-  const value: QuoteResult = { routes, notices: [...new Set(notices)], lanes, quotedAt: Date.now() };
+  const value: QuoteResult = { routes, unavailable, notices: [...new Set(notices)], lanes, quotedAt: Date.now() };
   cache.set(key, { at: Date.now(), value });
   if (cache.size > 2_000) for (const [k, v] of cache) if (Date.now() - v.at > CACHE_MS) cache.delete(k);
   return value;

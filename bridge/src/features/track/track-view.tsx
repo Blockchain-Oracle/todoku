@@ -13,7 +13,7 @@ import { StepList } from "@/features/flow/step-list";
 import { formatAmount, shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { stateLabel, stepsFromTransfer } from "./transfer-steps";
+import { canContinue, stateLabel, stepsFromTransfer } from "./transfer-steps";
 
 const POLL_MS = 3_000;
 const FINAL = new Set(["done", "refunded", "failed"]);
@@ -45,6 +45,7 @@ export function TrackView({ id }: { id: string }) {
   const label = stateLabel(t);
   const sent = formatAmount(Number(formatUnits(BigInt(t.from.amount), t.from.decimals)));
   const got = formatAmount(Number(formatUnits(BigInt(t.releasedQie ?? t.quotedQie), 18)));
+  const symbol = t.deliver === "wqie" ? "WQIE" : "QIE";
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-4">
@@ -61,7 +62,7 @@ export function TrackView({ id }: { id: string }) {
           <TokenLogo logo={QIE_FAMILY[0].logo} symbol="QIE" chain={findChain(QIE_CHAIN_ID)} size={40} />
           <span className="font-display text-2xl font-semibold tracking-[-0.04em]">
             {t.state === "done" ? "" : "≈ "}
-            {got} QIE
+            {got} {symbol}
           </span>
         </span>
         <span
@@ -77,8 +78,13 @@ export function TrackView({ id }: { id: string }) {
           {label.text}
         </span>
       </div>
-      <div className="rounded-[28px] border border-border bg-card p-5">
+      <div className="flex flex-col gap-4 rounded-[28px] border border-border bg-card p-5">
         <StepList steps={stepsFromTransfer(t)} />
+        {canContinue(t) ? (
+          <a href={`/?t=${t.id}`} className="inline-flex h-14 items-center justify-center rounded-[22px] bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90">
+            Continue with this wallet
+          </a>
+        ) : null}
       </div>
       <p className="font-mono text-xs text-muted-foreground">
         {shortAddress(t.user)} · started {new Date(t.createdAt).toLocaleString()} · {t.id}

@@ -29,7 +29,7 @@ export async function LaneStrip() {
     },
   ] as const;
   return (
-    <ul className="flex flex-col gap-2 sm:flex-row sm:gap-6">
+    <ul className="flex flex-col items-center gap-2 sm:flex-row sm:gap-6">
       {items.map((item) => (
         <li key={item.key} className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
           <Dot tone={item.tone} />

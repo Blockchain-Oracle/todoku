@@ -2,7 +2,7 @@ import "server-only";
 
 import { type Address, decodeEventLog, decodeFunctionData, erc20Abi, type Hash, parseAbi } from "viem";
 
-import { QIE_CHAIN_ID } from "@/config/qie";
+import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { BSC_LANE, ETH_LANE, qieBridgeV1Abi } from "@/engine/lanes";
 import { LANE_INFO } from "@/engine/route";
 import type { LaneId } from "@/engine/routers/types";
@@ -56,6 +56,18 @@ export async function verifyBurn(lane: LaneId, burnTx: Hash, user: Address): Pro
   const { functionName, args } = decodeFunctionData({ abi: vaultAbi, data: tx.input });
   if (functionName !== "burn") return null;
   return { amount: args[0], block: receipt.blockNumber };
+}
+
+/**
+ * The user's last step on QIE, confirmed: a wrap into WQIE (to WQIE's contract) or a send to the recipient (native,
+ * or a WQIE transfer). The release already paid the user, so this only records what they did with it.
+ */
+export async function verifyFinish(finishTx: Hash, user: Address, recipient: string | null): Promise<boolean> {
+  const client = publicClient(QIE_CHAIN_ID);
+  const [tx, receipt] = await Promise.all([client.getTransaction({ hash: finishTx }).catch(() => null), client.getTransactionReceipt({ hash: finishTx }).catch(() => null)]);
+  if (!tx || !receipt || receipt.status !== "success" || tx.from.toLowerCase() !== user.toLowerCase()) return false;
+  const to = tx.to?.toLowerCase();
+  return to === QIE_CONTRACTS.wqie.toLowerCase() || (recipient !== null && to === recipient.toLowerCase());
 }
 
 /** Approximate QIE block at a time (3.6 s blocks), for a bounded log search. */
