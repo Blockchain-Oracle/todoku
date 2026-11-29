@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { SITE_LINKS } from "@/config/site-links";
 import { cn } from "@/lib/utils";
 
 import { Wordmark } from "./wordmark";
@@ -16,13 +17,7 @@ import { Wordmark } from "./wordmark";
  * has scrolled away. The phone menu closes on Escape, a tap outside, a link, or growing past the phone width.
  */
 
-const LINKS = [
-  { href: "/#how", label: "How it works" },
-  { href: "/scorecard", label: "Scorecard" },
-  { href: "/#shops", label: "For shops" },
-  { href: "/#qie", label: "Built on QIE" },
-  { href: "/docs", label: "Docs" },
-] as const;
+const LINKS = SITE_LINKS;
 
 export function SiteNav() {
   const landing = usePathname() === "/";

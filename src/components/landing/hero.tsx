@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Wordmark } from "@/components/site/wordmark";
+import { SITE_LINKS } from "@/config/site-links";
 import { PayHero, PayHeroStats, type PayHeroStat } from "@/components/ui/pay-hero";
 
 /**
@@ -10,13 +11,7 @@ import { PayHero, PayHeroStats, type PayHeroStat } from "@/components/ui/pay-her
  * figures) stream into their slots as the database answers.
  */
 
-const LINKS = [
-  { label: "How it works", href: "/#how" },
-  { label: "Scorecard", href: "/scorecard" },
-  { label: "For shops", href: "/#shops" },
-  { label: "Built on QIE", href: "/#qie" },
-  { label: "Docs", href: "/docs" },
-];
+const LINKS = SITE_LINKS.map((l) => ({ label: l.label, href: l.href }));
 
 /** The phone keeps the headline to three lines; the promise opens the line under it instead. */
 const DESCRIPTION = (

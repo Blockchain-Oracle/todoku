@@ -23,6 +23,8 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
     title: "Todoku",
     links: [
       { href: "/#how", label: "How it works" },
+      { href: "https://bridge.todokupay.xyz", label: "Todoku Bridge" },
+      { href: "/#ai", label: "AI apps" },
       { href: "/scorecard", label: "Scorecard" },
       { href: "/docs", label: "Docs" },
       { href: "/deck", label: "The deck" },
@@ -33,9 +35,9 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "Shops and groups",
     links: [
-      { href: "/#shops", label: "Sell for others" },
+      { href: "/#more", label: "Sell for others" },
       { href: "/app/agent", label: "Open your shop" },
-      { href: "/#drops", label: "Airtime drops" },
+      { href: "/#more", label: "Group gifts" },
       { href: "/app/drops/new", label: "Start a drop" },
     ],
   },

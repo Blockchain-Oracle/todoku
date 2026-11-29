@@ -17,6 +17,9 @@ export function docsOptions(): BaseLayoutProps {
       url: "/docs/guide",
     },
     links: [
+      { text: "Pay bills", url: "/#pay", on: "menu" },
+      { text: "Bridge", url: "https://bridge.todokupay.xyz", on: "menu", external: true },
+      { text: "AI apps", url: "/#ai", on: "menu" },
       { text: "Scorecard", url: "/scorecard", on: "menu" },
       { text: "Todoku home", url: "/", on: "menu" },
       {

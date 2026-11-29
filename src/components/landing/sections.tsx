@@ -155,7 +155,7 @@ export function How() {
 
 // ── For shops (sand band; dealt moment: line-carries-colour) ─────────────────────────────────────
 
-export function Shops() {
+export function Shops({ bare = false }: { bare?: boolean } = {}) {
   return (
     <Section
       id="shops"
@@ -163,6 +163,7 @@ export function Shops() {
       moment="line-carries-colour"
       momentOpts={{ from: "base" }}
       phoneScreens={2}
+      bare={bare}
     >
       <Head title="Sell airtime and bills to people who pay cash.">
         <p>
@@ -292,9 +293,9 @@ function StepCard({
   );
 }
 
-export function Drops() {
+export function Drops({ bare = false }: { bare?: boolean } = {}) {
   return (
-    <Section id="drops" ground="surface" phoneScreens={2}>
+    <Section id="drops" ground="surface" phoneScreens={2} bare={bare}>
       <Head title="Gift airtime to a whole group, paid once in QIE.">
         <p>
           Share one link. Everyone claims their own airtime, and what nobody
@@ -584,7 +585,7 @@ export function RecordSection({
 
 // ── QIE back and invites ─────────────────────────────────────────────────────────────────────────
 
-export function Rewards() {
+export function Rewards({ bare = false }: { bare?: boolean } = {}) {
   const tiers = [
     { icon: Plus, label: "Every wallet", mult: REWARDS.tierMultiplier.default },
     { icon: Gem, label: "Paid .qie name", mult: REWARDS.tierMultiplier.paidId },
@@ -597,7 +598,7 @@ export function Rewards() {
   const back = (mult: number) =>
     kobo(Math.round(earnedOn1000 * REWARDS.cashbackShare * mult * 100) / 100);
   return (
-    <Section id="rewards" phoneScreens={2}>
+    <Section id="rewards" phoneScreens={2} bare={bare}>
       <Head title="QIE back on every bill that arrives.">
         <p>{`Cashback is ${pct(REWARDS.cashbackShare)} of what Todoku earns on your bill, times your QIE ID tier.`}</p>
       </Head>
@@ -714,7 +715,7 @@ export function Faq() {
   const items = [
     {
       q: "Do I need naira, a bank account or a sign-up?",
-      a: "No. You pay with the QIE or QUSDC in your wallet.",
+      a: "No. You pay with the QIE or QUSDC in your wallet. A passkey or a guest account makes one for you in a tap, and your first ₦100 bill is on us.",
     },
     {
       q: "What does it cost?",
@@ -726,7 +727,7 @@ export function Faq() {
     },
     {
       q: "How do I get QIE?",
-      a: "Buy it on an exchange QIE lists and withdraw on the QIE network, or bridge WQIE in from BNB Chain or Ethereum with QIE Bridge, no account needed. Get QIE in the app shows both.",
+      a: "Bring USDC, USDT, ETH, BNB or SOL from another chain with Todoku Bridge; it lands in your wallet as QIE. Or buy it on an exchange that lists QIE and withdraw on the QIE network. The Wallet in the app shows every way, with your address.",
     },
     {
       q: "Can I pay from WhatsApp or Telegram?",
@@ -768,18 +769,20 @@ export function Faq() {
             </div>
           </div>
         </div>
-        <dl className="flex flex-col justify-between divide-y divide-border self-stretch lg:col-[7/13]">
-          {items.map((item) => (
-            <div key={item.q} className="py-5 sm:max-lg:py-3.5">
-              <dt className="text-lg font-semibold tracking-[-0.02em]">
+        {/* One answer open at a time (the native exclusive accordion: details sharing a name). */}
+        <div className="divide-y divide-border self-start lg:col-[7/13]">
+          {items.map((item, i) => (
+            <details key={item.q} name="faq" open={i === 0} className="group py-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold tracking-[-0.02em] [&::-webkit-details-marker]:hidden">
                 {item.q}
-              </dt>
-              <dd className="mt-1.5 text-base leading-relaxed text-body">
-                {item.a}
-              </dd>
-            </div>
+                <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-lg transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="mt-2 pr-12 text-base leading-relaxed text-body">{item.a}</p>
+            </details>
           ))}
-        </dl>
+        </div>
       </div>
     </Section>
   );

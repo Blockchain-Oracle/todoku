@@ -15,6 +15,7 @@ export function Section({
   moment,
   momentOpts,
   className,
+  bare = false,
   children,
 }: {
   id?: string;
@@ -26,8 +27,17 @@ export function Section({
   moment?: "letters-assemble" | "line-carries-colour";
   momentOpts?: Record<string, unknown>;
   className?: string;
+  /** Inside another section (a tab panel): no section box, no screen height, just the content. */
+  bare?: boolean;
   children: ReactNode;
 }) {
+  if (bare) {
+    return (
+      <div id={id} aria-label={label} className={cn("lp-panel", className)}>
+        {children}
+      </div>
+    );
+  }
   const style = { "--h": screens, ...(phoneScreens ? { "--hm": phoneScreens } : {}) } as CSSProperties;
   return (
     <section

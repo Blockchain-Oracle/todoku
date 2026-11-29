@@ -3,15 +3,18 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AiApps } from "@/components/landing/ai-apps";
+import { BridgeDoor } from "@/components/landing/bridge-door";
 import { Anywhere } from "@/components/landing/anywhere";
 import { Head, Section } from "@/components/landing/frame";
 import { Hero, HeroStatsFallback, heroStats } from "@/components/landing/hero";
 import { HeroShowcase, type ShowcaseItem, type ShowcaseKind } from "@/components/landing/hero-showcase";
 import { Moments } from "@/components/landing/moments";
 import { PayWindow } from "@/components/landing/pay-window";
+import { WaysTabs } from "@/components/landing/ways-tabs";
 import { BuiltOnQie, Drops, Faq, How, RecordSection, Rewards, Shops } from "@/components/landing/sections";
 import { PayHeroStats } from "@/components/ui/pay-hero";
 import { SERVICES, serviceById } from "@/config/services";
+import { bridgeLink } from "@/lib/bridge";
 import { formatDuration, formatNaira } from "@/lib/format";
 import { recentOutcomes } from "@/server/landing";
 import { currentRate } from "@/server/rates";
@@ -21,8 +24,9 @@ import { scorecard } from "@/server/scorecard";
 
 /**
  * The landing page: the hero says what Todoku is and shows a bill going through; then every biller in one window, how
- * the money moves (on QIE mainnet), asking an AI app for a bill, shops, drops, the other ways in, the public record,
- * QIE back, the QIE parts, and the questions the page hasn't already answered. Each fact lives in one section. Every section is one screen at 1440x900.
+ * the money moves (on QIE mainnet) and the public record of it, asking an AI app for a bill, getting QIE from any chain,
+ * the other ways to pay (shops, group gifts, pay links, QIE back) as tabs with one open, the QIE parts, and the
+ * questions the page hasn't already answered (one open at a time). Each fact lives in one section.
  * The words render at once; today's price, the scorecard and the bills that just finished stream in, and if the
  * database or QIEDEX is unreachable those slots stand down instead of taking the page with them.
  */
@@ -174,14 +178,32 @@ export default function Landing() {
       </Section>
 
       <How />
-      <AiApps />
-      <Shops />
-      <Drops />
-      <Anywhere />
       <Suspense fallback={<RecordSection numbers={null} outcomes={null} now={0} />}>
         <LiveRecord />
       </Suspense>
-      <Rewards />
+      <AiApps />
+
+      <Section id="bridge" ground="surface" phoneScreens={2}>
+        <Head title="No QIE yet? Bring it from any chain.">
+          <p>Todoku Bridge takes the coins you already have and sends QIE to your wallet. No account, one signature.</p>
+        </Head>
+        <BridgeDoor bridgeUrl={bridgeLink({ to: "QIE" })} />
+      </Section>
+
+      <Section id="more" phoneScreens={3}>
+        <Head title="More ways to pay with QIE.">
+          <p>Sell bills to people who pay cash, gift airtime to a group, send a pay link, and earn QIE back. One at a time.</p>
+        </Head>
+        <WaysTabs
+          tabs={[
+            { id: "shops", label: "Shops", content: <Shops bare /> },
+            { id: "gifts", label: "Group gifts", content: <Drops bare /> },
+            { id: "links", label: "Pay links & Telegram", content: <Anywhere bare /> },
+            { id: "rewards", label: "QIE back", content: <Rewards bare /> },
+          ]}
+        />
+      </Section>
+
       <BuiltOnQie />
       <Faq />
       <Moments />

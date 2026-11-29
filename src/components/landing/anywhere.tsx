@@ -58,11 +58,11 @@ function CtaLink({ href, children, external = false }: { href: string; children:
   );
 }
 
-export function Anywhere() {
+export function Anywhere({ bare = false }: { bare?: boolean } = {}) {
   const bot = clientEnv.NEXT_PUBLIC_TELEGRAM_BOT;
   const healthTarget = LOAN.targetHealth;
   return (
-    <Section id="anywhere" phoneScreens={2}>
+    <Section id="anywhere" phoneScreens={2} bare={bare}>
       <Head title="Pay it from wherever you are.">
         <p>
           Send a link, get notices on Telegram, or borrow instead of selling. You
