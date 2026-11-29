@@ -1,10 +1,11 @@
 import Link from "next/link";
 
 import { clientEnv } from "@/config/env";
+import { WalletChip } from "@/features/wallets/wallet-chip";
 
 import { Wordmark } from "./wordmark";
 
-/** The bridge's top bar: the mark on the left, the way back to Todoku on the right. Later stages add Activity, Explorer, Status and the wallet chip. */
+/** The bridge's top bar: the mark on the left; the way back to Todoku and the wallet on the right. */
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -12,12 +13,15 @@ export function SiteHeader() {
         <Link href="/" aria-label="Todoku Bridge home" className="rounded-full focus-visible:outline-2">
           <Wordmark />
         </Link>
-        <a
-          href={clientEnv.NEXT_PUBLIC_TODOKU_URL}
-          className="hit-44 inline-flex items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          Pay bills with QIE
-        </a>
+        <div className="flex items-center gap-2">
+          <a
+            href={clientEnv.NEXT_PUBLIC_TODOKU_URL}
+            className="hit-44 hidden items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
+          >
+            Pay bills with QIE
+          </a>
+          <WalletChip />
+        </div>
       </div>
     </header>
   );

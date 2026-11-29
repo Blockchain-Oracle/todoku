@@ -15,10 +15,16 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@reown/appkit": "2.0.0",
+    "@reown/appkit-adapter-wagmi": "2.0.0",
     "@tanstack/react-query": "5.107.1",
+    "@tanstack/react-virtual": "^3.14.28",
+    "@wagmi/connectors": "8.2.4",
+    "@web3icons/react": "4.1.27",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "0.45.4",
+    "idb-keyval": "6.3.0",
     "lucide-react": "^1.77.0",
     "motion": "14.14.0",
     "next": "16.4.6",

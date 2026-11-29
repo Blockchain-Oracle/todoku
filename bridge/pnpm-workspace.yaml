@@ -1,10 +1,20 @@
 # Its own workspace root, so pnpm never treats this app as part of Todoku's (one folder up).
+# Native/binary builds are opt-in. AppKit's postinstall (a version check) isn't needed; bigint-buffer, bufferutil,
+# keccak and utf-8-validate are optional native builds with pure-JS fallbacks (same call as Hashi, 2026-11-16).
 allowBuilds:
+  "@reown/appkit": false
+  bigint-buffer: false
+  bufferutil: false
   esbuild: true
+  keccak: false
   sharp: false
   unrs-resolver: false
+  utf-8-validate: false
 minimumReleaseAgeExclude:
   - viem@2.58.2
 overrides:
   # One query-core for wagmi and React Query (same pin as Todoku).
   '@tanstack/query-core': 5.107.1
+  # Base Account (inside AppKit and wagmi's connectors) takes @coinbase/cdp-sdk ^1.0.0; 1.53+ statically imports the
+  # optional @x402/* packages, which Turbopack cannot build without. 1.52.0 is the last release without them (Hashi).
+  '@coinbase/cdp-sdk': 1.52.0
