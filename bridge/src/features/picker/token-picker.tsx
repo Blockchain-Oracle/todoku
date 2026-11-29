@@ -1,22 +1,22 @@
 "use client";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { BadgeCheck, Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import { TokenLogo } from "@/components/ui/token-logo";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { CHAINS, type ChainInfo, findChain } from "@/engine/chains";
-import { isNative, type Token, tokenKey } from "@/engine/tokens";
+import { type Token, tokenKey } from "@/engine/tokens";
 import type { Holding } from "@/features/balances/use-holdings";
 import { useTokenSearch } from "@/features/tokens/use-tokens";
 import { useDebounced } from "@/hooks/use-debounced";
-import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
-import { cn } from "@/lib/utils";
+
+import { TokenRow } from "./token-row";
+import { assetUrl } from "@/lib/asset";
 
 /**
  * The token selector:
@@ -145,12 +145,12 @@ export function TokenPicker({
             <DropdownMenuTrigger className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-secondary px-3 text-sm font-medium hover:bg-border" aria-label="Network">
               {network ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={network.logo} alt="" width={20} height={20} className="size-5 rounded-md" />
+                <img src={assetUrl(network.logo)} alt="" width={20} height={20} className="size-5 rounded-md" />
               ) : (
                 <span className="flex -space-x-1.5">
                   {networks.slice(0, 3).map((c) => (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={c.id} src={c.logo} alt="" width={18} height={18} className="size-[18px] rounded-md ring-2 ring-secondary" />
+                    <img key={c.id} src={assetUrl(c.logo)} alt="" width={18} height={18} className="size-[18px] rounded-md ring-2 ring-secondary" />
                   ))}
                 </span>
               )}
@@ -164,7 +164,7 @@ export function TokenPicker({
               {networks.map((c) => (
                 <DropdownMenuItem key={c.id} onSelect={() => setChainFilter(c.id)} className="gap-2.5 rounded-xl p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={c.logo} alt="" width={22} height={22} className="size-[22px] rounded-md" />
+                  <img src={assetUrl(c.logo)} alt="" width={22} height={22} className="size-[22px] rounded-md" />
                   <span className="flex-1">{c.name}</span>
                   {chainFilter === c.id ? <Check aria-hidden className="size-4" /> : null}
                 </DropdownMenuItem>
@@ -194,37 +194,5 @@ export function TokenPicker({
         </div>
       </div>
     </ResponsiveSheet>
-  );
-}
-
-function TokenRow({ token, holding, selected, onClick }: { token: Token; holding?: Holding; selected: boolean; onClick: () => void }) {
-  const chain = findChain(token.chainId);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={selected || undefined}
-      className={cn("flex h-16 w-full items-center gap-3 rounded-2xl px-2 text-left hover:bg-secondary focus-visible:bg-secondary", selected && "bg-secondary")}
-    >
-      <TokenLogo logo={token.logo} symbol={token.symbol} chain={chain} wrapped={token.wrapped} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1">
-          <span className="truncate font-medium">{token.name}</span>
-          {token.official ? <BadgeCheck aria-label="QIE's own token" className="size-4 shrink-0 text-sky-500" /> : null}
-        </span>
-        <span className="block truncate text-sm text-muted-foreground">
-          {token.symbol} · {chain?.name}
-          {!isNative(token) && !token.official ? ` · ${shortAddress(token.address)}` : ""}
-        </span>
-      </span>
-      {holding ? (
-        <span className="text-right">
-          <span className="block text-sm font-medium">{formatUsd(holding.usd)}</span>
-          <span className="block font-mono text-xs text-muted-foreground">{formatAmount(holding.amount)}</span>
-        </span>
-      ) : selected ? (
-        <Check aria-hidden className="size-4 text-foreground" />
-      ) : null}
-    </button>
   );
 }

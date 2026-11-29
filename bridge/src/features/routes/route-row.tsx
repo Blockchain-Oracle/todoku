@@ -12,6 +12,7 @@ import { findChain } from "@/engine/chains";
 import type { Leg, Route } from "@/engine/route";
 import { formatAmount, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { assetUrl } from "@/lib/asset";
 
 const PROVIDER_LOGO: Record<string, string> = {
   Relay: "/providers/relay.webp",
@@ -53,7 +54,7 @@ export function RouteLegs({ route, size = 24, muted }: { route: { legs: Leg[] };
             <LogoImage src={PROVIDER_LOGO[leg.provider]} symbol={leg.provider} size={size} />
             {chain ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={chain.logo} alt="" width={14} height={14} className="absolute -bottom-1 -right-1 size-3.5 rounded-[4px] border border-card bg-card" />
+              <img src={assetUrl(chain.logo)} alt="" width={14} height={14} className="absolute -bottom-1 -right-1 size-3.5 rounded-[4px] border border-card bg-card" />
             ) : null}
           </span>
         );

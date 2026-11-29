@@ -2,7 +2,7 @@
 
 import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
-import { ArrowUpDown, ArrowDownUp, ChevronDown, Info, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowUpDown, ArrowDownUp, Info, TriangleAlert, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
@@ -39,6 +39,8 @@ import { NON_EVM_TOKENS } from "@/engine/non-evm-tokens";
 import { isVmAddress, SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID, vmOf } from "@/engine/vm";
 import { useConnectVm, useVmAccounts } from "@/features/wallets/use-vm-accounts";
 import { useWalletGuard } from "@/features/wallets/use-wallet-guard";
+
+import { TokenButton } from "./token-button";
 
 import { adjustPick, type Notice } from "./adjust";
 import { type Act, ladder } from "./ladder";
@@ -113,28 +115,6 @@ function isStranded(t: Token): boolean {
 /** Where WBNB/WETH on QIE go home. */
 function strandedHome(t: Token): Token {
   return tokenKey(t) === tokenKey(QIE_SIDE[3]) ? FAR.bnb : FAR.eth;
-}
-
-/** The token button: the token with its chain badged on, the symbol, a chevron. */
-function TokenButton({ token, onPick }: { token: Token | null; onPick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onPick}
-      aria-label={token ? `Choose a token (now ${token.symbol} on ${findChain(token.chainId)?.name})` : "Choose a token"}
-      className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-3 font-semibold ring-1 ring-border transition-[background-color,transform] hover:bg-background active:scale-[0.97]"
-    >
-      {token ? (
-        <>
-          <TokenLogo logo={token.logo} symbol={token.symbol} chain={findChain(token.chainId)} size={34} wrapped={token.wrapped} />
-          <span className="text-[1.0625rem]">{token.symbol}</span>
-        </>
-      ) : (
-        <span className="pl-2.5">Pick token</span>
-      )}
-      <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
-    </button>
-  );
 }
 
 /** The bridge card: either side can be QIE, the flip swaps them; every route QIE's own bridge offers, priced live. */

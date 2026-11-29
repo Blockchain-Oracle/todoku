@@ -1,0 +1,353 @@
+/* The bridge's theme: tokens, dark mode, base styles. The site (globals.css) and the chat card (src/mcp/card/card.css)
+ * both import it, so they look the same. */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-funnel-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-display);
+  --font-display: var(--font-funnel-display);
+  --color-forest: var(--forest);
+  --color-second: var(--second);
+  --color-live: var(--live);
+  --color-refund: var(--refund);
+  --color-refund-surface: var(--refund-surface);
+  --color-butter: var(--butter);
+  --color-mint: var(--mint);
+  --color-blush: var(--blush);
+  --color-sand: var(--sand);
+  --color-sky: var(--sky);
+  --color-lime: var(--lime);
+  --color-wash: var(--wash);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-ink: var(--success-ink);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger-surface: var(--danger-surface);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-chart-delivered: var(--chart-delivered);
+  --color-chart-refunded: var(--chart-refunded);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  @keyframes qr-code-reveal {
+  from {
+    transform: scale(0);
+    }
+  to {
+    transform: scale(1);
+    }
+  }
+}
+
+/*
+ * Todoku tokens: Payday Paper.
+ * Warm paper and ink with a grey second line; ink is the action colour; one orange "live" dot; soft tints for
+ * service categories and section panels. Delivered is green and refunded is blue (checked with the dataviz palette
+ * validator on both surfaces). Dark mode is designed, not inverted: warm charcoal, paper-coloured type.
+ * The older names (forest, lime, wash, ink) are kept and mapped onto these roles.
+ */
+:root {
+  /* The landing hero's panel: ink on paper; a touch lighter than the page in dark mode so it still reads. */
+  --hero-night: #161617;
+  --background: #f2efe9;
+  --foreground: #161617;
+  --card: #ffffff;
+  --card-foreground: #161617;
+  --popover: #ffffff;
+  --popover-foreground: #161617;
+  --primary: #161617;
+  --primary-foreground: #f2efe9;
+  --secondary: #e9e4da;
+  --secondary-foreground: #161617;
+  --muted: #ece8e0;
+  --muted-foreground: #66635e;
+  /* Running text a step softer than ink, at 7:1 or more on paper, white and sand (labels stay muted, 4.5:1). */
+  --body: #454340;
+  --accent: #e9e4da;
+  --accent-foreground: #161617;
+  --destructive: #c2412d;
+  --border: #ddd7cc;
+  --input: #d3ccbf;
+  --ring: #161617;
+
+  /* Payday Paper roles */
+  --second: #8a8784;
+  --live: #ff5a1f;
+  --refund: #2f5da8;
+  --refund-surface: #dce5f2;
+  --butter: #efe0bf;
+  --mint: #dbe7d1;
+  --blush: #f2d6d8;
+  --sand: #e9dfcf;
+  --sky: #dce5f2;
+
+  /* Older names, mapped */
+  --forest: #1e5c3a;
+  --lime: #dbe7d1;
+  --wash: #e9e4da;
+  --success: #dbe9d4;
+  --success-foreground: #1e5c3a;
+  --success-ink: #1e7a4e;
+  --warning: #f6e3b4;
+  --warning-foreground: #5a3d00;
+  --danger-surface: #f7dcd6;
+
+  --chart-1: #161617;
+  --chart-2: #1e7a4e;
+  --chart-3: #8a8784;
+  --chart-4: #ddd7cc;
+  --chart-5: #ff5a1f;
+  --chart-delivered: #1e7a4e;
+  --chart-refunded: #2f5da8;
+  /* The dark card that holds tokens and PINs. */
+  --ink: #161617;
+  --ink-foreground: #f2efe9;
+  --radius: 1rem;
+  --sidebar: #ece8e0;
+  --sidebar-foreground: #161617;
+  --sidebar-primary: #161617;
+  --sidebar-primary-foreground: #f2efe9;
+  --sidebar-accent: #e9e4da;
+  --sidebar-accent-foreground: #161617;
+  --sidebar-border: #ddd7cc;
+  --sidebar-ring: #161617;
+}
+
+.dark {
+  --hero-night: #1f1c19;
+  --background: #141413;
+  --foreground: #f2efe9;
+  --card: #1c1c1a;
+  --card-foreground: #f2efe9;
+  --popover: #22211f;
+  --popover-foreground: #f2efe9;
+  --primary: #f2efe9;
+  --primary-foreground: #141413;
+  --secondary: #262522;
+  --secondary-foreground: #f2efe9;
+  --muted: #22211f;
+  --muted-foreground: #a29e97;
+  --body: #bfbab2;
+  --accent: #262522;
+  --accent-foreground: #f2efe9;
+  --destructive: #f08c78;
+  --border: #2e2d2a;
+  --input: #3a3935;
+  --ring: #f2efe9;
+
+  --second: #77736d;
+  --live: #ff6a33;
+  --refund: #8fb0e6;
+  --refund-surface: #1e2633;
+  --butter: #3a3322;
+  --mint: #22302a;
+  --blush: #3a2628;
+  --sand: #2d2924;
+  --sky: #1e2633;
+
+  --forest: #141413;
+  --lime: #6fcb96;
+  --wash: #22211f;
+  --success: #1f2e25;
+  --success-foreground: #8fe0b0;
+  --success-ink: #5bc18a;
+  --warning: #3a3020;
+  --warning-foreground: #f2d58c;
+  --danger-surface: #3a211c;
+
+  --chart-1: #f2efe9;
+  --chart-2: #5bc18a;
+  --chart-3: #77736d;
+  --chart-4: #3a3935;
+  --chart-5: #ff6a33;
+  --chart-delivered: #3c9c68;
+  --chart-refunded: #5a84cf;
+  --ink: #22211f;
+  --ink-foreground: #f2efe9;
+  --sidebar: #1c1c1a;
+  --sidebar-foreground: #f2efe9;
+  --sidebar-primary: #f2efe9;
+  --sidebar-primary-foreground: #141413;
+  --sidebar-accent: #262522;
+  --sidebar-accent-foreground: #f2efe9;
+  --sidebar-border: #2e2d2a;
+  --sidebar-ring: #f2efe9;
+}
+
+@layer base {
+  /* Native controls, scrollbars and autofill follow the theme. */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Anchored sections land below the sticky header, not under it. */
+    scroll-padding-top: 5.5rem;
+  }
+  /* Desktop: no rubber-band past the page edges. Touch keeps the native feel. */
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+  /* No double-tap zoom delay on anything you tap. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="radio"],
+  [role="tab"],
+  [role="checkbox"],
+  [role="switch"] {
+    touch-action: manipulation;
+  }
+  /* Every focusable thing shows where the keyboard is. Components that draw their own ring remove the outline. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* On ink and primary grounds the ring turns to the paper colour, or it would vanish. */
+  :is(.bg-ink, .bg-primary, .bg-foreground) :focus-visible {
+    outline-color: var(--ink-foreground);
+  }
+  /* The phone tab bar floats over the page foot: a focused field never hides behind it. */
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-bottom: 7.5rem;
+    }
+  }
+  /* Reduced motion: CSS animations and transitions (dialogs, drawers, skeleton pulses) stop; spinners still turn,
+     since they mean "working". Motion's own animations follow MotionConfig in the theme provider. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .animate-spin {
+      animation-duration: 1s !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  /* Native selects take the theme's ground, not the OS default (Windows dark mode). */
+  select {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  /* iOS zooms into any field under 16px; phones always get at least that. */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: max(16px, 1rem);
+    }
+  }
+  /* One content edge for the public pages (equal edges): 1280 wide at x 80–1360 at 1440, 24px in from
+     each side on a phone, 48 on a tablet. The nav, every landing section, the scorecard and the footer use it. */
+  :root {
+    --gut: 24px;
+  }
+  @media (min-width: 640px) {
+    :root {
+      --gut: 48px;
+    }
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --gut: 80px;
+    }
+  }
+  .wrap {
+    width: min(100% - 2 * var(--gut), 1280px);
+    margin-inline: auto;
+  }
+  /* Amounts never jump while they update. */
+  .amount {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+}
+/* A control that looks small but is pressed with a thumb: an invisible 44px target centred on it (Web Interface
+   Guidelines, hit targets). Use on icon links, chips and short links that stand on their own. */
+@utility hit-44 {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+}

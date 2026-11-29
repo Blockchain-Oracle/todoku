@@ -1,0 +1,32 @@
+/*
+ * The chat card's styles: the bridge's own theme and Tailwind classes, compiled for exactly the files the card draws
+ * (its views and the bridge components they reuse). Built by scripts/build-mcp-card.mjs into the card's page.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../../app/theme.css";
+
+@source "./card.tsx";
+@source "./card.html";
+@source "../../features/routes/route-row.tsx";
+@source "../../features/flow/step-list.tsx";
+@source "../../features/flow/review-parts.tsx";
+@source "../../features/picker/token-row.tsx";
+@source "../../features/card/token-button.tsx";
+@source "../../components/ui";
+
+/* The site loads these through next/font; the card registers the same files from the bridge's origin (card.ts). */
+:root {
+  --font-funnel-sans: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-funnel-display: "Funnel Display", "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-geist-mono: "Geist Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+
+/* The chat app draws the page behind the card. */
+html,
+body {
+  background: transparent;
+  margin: 0;
+  scroll-padding-top: 0;
+}

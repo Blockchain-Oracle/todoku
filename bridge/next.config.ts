@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["pg-boss"],
+  // The chat card loads the bridge's own fonts from here (a FontFace from the chat app's sandbox needs CORS).
+  async headers() {
+    return [{ source: "/fonts/:file*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+  },
   turbopack: {
     root,
     rules: {

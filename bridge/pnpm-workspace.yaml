@@ -2,6 +2,8 @@
 # Native/binary builds are opt-in. AppKit's postinstall (a version check) isn't needed; bigint-buffer, bufferutil,
 # keccak and utf-8-validate are optional native builds with pure-JS fallbacks.
 allowBuilds:
+  # The Tailwind CLI's file watcher (card builds): prebuilt per-platform binaries, nothing to build.
+  '@parcel/watcher': false
   "@reown/appkit": false
   bigint-buffer: false
   bufferutil: false

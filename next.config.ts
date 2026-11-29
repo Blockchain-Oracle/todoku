@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
   // The AI app sign-in page must never be framed by another site (clickjacking the wallet approval).
   async headers() {
     return [
+      // The chat card loads Todoku's own fonts from here (a FontFace from the chat app's sandbox needs CORS).
+      { source: "/fonts/:file*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {
         source: "/oauth/:path*",
         headers: [

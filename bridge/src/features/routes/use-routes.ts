@@ -5,14 +5,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { Route } from "@/engine/route";
 import type { Token } from "@/engine/tokens";
 
+import { reviveRoute } from "./revive";
 import type { UnavailableRoute } from "./route-row";
 
 const pick = (t: Token) => ({ chainId: t.chainId, address: t.address, symbol: t.symbol, name: t.name, decimals: t.decimals, ...(t.logo ? { logo: t.logo } : {}) });
 
-/** Amounts come back as decimal strings (bigint-safe JSON); restore them. */
-function reviveRoute(r: Route): Route {
-  return { ...r, qieOut: BigInt(r.qieOut as unknown as string), qieOutMin: BigInt(r.qieOutMin as unknown as string), gasTopup: r.gasTopup ? { ...r.gasTopup, amount: BigInt(r.gasTopup.amount as unknown as string) } : null };
-}
 
 export interface RoutesInput {
   from: Token;

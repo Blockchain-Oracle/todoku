@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { ChainInfo } from "@/engine/chains";
 import { cn } from "@/lib/utils";
+import { assetUrl } from "@/lib/asset";
 
 /**
  * A token's logo with its chain's logo in the corner: a 16 px rounded
@@ -40,7 +41,7 @@ export function LogoImage({ src, symbol, size, className }: { src?: string; symb
     // eslint-disable-next-line @next/next/no-img-element
     <img
       key={src}
-      src={src}
+      src={assetUrl(src)}
       alt=""
       width={size}
       height={size}
@@ -87,7 +88,7 @@ export function TokenLogo({
           style={{ width: badge + 3, height: badge + 3 }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={chain.logo} alt="" width={badge} height={badge} className="size-full rounded-[4px] object-cover" />
+          <img src={assetUrl(chain.logo)} alt="" width={badge} height={badge} className="size-full rounded-[4px] object-cover" />
         </span>
       ) : null}
     </span>

@@ -5,9 +5,33 @@
  * (callServerTool), so the card holds no key and reads no chain itself. Sources whose wallets can't connect inside a
  * chat (Solana, Tron, TON) and multi-leg routes finish on Todoku Bridge's own page, opened with the amount filled in.
  */
-import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
+import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
+import NumberFlow from "@number-flow/react";
+import { ArrowDownUp, ArrowRight, ArrowUpDown, Check, ChevronLeft, Copy, Info, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
+import { motion } from "motion/react";
+import { type ReactNode, useMemo } from "react";
+import { createRoot } from "react-dom/client";
 import { renderSVG } from "uqr";
 import { formatUnits, type Hex, parseUnits } from "viem";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TokenLogo } from "@/components/ui/token-logo";
+import { findChain } from "@/engine/chains";
+import type { Route as EngineRoute } from "@/engine/route";
+import { QIE_FAMILY, type Token } from "@/engine/tokens";
+import { TokenButton } from "@/features/card/token-button";
+import { Amount, gasWords, ifItStops, Row } from "@/features/flow/review-parts";
+import { StepList } from "@/features/flow/step-list";
+import type { Phase as AppPhase, StepView as AppStep } from "@/features/flow/use-runner";
+import { whereItStands } from "@/features/flow/where";
+import { TokenRow } from "@/features/picker/token-row";
+import { reviveRoute } from "@/features/routes/revive";
+import { duration as routeDuration, outOf, RouteLegs, RouteList, type UnavailableRoute } from "@/features/routes/route-row";
+import { assetUrl, setAssetBase } from "@/lib/asset";
+import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import type { TonAccount, TonApp, TonMessage } from "./ton";
 import type { Connected } from "./wallet";
@@ -48,7 +72,14 @@ type Route = {
   gas: Gas[];
   tags: string[];
 };
-type Quote = { routes: Route[]; unavailable: { id: string; label: string; copy: string; minAmount: string | null }[]; notices: string[]; quotedAt: number };
+type Quote = {
+  routes: Route[];
+  unavailable: { id: string; label: string; copy: string; minAmount: string | null }[];
+  notices: string[];
+  quotedAt: number;
+  /** QIE's two lanes as the price saw them (the Live status). */
+  lanes?: { bsc: { paused: boolean | null }; eth: { inLeftQie: number | string | null } };
+};
 type QuoteCard = { mode: "quote"; from: Tok; to: Tok; amount: string; user: string | null; recipient: string | null; origin?: string | null; link: string; quote: Quote };
 type Transfer = {
   id: string;
@@ -93,6 +124,16 @@ type Run = {
 };
 
 const config = (window as unknown as { TODOKU_BRIDGE: Config }).TODOKU_BRIDGE;
+// The bridge's images and fonts live on its own site; the card runs in the chat app's sandbox.
+setAssetBase(config.origin);
+for (const [family, file] of [
+  ["Funnel Sans", "funnel-sans"],
+  ["Funnel Display", "funnel-display"],
+  ["Geist Mono", "geist-mono"],
+] as const) {
+  const face = new FontFace(family, `url(${config.origin}/fonts/${file}.woff2)`, { weight: "100 900", display: "swap" });
+  void face.load().then((loaded) => document.fonts.add(loaded)).catch(() => {});
+}
 const root = document.getElementById("root")!;
 const app = new App({ name: "todoku-bridge-card", version: "1.0.0" }, {}, { autoResize: true });
 
@@ -125,8 +166,6 @@ let routeId: string | null = null;
 let allRoutes = false;
 let me: Connected | null = null;
 let wcUri = "";
-let qrFor = "";
-let qrHtml = "";
 let connectError = "";
 let afterConnect: (() => void) | null = null;
 let picking: "from" | "to" = "from";
@@ -152,15 +191,20 @@ let transfer: Transfer | null = null;
 let page = "";
 let landed: bigint | null = null;
 let copied = "";
+/** The amount typed in dollars (the bridge's own unit switch). */
+let usdMode = false;
+let usdText = "";
+/** Half-turns of the flip button (it spins on each flip). */
+let turns = 0;
+/** Why the card has nothing to show (a tool error). */
+let failure = "";
 let busy = false;
-let painted = false;
 let answered = false;
 let quoteTimer: ReturnType<typeof setTimeout> | undefined;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let watchTimer: ReturnType<typeof setTimeout> | undefined;
 
 // ── small helpers ──
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const chainOf = (id: number) => config.chains.find((c) => c.id === id);
 const chainName = (id: number) => chainOf(id)?.name ?? "";
@@ -172,22 +216,12 @@ const isTon = (id: number) => chainOf(id)?.kind === "ton";
 const NON_EVM_NATIVE = ["11111111111111111111111111111111", "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb"];
 /** Roughly the address a chain uses (the server checks it properly). */
 const looksLike = (id: number, a: string) => (chainOf(id)?.kind === "svm" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a) : /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a));
-const short = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
-const txUrl = (chainId: number, hash: string) => {
-  const c = chainOf(chainId);
-  return c ? `${c.explorer}${c.txPath}${hash}` : "";
-};
 function num(raw: string | bigint, decimals: number): string {
   const n = Number(formatUnits(BigInt(raw), decimals));
   if (n === 0) return "0";
   return n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 6 : n < 1000 ? 4 : 2 });
 }
 const usd = (n: number | null | undefined) => (n === null || n === undefined ? "" : `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-function duration(seconds: number): string {
-  if (seconds < 90) return `${Math.max(1, Math.round(seconds))} s`;
-  if (seconds < 5_400) return `${Math.round(seconds / 60)} min`;
-  return `${Math.round(seconds / 3_600)} h`;
-}
 const tools = () => Boolean(app.getHostCapabilities()?.serverTools);
 const newId = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
@@ -254,30 +288,6 @@ const MARK =
   '<svg class="mark" viewBox="0 0 32 32" role="img" aria-label="Todoku"><rect width="32" height="32" rx="8" fill="#161617"/>' +
   '<path d="M12.6 9.5h3v3.6h3.9v2.9h-3.9v5.3c0 .8.4 1.2 1.2 1.2h2.7v2.9h-3.3c-2.4 0-3.6-1.2-3.6-3.6V16h-2.1v-2.9h2.1z" fill="#f2efe9"/>' +
   '<circle cx="21.6" cy="10.4" r="2.5" fill="#ff5a1f"/></svg>';
-const svg = (d: string, size = 14, width = 2.4) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const CHEV = `<span class="chev">${svg('<path d="M6 9l6 6 6-6"/>')}</span>`;
-const BACK = svg('<path d="M15 18l-6-6 6-6"/>', 16);
-const FLIP = svg('<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>', 16, 2);
-const CHECK = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 13, 3);
-const CROSS = svg('<path d="M6 6l12 12M18 6L6 18"/>', 11, 2.6);
-const COPY = svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', 15, 2);
-const OPEN = svg('<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>', 15, 2);
-
-/** QIE's own logos are paths on the bridge's site; the card runs on the chat app's origin. */
-const asset = (url: string) => (url.startsWith("/") ? `${config.origin}${url}` : url);
-function tokIcon(t: Tok): string {
-  const c = chainOf(t.chainId);
-  return `<span class="tok${t.wrapped ? " wrapped" : ""}">${t.logo ? `<img class="t" src="${esc(asset(t.logo))}" alt="">` : '<span class="t"></span>'}${c ? `<img class="c" src="${esc(asset(c.logo))}" alt="">` : ""}</span>`;
-}
-function qr(value: string, label: string): string {
-  if (qrFor !== value) {
-    qrFor = value;
-    qrHtml = renderSVG(value, { ecc: "M", border: 0, whiteColor: "#ffffff", blackColor: "#161617" });
-  }
-  return `<div class="qr" role="img" aria-label="${esc(label)}">${qrHtml}<span class="center">${MARK}</span></div>`;
-}
-
 // ── the quote ──
 const out = () => Boolean(from && from.chainId === QIE.id);
 const chosen = (): Route | null => quote?.routes.find((r) => r.id === routeId) ?? quote?.routes[0] ?? null;
@@ -913,6 +923,8 @@ function pick(t: Tok): void {
 }
 function flip(): void {
   if (!from || !to) return;
+  turns += 1;
+  usdMode = false;
   const best = chosen();
   const was = from;
   from = to;
@@ -923,125 +935,722 @@ function flip(): void {
 }
 
 // ── views ──
-function header(): string {
-  const live = (view === "run" && phase === "running") || (view === "deposit" && Boolean(deposit));
-  const chip = me
-    ? `<span class="who">${me.icon ? `<img src="${esc(me.icon)}" alt="">` : ""}${esc(short(me.address))}<button class="x" data-act="disconnect" aria-label="Disconnect the wallet" title="Disconnect">${CROSS}</button></span>`
-    : "";
-  return `<header class="top">${MARK}<b>Todoku Bridge</b><span class="right">${live ? '<span class="live updating"><i></i>Live</span>' : ""}${chip}</span></header>`;
-}
-function sheetHead(title: string, back: string | null, sub?: string): string {
-  return `<div class="sheet-head">${back ? `<button class="back" data-act="${back}" aria-label="Back">${BACK}</button>` : ""}<div><h3>${esc(title)}</h3>${sub ? `<p class="hint">${esc(sub)}</p>` : ""}</div></div>`;
+// Drawn with Todoku Bridge's own components and markup (features/card, routes, flow, picker), in its own theme and
+// fonts (card.css), so the card in a chat is the bridge's card, not a look-alike.
+
+const QIE_LOGO = QIE_FAMILY[0].logo;
+const STATUS_DOT = { up: "bg-success-ink", partial: "bg-warning-foreground", down: "bg-destructive", checking: "bg-muted-foreground" } as const;
+const STATUS_WORD = { up: "Live", partial: "Partly paused", down: "Down", checking: "Checking" } as const;
+
+/** QIE's two lanes, from the price itself: both open is Live; one closed is Partly paused. */
+function laneHealth(): keyof typeof STATUS_WORD {
+  const l = quote?.lanes;
+  if (!l) return "checking";
+  const bsc = l.bsc.paused === null ? "down" : l.bsc.paused ? "partial" : "up";
+  const eth = l.eth.inLeftQie === null ? "down" : Number(l.eth.inLeftQie) <= 0 ? "partial" : "up";
+  return bsc === "up" && eth === "up" ? "up" : bsc === "down" && eth === "down" ? "down" : "partial";
 }
 
-function routeRow(r: Route, selected: boolean): string {
-  const fees = r.costs.reduce((s, c) => s + c.usd, 0);
-  const tags = r.tags.map((t) => `<span class="tag${t === "fastest" ? " ink" : ""}">${t === "best" ? "Best" : "Fastest"}</span>`).join("");
-  return `<button class="route" data-act="route" data-id="${esc(r.id)}" aria-pressed="${selected}">
-    <span style="min-width:0"><span class="name">${esc(r.legs.map((l) => l.provider).join(" → "))}${tags}</span>
-    <span class="meta"><span>via ${LANE[r.lane].name}</span><span>${duration(r.etaSeconds)}</span><span>${usd(fees)} fees</span><span>${r.signatures} signature${r.signatures === 1 ? "" : "s"}</span></span></span>
-    <span class="out">${num(r.qieOut, r.to.decimals)}<small>${esc(r.to.symbol)}</small></span></button>`;
+const tokenOf = (t: Tok) => t as unknown as Token;
+const chainInfo = (id: number) => findChain(id);
+/** The card's own step states, in the bridge's step list's words. */
+const since = new Map<string, number>();
+function appSteps(): AppStep[] {
+  return steps.map((s) => {
+    if (s.state === "now" && !since.has(s.id)) since.set(s.id, Date.now());
+    const state: AppStep["state"] =
+      s.state === "todo" ? "preview" : s.state === "now" ? (s.who === "you" && !s.tx ? "active" : "progress") : s.state === "refund" ? "done" : s.state;
+    return { id: s.id, label: s.label, chainId: s.chainId, who: s.who, state, tx: s.tx, note: s.note, etaSeconds: s.eta, startedAt: since.get(s.id) };
+  });
 }
 
-function mainView(): string {
-  if (!from || !to) return "";
+function Qr({ value, label }: { value: string; label: string }) {
+  const svgText = useMemo(() => renderSVG(value, { ecc: "M", border: 1 }), [value]);
+  return (
+    <div className="relative size-44 shrink-0 rounded-2xl bg-white p-2 [&_svg]:size-full" role="img" aria-label={label}>
+      <div className="size-full" dangerouslySetInnerHTML={{ __html: svgText }} />
+      <span className="absolute inset-0 m-auto size-9 rounded-[10px] bg-white p-1" dangerouslySetInnerHTML={{ __html: MARK }} />
+    </div>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return <div className="w-full rounded-[2.25rem] border border-border bg-card p-2 shadow-[0_24px_48px_-32px_rgba(22,22,23,0.25)]">{children}</div>;
+}
+
+function Head({ title = "Bridge", back }: { title?: string; back?: string }) {
+  const health = laneHealth();
+  return (
+    <div className={cn("flex items-center justify-between py-1.5 pr-1.5", back ? "pl-1" : "pl-3.5")}>
+      <div className="flex min-w-0 items-center gap-1">
+        {back ? (
+          <button type="button" data-act={back} aria-label="Back" className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground">
+            <ChevronLeft aria-hidden className="size-5" />
+          </button>
+        ) : null}
+        <h2 className="truncate text-[1.0625rem] font-medium">{title}</h2>
+      </div>
+      <div className="flex items-center gap-0.5">
+        {!back && quote ? (
+          <span className="flex h-8 items-center gap-2 rounded-full px-3 text-xs text-muted-foreground">
+            <span className={cn("relative size-2 rounded-full", STATUS_DOT[health])}>
+              {health === "up" ? <span className="absolute inset-0 animate-ping rounded-full bg-success-ink opacity-40 motion-reduce:hidden" /> : null}
+            </span>
+            {STATUS_WORD[health]}
+          </span>
+        ) : null}
+        {me ? (
+          <span className="flex h-8 items-center gap-1.5 rounded-full bg-secondary pl-1.5 pr-1 font-mono text-xs">
+            {me.icon ? <img src={me.icon} alt="" className="size-5 rounded-md" /> : null}
+            {shortAddress(me.address)}
+            <button type="button" data-act="disconnect" aria-label="Disconnect the wallet" title="Disconnect" className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground">
+              <X aria-hidden className="size-3.5" />
+            </button>
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Note({ tone = "info", children }: { tone?: "info" | "warn" | "error"; children: ReactNode }) {
+  return (
+    <p
+      role={tone === "error" ? "alert" : "status"}
+      className={cn(
+        "flex items-start gap-2 rounded-[18px] px-4 py-3 text-sm",
+        tone === "error" ? "bg-danger-surface text-destructive" : tone === "warn" ? "bg-warning text-warning-foreground" : "bg-card text-muted-foreground ring-1 ring-border",
+      )}
+    >
+      {tone !== "info" ? <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> : null}
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** One action under the card, as the bridge's own: the label, whether it can be pressed, and a line under the card. */
+type Action = { label: string; act: string; disabled?: boolean; secondary?: { label: string; act: string }; note?: { tone: "info" | "warn" | "error"; text: string } };
+
+function mainAction(best: Route | null, block: Condition | null): Action {
+  if (!from || !to) return { label: "Pick a token", act: "pick-from" };
+  const priced = Boolean(best && !block && !quoting && samePriced());
+  const pricing = quoting || !samePriced();
+  const away = elsewhere(best);
+  if (!tools()) return { label: "Open in Todoku Bridge", act: "open-link" };
+  if (away) return { label: "Finish in Todoku Bridge", act: "open-link", note: { tone: "info", text: away } };
+  const chain = chainName(from.chainId);
+  if (scansIn(from.chainId) && !out()) {
+    return me
+      ? { label: pricing ? "Pricing…" : `Send from any ${chain} wallet`, act: "deposit", disabled: !priced, note: { tone: "info", text: `Scan with your ${chain} wallet or send from an exchange. The QIE lands at ${shortAddress(me.address)}, which signs one release.` } }
+      : { label: "Connect an EVM wallet", act: "connect", disabled: !best || Boolean(block), note: { tone: "info", text: `You’ll send the ${from.symbol} by scanning from any ${chain} wallet or exchange. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.` } };
+  }
+  if (isTon(from.chainId) && !out()) {
+    if (!ton) return { label: "Connect a TON wallet", act: "ton-connect", disabled: !best || Boolean(block), note: { tone: "info", text: `Tonkeeper, Telegram Wallet or MyTonWallet sends the ${from.symbol}.${me ? ` The QIE lands at ${shortAddress(me.address)}.` : " Then an EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE."}` } };
+    if (!me) return { label: "Connect an EVM wallet", act: "connect", disabled: !best || Boolean(block), note: { tone: "info", text: "It receives WQIE on BNB Chain and signs one release to get QIE." } };
+    const tonPriced = pricedTon === ton.raw;
+    return { label: pricing || !tonPriced ? "Pricing…" : "Review", act: "review", disabled: !priced || !tonPriced };
+  }
+  if (!me) return { label: "Connect wallet", act: "connect", disabled: !best || Boolean(block) };
+  const canDeposit = Boolean(best && !out() && isEvm(from.chainId) && to.chainId === QIE.id && to.symbol === "QIE");
+  return { label: pricing ? "Pricing…" : "Review", act: "review", disabled: !priced, ...(canDeposit ? { secondary: { label: `Send ${from.symbol} from an exchange instead`, act: "deposit" } } : {}) };
+}
+
+function MainView() {
+  if (!from || !to) return null;
   const best = chosen();
   const block = blocking(best);
-  const away = elsewhere(best);
-  const routes = quote?.routes ?? [];
-  const shown = allRoutes ? routes : routes.slice(0, 3);
-  const getText = best ? num(best.qieOut, best.to.decimals) : quoting ? "…" : "0";
+  const routes = (quote?.routes ?? []).map((r) => reviveRoute(r as unknown as EngineRoute));
+  const unavailable = (quote?.unavailable ?? []) as unknown as UnavailableRoute[];
+  const engineBest = best ? reviveRoute(best as unknown as EngineRoute) : null;
+  const out_ = engineBest ? outOf(engineBest) : 0;
+  const fromChain = chainInfo(from.chainId);
+  const toChain = chainInfo(to.chainId);
+  const amountNow = Number(amountText) || 0;
+  const usdEach = best?.usdIn && Number(formatUnits(BigInt(amountRaw || "0"), from.decimals)) > 0 ? best.usdIn / Number(formatUnits(BigInt(amountRaw), from.decimals)) : null;
   const warn = best?.conditions.filter((c) => !c.blocks) ?? [];
-  const send = `<div class="panel"><span class="label">You send</span>
-    <div class="row"><input class="amount" id="amount" inputmode="decimal" autocomplete="off" aria-label="Amount to send" value="${esc(amountText)}" placeholder="0">
-    <button class="pill" data-act="pick-from">${tokIcon(from)}${esc(from.symbol)}${CHEV}</button></div>
-    <div class="sub"><span>${best?.usdIn ? usd(best.usdIn) : ""}</span><span>on ${esc(chainName(from.chainId))}</span></div></div>`;
-  const get = `<div class="panel"><span class="label">You get</span>
-    <div class="row"><div class="amount out" aria-live="polite">${getText}</div>
-    <button class="pill" data-act="pick-to">${tokIcon(to)}${esc(to.symbol)}${CHEV}</button></div>
-    <div class="sub"><span>${best?.usdOut ? usd(best.usdOut) : ""}</span><span>${best ? `at least ${num(best.qieOutMin, best.to.decimals)}` : `on ${esc(chainName(to.chainId))}`}</span></div></div>`;
-  const list = routes.length
-    ? `<div class="routes"><h4><span>Routes</span><span>${routes.length}</span></h4>${shown.map((r) => routeRow(r, r.id === best?.id)).join("")}${routes.length > 3 ? `<button class="more" data-act="more">${allRoutes ? "Fewer routes" : `${routes.length - 3} more route${routes.length - 3 === 1 ? "" : "s"}`}</button>` : ""}</div>`
-    : "";
-  const off = (quote?.unavailable ?? []).map((u) => `<div class="off"><b>${esc(u.label)}</b> · ${esc(u.copy)}</div>`).join("");
-  const notes = [...(quote?.notices ?? []), ...warn.map((c) => c.copy)].map((n) => `<div class="notice">${esc(n)}</div>`).join("");
-  const blockHtml = block ? `<div class="notice">${esc(block.copy)}${block.fix?.amount ? `<br><button class="fix" data-act="fix" data-amount="${esc(block.fix.amount)}">${esc(block.fix.label)}</button>` : ""}</div>` : "";
-  let actions: string;
-  if (!tools()) actions = `<button class="primary" data-act="open-link">${OPEN}Open in Todoku Bridge</button>`;
-  else if (away) actions = `<p class="hint">${esc(away)}</p><button class="primary" data-act="open-link">${OPEN}Finish in Todoku Bridge</button>`;
-  else if (scansIn(from.chainId) && !out()) {
-    // Solana and Tron: the money comes from any wallet or exchange by scanning; the release on BNB Chain is still
-    // signed in the person's own EVM wallet, where the QIE lands.
-    const chain = esc(chainName(from.chainId));
-    actions = me
-      ? `<button class="primary" data-act="deposit" ${best && !block && !quoting && samePriced() ? "" : "disabled"}>${quoting || !samePriced() ? "Pricing…" : `Send from any ${chain} wallet`}</button><p class="hint">Scan with your ${chain} wallet or send from an exchange. The QIE lands at ${esc(short(me.address))}, which signs one release.</p>`
-      : `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">You’ll send the ${esc(from.symbol)} by scanning from any ${chain} wallet or exchange. An EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE.</p>`;
-  } else if (isTon(from.chainId) && !out()) {
-    // TON: a TON wallet sends it (TON Connect), and the EVM wallet receives it and signs the one release.
-    // The wallet it comes from first (TON), then the EVM wallet it lands in, which signs the one release.
-    if (!ton) actions = `<button class="primary" data-act="ton-connect" ${best && !block ? "" : "disabled"}>Connect a TON wallet</button><p class="hint">Tonkeeper, Telegram Wallet or MyTonWallet sends the ${esc(from.symbol)}.${me ? ` The QIE lands at ${esc(short(me.address))}.` : " Then an EVM wallet (MetaMask, Trust…) receives it and signs one release to get QIE."}</p>`;
-    else if (!me) actions = `<div class="who-ton">TON: ${esc(ton.name)}<button class="x" data-act="ton-disconnect" aria-label="Disconnect the TON wallet" title="Disconnect">${CROSS}</button></div><button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect an EVM wallet</button><p class="hint">It receives WQIE on BNB Chain and signs one release to get QIE.</p>`;
-    else actions = `<div class="who-ton">TON: ${esc(ton.name)}<button class="x" data-act="ton-disconnect" aria-label="Disconnect the TON wallet" title="Disconnect">${CROSS}</button></div><button class="primary" data-act="review" ${best && !block && !quoting && samePriced() && pricedTon === ton.raw ? "" : "disabled"}>${quoting || !samePriced() || pricedTon !== ton.raw ? "Pricing…" : "Review"}</button>`;
-  } else if (!me) actions = `<button class="primary" data-act="connect" ${best && !block ? "" : "disabled"}>Connect wallet</button>`;
-  else {
-    const canDeposit = Boolean(best && !out() && isEvm(from.chainId) && to.chainId === QIE.id && to.symbol === "QIE");
-    actions = `<button class="primary" data-act="review" ${best && !block && !quoting && samePriced() ? "" : "disabled"}>${quoting || !samePriced() ? "Pricing…" : "Review"}</button>${canDeposit ? '<button class="ghost" data-act="deposit">Send from an exchange instead</button>' : ""}`;
-  }
-  return `<section class="panels">${send}<button class="flip" data-act="flip" aria-label="Swap directions">${FLIP}</button>${get}</section>
-    ${quoting && !routes.length ? '<div class="skeleton"><div style="height:56px"></div></div>' : list}${off}${notes}${blockHtml}
-    <p class="error" role="alert">${esc(quoteError)}</p>${actions}`;
+  const notes = [...(quote?.notices ?? []), ...warn.map((c) => c.copy)];
+  const action = mainAction(best, block);
+  const stale = quoting && Boolean(best);
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <Shell>
+        <Head />
+        <div className="rounded-[1.6rem] bg-secondary/70 p-4 transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--ring)]">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="pay-amount" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+              You send
+            </label>
+          </div>
+          <div className="mt-2 flex items-center gap-3">
+            {usdMode ? <span className="-mr-2 font-display text-[2.6rem] font-semibold tracking-[-0.04em] text-muted-foreground">$</span> : null}
+            <input
+              id="pay-amount"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="0"
+              value={usdMode ? usdText : amountText}
+              onChange={(e) => typeAmount(e.target.value, usdEach)}
+              className="w-full min-w-0 bg-transparent font-display text-[2.6rem] font-semibold tracking-[-0.04em] outline-none placeholder:text-muted-foreground/50"
+            />
+            <TokenButton token={tokenOf(from)} onPick={() => void openPicker("from")} />
+          </div>
+          <div className="mt-1 flex min-h-6 items-center justify-between gap-3 text-sm text-muted-foreground">
+            {usdEach ? (
+              <button
+                type="button"
+                onClick={() => toggleUnit(usdEach)}
+                aria-label={usdMode ? `Enter the amount in ${from.symbol}` : "Enter the amount in dollars"}
+                className="group -ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-full px-1.5 font-mono text-sm transition-colors hover:bg-card hover:text-foreground"
+              >
+                {usdMode ? `${amountNow ? formatAmount(amountNow) : "0"} ${from.symbol}` : formatUsd(amountNow * usdEach) || "$0.00"}
+                <ArrowDownUp aria-hidden className="size-3.5 transition-transform group-active:rotate-180" />
+              </button>
+            ) : (
+              <span />
+            )}
+            <span className="truncate">{fromChain ? `on ${fromChain.name}` : ""}</span>
+          </div>
+        </div>
+
+        <div className="relative z-10 -my-[1.15rem] flex justify-center">
+          <button
+            type="button"
+            data-act="flip"
+            aria-label="Swap direction"
+            className="group flex size-11 items-center justify-center rounded-2xl border-[5px] border-card bg-secondary text-foreground transition-[background-color,transform] hover:bg-border active:scale-90"
+          >
+            <motion.span aria-hidden className="flex" animate={{ rotate: turns * 180 }} transition={{ type: "spring", stiffness: 320, damping: 20 }}>
+              <ArrowUpDown className="size-5 transition-transform duration-300 group-hover:rotate-180" />
+            </motion.span>
+          </button>
+        </div>
+
+        <div className="rounded-[1.6rem] bg-secondary/70 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">You get</span>
+          </div>
+          <div className="mt-2 flex items-center gap-3">
+            <div className={cn("min-w-0 flex-1 transition-opacity", stale && "opacity-55")} aria-live="polite">
+              {engineBest ? (
+                <NumberFlow value={out_} format={{ maximumFractionDigits: out_ < 1 ? 6 : 4, minimumFractionDigits: 0 }} className="block truncate font-display text-[2.6rem] font-semibold leading-[1.2] tracking-[-0.04em]" />
+              ) : quoting ? (
+                <Skeleton className="my-2 h-10 w-40 rounded-xl" />
+              ) : (
+                <span className="block font-display text-[2.6rem] font-semibold leading-[1.2] tracking-[-0.04em] text-muted-foreground/50">0</span>
+              )}
+            </div>
+            <TokenButton token={tokenOf(to)} onPick={() => void openPicker("to")} />
+          </div>
+          <div className="mt-1 flex min-h-6 items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span className="font-mono text-sm">{best?.usdOut ? formatUsd(best.usdOut) : ""}</span>
+            <span className="truncate">{to.chainId === QIE.id && to.symbol === "QIE" ? "on QIE · pays gas there" : `on ${toChain?.name ?? chainName(to.chainId)}`}</span>
+          </div>
+        </div>
+
+        {notes.map((n) => (
+          <div key={n} role="status" className="mx-1 mt-3 flex items-start gap-2.5 rounded-[18px] bg-butter/70 px-3.5 py-3 text-sm text-foreground">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 flex-1">{n}</span>
+          </div>
+        ))}
+        {block ? (
+          <div role="status" className="mx-1 mt-3 flex items-start gap-2.5 rounded-[18px] bg-butter/70 px-3.5 py-3 text-sm text-foreground">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 flex-1">{block.copy}</span>
+            {block.fix?.amount ? (
+              <button type="button" data-act="fix" data-amount={block.fix.amount} className="-my-1 h-8 shrink-0 rounded-full bg-card px-3 text-xs font-semibold ring-1 ring-border hover:bg-secondary">
+                {block.fix.label}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="px-1 pt-3">
+          <RouteList
+            routes={routes}
+            unavailable={unavailable}
+            selectedId={best?.id}
+            onSelect={(id) => {
+              routeId = id;
+              render();
+            }}
+            look={{ amountOf: outOf, symbol: to.symbol, extraSignatures: 0 }}
+            fromSymbol={from.symbol}
+            onUseAmount={(amount) => {
+              amountText = amount;
+              usdMode = false;
+              void requote();
+            }}
+            asking={quoting && !routes.length}
+            askingLabel={out() ? "Asking QIE's bridge and Relay…" : "Asking Relay and QIE's bridge…"}
+            updating={stale}
+          />
+          {action.secondary ? (
+            <button type="button" data-act={action.secondary.act} className="mt-2 w-full px-2 text-left text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+              {action.secondary.label}
+            </button>
+          ) : null}
+        </div>
+
+        {isTon(from.chainId) && ton ? (
+          <div className="mx-1 mt-3 flex items-center justify-between gap-2 rounded-[18px] bg-secondary/60 px-3.5 py-2.5 text-sm">
+            <span className="truncate">
+              <span className="text-muted-foreground">Sends from</span> {ton.name}
+            </span>
+            <button type="button" data-act="ton-disconnect" aria-label="Disconnect the TON wallet" className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground">
+              <X aria-hidden className="size-4" />
+            </button>
+          </div>
+        ) : null}
+
+        <div className="p-1 pt-3">
+          <Button data-act={action.act} className="h-14 w-full rounded-[1.4rem] text-base" disabled={action.disabled}>
+            <span className="truncate">{action.label}</span>
+          </Button>
+        </div>
+      </Shell>
+      {quoteError ? <Note tone="error">{quoteError}</Note> : action.note ? <Note tone={action.note.tone}>{action.note.text}</Note> : null}
+    </div>
+  );
 }
 
-function pickView(): string {
+function PickView() {
   const qieSide = (picking === "to") !== out();
-  const title = picking === "from" ? "What you send" : "What lands";
-  const chips = qieSide
-    ? ""
-    : `<div class="chains" role="toolbar" aria-label="Chain"><button data-act="chain" data-id="" aria-pressed="${pickChain === null}">All</button>${PICK_ORDER.map((k) => config.chains.find((c) => c.key === k))
-        .filter((c): c is Chain => Boolean(c))
-        .map((c) => `<button data-act="chain" data-id="${c.id}" aria-pressed="${pickChain === c.id}"><img src="${esc(asset(c.logo))}" alt="">${esc(c.name)}</button>`)
-        .join("")}</div>`;
   const list = pickList();
   const current = picking === "from" ? from : to;
-  const rows = tokens
-    ? list.length
-      ? list
-          .map((t, i) => {
-            const on = current && current.chainId === t.chainId && current.address.toLowerCase() === t.address.toLowerCase();
-            return `<button class="item" data-act="pick" data-i="${i}" aria-pressed="${Boolean(on)}">${tokIcon(t)}<span class="grow"><b>${esc(t.symbol)}${on ? `<span class="tick">${CHECK}</span>` : ""}</b><span>${esc(t.name || t.symbol)} · ${esc(chainName(t.chainId))}</span></span></button>`;
-          })
-          .join("")
-      : '<p class="hint">Nothing by that name. Try a token address.</p>'
-    : '<div class="skeleton"><div></div><div></div><div></div></div>';
-  return `<div class="sheet">${sheetHead(title, "back-main")}${qieSide ? '<p class="hint">On QIE the bridge takes and delivers these.</p>' : `<input class="search" id="search" placeholder="Search a token or paste an address" autocomplete="off" value="${esc(pickQuery)}">${chips}`}<div class="list">${rows}</div></div>`;
+  const chains = PICK_ORDER.map((k) => config.chains.find((c) => c.key === k)).filter((c): c is Chain => Boolean(c));
+  return (
+    <Shell>
+      <Head title={picking === "to" ? "Select what you get" : "Select a token"} back="back-main" />
+      <div className="flex flex-col gap-3 p-2">
+        {qieSide ? (
+          <p className="px-2 text-sm text-muted-foreground">On QIE the bridge takes and delivers these.</p>
+        ) : (
+          <>
+            <label className="relative block min-w-0">
+              <span className="sr-only">Search tokens</span>
+              <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input autoFocus value={pickQuery} onChange={(e) => typeSearch(e.target.value)} placeholder="Search tokens or paste an address" className="h-12 rounded-full pl-10" />
+            </label>
+            <div role="toolbar" aria-label="Network" className="flex flex-wrap gap-1.5">
+              <button type="button" data-act="chain" data-id="" aria-pressed={pickChain === null} className={cn("inline-flex h-9 items-center rounded-full px-3 text-sm font-medium", pickChain === null ? "bg-foreground text-background" : "bg-secondary hover:bg-border")}>
+                All
+              </button>
+              {chains.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-act="chain"
+                  data-id={c.id}
+                  aria-pressed={pickChain === c.id}
+                  className={cn("inline-flex h-9 items-center gap-1.5 rounded-full pl-1.5 pr-3 text-sm font-medium", pickChain === c.id ? "bg-foreground text-background" : "bg-secondary hover:bg-border")}
+                >
+                  <img src={assetUrl(chainInfo(c.id)?.logo ?? c.logo)} alt="" className="size-6 rounded-md" />
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="-mx-1 max-h-[26rem] overflow-y-auto px-1">
+          {!tokens ? (
+            <div className="flex flex-col gap-2">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16 w-full rounded-2xl" />
+              ))}
+            </div>
+          ) : list.length ? (
+            list.map((t) => (
+              <TokenRow
+                key={`${t.chainId}:${t.address}`}
+                token={tokenOf(t)}
+                selected={Boolean(current && current.chainId === t.chainId && current.address.toLowerCase() === t.address.toLowerCase())}
+                onClick={() => pick(t)}
+              />
+            ))
+          ) : (
+            <p className="px-2 py-6 text-center text-sm text-muted-foreground">Nothing by that name. Try a token address.</p>
+          )}
+        </div>
+      </div>
+    </Shell>
+  );
 }
 
-function connectView(): string {
-  const logos = WALLETS.map((w) => `<img src="${esc(config.origin)}/wallets/${w}.svg" alt="">`).join("");
-  const code = wcUri
-    ? qr(wcUri, "Scan to connect your wallet")
-    : connectError
-      ? `<button class="ghost" data-act="connect" style="width:auto">New code</button>`
-      : '<div class="qr" style="display:grid;place-items:center"><span class="spin" style="color:#161617"></span></div>';
-  return `<div class="sheet">${sheetHead("Connect your wallet", "back-main", "Scan with MetaMask, Trust, Rainbow or any WalletConnect wallet. You approve every step in it.")}
-    <div class="qrbox"><span class="wallets">${logos}</span>${code}
-    <button class="ghost" data-act="copy-uri" ${wcUri ? "" : "disabled"} style="width:auto;min-height:38px">${COPY}${copied === "uri" ? "Copied" : "Copy link"}</button></div>
-    <div class="watch">${connectError ? `<span class="error">${esc(connectError)}</span>` : '<span class="ping" aria-hidden="true"></span>Waiting for your wallet'}</div></div>`;
+function Waiting({ error, label }: { error: string; label: string }) {
+  return error ? (
+    <p className="text-center text-sm text-destructive" role="alert">
+      {error}
+    </p>
+  ) : (
+    <p className="flex items-center justify-center gap-2 text-center font-mono text-xs text-muted-foreground">
+      <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-live" />
+      {label}
+    </p>
+  );
 }
 
-/** TON Connect: a QR per wallet app (a phone camera opens Tonkeeper's or Telegram's link; any wallet's scanner reads tc://). */
-function tonView(): string {
-  const tab = (id: TonApp, label: string) => `<button class="chip${tonApp === id ? " on" : ""}" data-act="ton-app" data-app="${id}" aria-pressed="${tonApp === id}">${label}</button>`;
-  const code = tonLink
-    ? qr(tonLink, "Scan to connect your TON wallet")
-    : tonError
-      ? `<button class="ghost" data-act="ton-connect" style="width:auto">New code</button>`
-      : '<div class="qr" style="display:grid;place-items:center"><span class="spin" style="color:#161617"></span></div>';
-  const how = tonApp === "any" ? "Open your TON wallet’s own scanner (MyTonWallet, Tonhub…) and scan." : "Scan with your phone’s camera: it opens the wallet. Approve the connection there.";
-  return `<div class="sheet">${sheetHead("Connect your TON wallet", "back-main", how)}
-    <div class="qrbox"><span class="chips">${tab("tonkeeper", "Tonkeeper")}${tab("telegram", "Telegram Wallet")}${tab("any", "Other")}</span>${code}
-    <button class="ghost" data-act="copy-ton" ${tonLink ? "" : "disabled"} style="width:auto;min-height:38px">${COPY}${copied === "ton" ? "Copied" : "Copy link"}</button></div>
-    <div class="watch">${tonError ? `<span class="error">${esc(tonError)}</span>` : '<span class="ping" aria-hidden="true"></span>Waiting for your TON wallet'}</div></div>`;
+function CopyButton({ act, what, label, disabled }: { act: string; what: string; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" data-act={act} disabled={disabled} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-card px-3 text-sm font-semibold ring-1 ring-border hover:bg-secondary disabled:opacity-50">
+      {copied === what ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+      {copied === what ? "Copied" : label}
+    </button>
+  );
+}
+
+function ConnectView() {
+  return (
+    <Shell>
+      <Head title="Connect your wallet" back="back-main" />
+      <div className="flex flex-col items-center gap-4 p-3">
+        <p className="text-center text-sm text-muted-foreground">Scan with MetaMask, Trust, Rainbow or any WalletConnect wallet on your phone. You approve every step in it.</p>
+        <span className="flex items-center gap-1.5">
+          {WALLETS.map((w) => (
+            <img key={w} src={`${config.origin}/wallets/${w}.svg`} alt="" className="size-7 rounded-lg" />
+          ))}
+        </span>
+        {wcUri ? (
+          <Qr value={wcUri} label="Scan to connect your wallet" />
+        ) : connectError ? (
+          <Button variant="secondary" data-act="connect" className="h-12 rounded-full px-5">
+            New code
+          </Button>
+        ) : (
+          <Skeleton className="size-44 rounded-2xl" />
+        )}
+        <CopyButton act="copy-uri" what="uri" label="Copy link" disabled={!wcUri} />
+        <Waiting error={connectError} label="Waiting for your wallet" />
+      </div>
+    </Shell>
+  );
+}
+
+function TonView() {
+  const tab = (id: TonApp, label: string) => (
+    <button key={id} type="button" data-act="ton-app" data-app={id} aria-pressed={tonApp === id} className={cn("inline-flex h-9 items-center rounded-full px-3 text-sm font-medium", tonApp === id ? "bg-foreground text-background" : "bg-secondary hover:bg-border")}>
+      {label}
+    </button>
+  );
+  return (
+    <Shell>
+      <Head title="Connect your TON wallet" back="back-main" />
+      <div className="flex flex-col items-center gap-4 p-3">
+        <p className="text-center text-sm text-muted-foreground">
+          {tonApp === "any" ? "Open your TON wallet’s own scanner (MyTonWallet, Tonhub…) and scan." : "Scan with your phone’s camera: it opens the wallet. Approve the connection there."}
+        </p>
+        <span className="flex flex-wrap justify-center gap-1.5">{[tab("tonkeeper", "Tonkeeper"), tab("telegram", "Telegram Wallet"), tab("any", "Other")]}</span>
+        {tonLink ? (
+          <Qr value={tonLink} label="Scan to connect your TON wallet" />
+        ) : tonError ? (
+          <Button variant="secondary" data-act="ton-connect" className="h-12 rounded-full px-5">
+            New code
+          </Button>
+        ) : (
+          <Skeleton className="size-44 rounded-2xl" />
+        )}
+        <CopyButton act="copy-ton" what="ton" label="Copy link" disabled={!tonLink} />
+        <Waiting error={tonError} label="Waiting for your TON wallet" />
+      </div>
+    </Shell>
+  );
+}
+
+function ReviewView() {
+  const best = chosen();
+  if (!best || !from || !to || !me) return <MainView />;
+  const r = reviveRoute(best as unknown as EngineRoute);
+  const plan = r.kind === "plan";
+  const feesUsd = r.costs.reduce((s, c) => s + c.usd, 0);
+  const lane = LANE[r.lane];
+  const viaName = chainInfo(r.viaChainId)?.name ?? lane.name;
+  const tonSource = isTon(from.chainId);
+  const sourceSigs = tonSource ? r.steps.filter((st) => st.chainId === from!.chainId).length || 1 : 0;
+  return (
+    <Shell>
+      <Head title="Review" back="back-main" />
+      <div className="flex flex-col gap-4 p-2">
+        <div className="flex flex-col gap-3 rounded-[22px] bg-secondary/60 p-4">
+          <Amount label="You send" value={formatAmount(Number(formatUnits(BigInt(amountRaw), from.decimals)))} symbol={from.symbol} logo={from.logo} chainId={from.chainId} />
+          <Amount
+            label="You get"
+            value={formatAmount(outOf(r))}
+            symbol={plan ? to.symbol : "QIE"}
+            logo={plan ? to.logo : QIE_LOGO}
+            chainId={plan ? to.chainId : QIE.id}
+            sub={plan ? `${to.name} on ${chainName(to.chainId)}` : "Native QIE on QIE · pays gas there"}
+          />
+        </div>
+        <div className="divide-y divide-border px-1">
+          <Row label="Route">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <RouteLegs route={r} size={20} /> via {viaName} · {routeDuration(r.etaSeconds)}
+            </span>
+          </Row>
+          <Row label="Signatures">{tonSource ? `${sourceSigs} in ${ton?.name ?? "your TON wallet"} · ${r.signatures - sourceSigs} in ${me.name}` : `${r.signatures} in ${me.name}`}</Row>
+          {r.gas.map((g) => (
+            <Row key={g.chainId} label={`Gas on ${chainName(g.chainId)}`}>
+              <span className={g.how === "gasless" || g.how === "cover" ? "font-medium text-foreground" : undefined}>{gasWords(g)}</span>
+            </Row>
+          ))}
+          <Row label="At least">
+            {formatAmount(Number(formatUnits(r.qieOutMin, plan ? to.decimals : 18)))} {plan ? to.symbol : "QIE"} · Auto slippage
+          </Row>
+          <Row label="Fees">{formatUsd(feesUsd) || "$0"}</Row>
+          <Row label="To">
+            {shortAddress(me.address)} on {chainName(plan ? to.chainId : QIE.id)}
+          </Row>
+          <Row label="If it stops">
+            <span className="block max-w-64 text-muted-foreground">{ifItStops(r, tokenOf(from))}</span>
+          </Row>
+        </div>
+        {quoteError ? <Note tone="error">{quoteError}</Note> : null}
+        <Button data-act="sign" className="h-14 rounded-[22px] text-base" disabled={quoting || Boolean(blocking(best)) || !samePriced()}>
+          {quoting ? "Checking the price…" : "Start"}
+        </Button>
+      </div>
+    </Shell>
+  );
+}
+
+function DepositView() {
+  if (!from) return null;
+  const amount = formatUnits(BigInt(amountRaw), from.decimals);
+  const chain = chainInfo(from.chainId);
+  const asksRefund = !deposit && scansIn(from.chainId) && !runError.startsWith("Deposit addresses") && (!looksLike(from.chainId, refundOn.trim()) || Boolean(runError));
+  return (
+    <Shell>
+      <Head title="Send from an exchange or another wallet" back="back-main" />
+      <div className="flex flex-col gap-4 p-2">
+        <div className="flex items-center gap-3 rounded-[22px] bg-secondary/60 p-4">
+          <TokenLogo logo={from.logo} symbol={from.symbol} chain={chain} size={34} />
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-xl font-semibold tracking-[-0.03em]">
+              {amount} {from.symbol}
+            </p>
+            <p className="text-sm text-muted-foreground">on {chain?.name ?? chainName(from.chainId)}, from any wallet or exchange</p>
+          </div>
+          <CopyButton act="copy-amount" what="amount" label="Amount" />
+        </div>
+
+        {asksRefund ? (
+          <>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Your {chainName(from.chainId)} address, in case it comes back
+              <Input value={refundOn} onChange={(e) => typeRefund(e.target.value)} autoComplete="off" spellCheck={false} placeholder={chain?.kind === "svm" ? "Solana address" : "T…"} className="h-12 rounded-2xl font-mono" />
+            </label>
+            <p className="px-1 text-sm text-muted-foreground">If Relay can’t fill it, your {from.symbol} goes back there, not to an exchange that may not credit it.</p>
+            {runError ? <Note tone="error">{runError}</Note> : null}
+            <Button data-act="deposit-go" className="h-14 rounded-[22px] text-base">
+              Get the deposit address
+            </Button>
+          </>
+        ) : runError && !deposit ? (
+          <Note tone="error">{runError}</Note>
+        ) : (
+          <>
+            <div className="flex items-center gap-4">
+              {deposit ? <Qr value={depositQr(deposit.address)} label="QR code of the deposit address" /> : <Skeleton className="size-44 shrink-0 rounded-2xl" />}
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Deposit address</span>
+                {deposit ? <span className="break-all font-mono text-sm">{deposit.address}</span> : <Skeleton className="h-10 w-full rounded-lg" />}
+                <CopyButton act="copy-address" what="address" label="Copy address" disabled={!deposit} />
+              </div>
+            </div>
+            <p className="flex items-start gap-2 rounded-[18px] bg-warning px-4 py-3 text-sm text-warning-foreground">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              Only {from.symbol} on {chain?.name ?? chainName(from.chainId)}. Another network or token can be lost.
+            </p>
+            {deposit ? (
+              <p className="px-1 text-sm text-muted-foreground">
+                About {formatAmount(Number(formatUnits(BigInt(run?.quotedQie ?? deposit.wqieOut), 18)))} QIE lands at {me ? shortAddress(me.address) : "your wallet"} on BNB Chain as WQIE, and you sign the release there to get QIE.
+              </p>
+            ) : null}
+            {deposit ? <Waiting error={runError} label={`Watching for your ${from.symbol}`} /> : null}
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function RunView() {
+  const t = transfer;
+  const app_ = appSteps();
+  const done = app_.filter((s) => s.state === "done" || s.state === "skipped").length;
+  const fromSym = t?.from.symbol ?? run?.from.symbol ?? "";
+  const fromChainId = t?.from.chainId ?? run?.from.chainId ?? QIE.id;
+  const fromAmount = t ? num(t.from.amount, t.from.decimals) : run ? num(run.amount, run.from.decimals) : "";
+  const fromLogo = run?.from.logo ?? (from && from.symbol === fromSym ? from.logo : undefined);
+  const outSym = t?.kind === "plan" && t.to ? t.to.symbol : "QIE";
+  const outDec = t?.kind === "plan" && t.to ? t.to.decimals : 18;
+  const got = landed !== null ? num(landed, 18) : t ? num(t.quotedQie, outDec) : run ? num(run.quotedQie, 18) : "";
+  const where = whereItStands(app_, (phase === "waiting" ? "running" : phase) as AppPhase, Boolean(t));
+  const title = phase === "done" ? `${outSym} arrived` : phase === "refunded" ? "Refunded" : phase === "failed" ? "Stopped" : phase === "waiting" ? "Waiting for your release" : "Bridging to QIE";
+  return (
+    <Shell>
+      <div className="flex flex-col gap-4 p-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.04em]">{title}</h2>
+          <span className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 font-mono text-xs", phase === "done" ? "bg-mint text-success-ink" : phase === "failed" ? "bg-warning text-warning-foreground" : phase === "refunded" ? "bg-sky" : "bg-secondary")}>
+            {phase === "running" ? <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-live" /> : null}
+            {phase === "done" ? <Check aria-hidden className="size-3" /> : null}
+            {done}/{app_.length}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-[18px] bg-secondary/60 px-3 py-2.5">
+          <TokenLogo logo={fromLogo} symbol={fromSym} chain={chainInfo(fromChainId)} size={28} />
+          <span className="truncate font-display text-lg font-semibold tracking-[-0.03em] tabular-nums">
+            {fromAmount} <span className="text-muted-foreground">{fromSym}</span>
+          </span>
+          <ArrowRight aria-hidden className="mx-1 size-4 shrink-0 text-muted-foreground" />
+          <TokenLogo logo={QIE_LOGO} symbol={outSym} chain={chainInfo(QIE.id)} size={28} />
+          <span className="truncate font-display text-lg font-semibold tracking-[-0.03em] tabular-nums">
+            {phase === "done" ? "" : "≈ "}
+            {got} <span className="text-muted-foreground">{outSym}</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
+          <span className="text-muted-foreground">{where.line}</span>
+          {phase === "running" ? (
+            <span className={cn("inline-flex items-center gap-1 font-medium", where.safeToClose ? "text-success-ink" : "text-foreground")}>
+              {where.safeToClose ? <ShieldCheck aria-hidden className="size-4" /> : null}
+              {where.safeToClose ? "Safe to close this chat" : "Keep this chat open"}
+            </span>
+          ) : null}
+        </div>
+
+        <StepList steps={app_} walletName={me?.name ?? "your wallet"} walletIcon={me?.icon ?? undefined} />
+
+        {phase === "failed" ? (
+          <>
+            {runError ? <Note tone="error">{runError}</Note> : null}
+            <div className="grid grid-cols-2 gap-2">
+              <Button data-act="retry" className="h-14 rounded-[22px] text-base">
+                Try again
+              </Button>
+              <Button data-act="again" variant="secondary" className="h-14 rounded-[22px] text-base">
+                Start over
+              </Button>
+            </div>
+          </>
+        ) : null}
+        {phase === "waiting" && t?.kind === "lane" ? (
+          <>
+            <Button data-act="release" className="h-14 rounded-[22px] text-base">
+              {me ? "Release your QIE" : "Connect wallet to release"}
+            </Button>
+            <p className="px-1 text-sm text-muted-foreground">Only the wallet that sent it ({shortAddress(t.user)}) can release it.</p>
+          </>
+        ) : null}
+        {phase === "done" ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button data-act="todoku" className="h-14 rounded-[22px] text-base">
+              Pay a bill
+            </Button>
+            <Button data-act="again" variant="secondary" className="h-14 rounded-[22px] text-base">
+              Bridge again
+            </Button>
+          </div>
+        ) : null}
+        {phase === "refunded" ? (
+          <Button data-act="again" variant="secondary" className="h-14 rounded-[22px] text-base">
+            Start over
+          </Button>
+        ) : null}
+        {t?.kind === "plan" && phase !== "done" ? (
+          <Button data-act="page" variant="secondary" className="h-14 rounded-[22px] text-base">
+            Continue on Todoku Bridge
+          </Button>
+        ) : null}
+
+        {page ? (
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
+            <button type="button" data-act="page" className="truncate underline-offset-2 hover:text-foreground hover:underline">
+              /t/{t?.id ?? run?.id}
+            </button>
+            <CopyButton act="copy-page" what="page" label="Copy link" />
+          </div>
+        ) : null}
+      </div>
+    </Shell>
+  );
+}
+
+function LoadingView() {
+  return (
+    <Shell>
+      <Head />
+      <div className="flex flex-col gap-2 p-0">
+        <Skeleton className="h-[8.5rem] w-full rounded-[1.6rem]" />
+        <Skeleton className="h-[8.5rem] w-full rounded-[1.6rem]" />
+        <Skeleton className="mt-2 h-16 w-full rounded-[20px]" />
+        <Skeleton className="mt-1 h-14 w-full rounded-[1.4rem]" />
+      </div>
+    </Shell>
+  );
+}
+
+function CardView() {
+  if (failure) {
+    return (
+      <div className="flex w-full flex-col gap-2">
+        <Shell>
+          <Head />
+          <div className="p-2">
+            <Note tone="error">{failure}</Note>
+          </div>
+        </Shell>
+      </div>
+    );
+  }
+  if (view === "loading") return <LoadingView />;
+  if (view === "pick") return <PickView />;
+  if (view === "connect") return <ConnectView />;
+  if (view === "ton") return <TonView />;
+  if (view === "review") return <ReviewView />;
+  if (view === "deposit") return <DepositView />;
+  if (view === "run") return <RunView />;
+  return <MainView />;
+}
+
+const reactRoot = createRoot(root);
+function render(): void {
+  reactRoot.render(<CardView />);
+}
+
+function showError(message: string): void {
+  failure = message;
+  render();
+}
+
+// ── typing ──
+/** The amount as typed: in the token, or in dollars (converted at the last price). */
+function typeAmount(value: string, usdEach: number | null): void {
+  const clean = value.replace(/,/g, ".").replace(/[^\d.]/g, "");
+  if (usdMode && usdEach) {
+    usdText = clean;
+    const n = Number(clean);
+    amountText = n > 0 && from ? (n / usdEach).toFixed(Math.min(from.decimals, 8)).replace(/\.?0+$/, "") : "";
+  } else amountText = clean;
+  render();
+  scheduleQuote();
+}
+function toggleUnit(usdEach: number): void {
+  if (!usdMode) usdText = (Number(amountText) * usdEach).toFixed(2).replace(/\.00$/, "");
+  usdMode = !usdMode;
+  render();
+}
+function typeSearch(value: string): void {
+  pickQuery = value;
+  pickSearch();
+}
+function typeRefund(value: string): void {
+  refundOn = value.trim();
+  render();
 }
 
 async function connectTon(): Promise<void> {
@@ -1077,132 +1686,11 @@ function tonGone(): void {
   render();
 }
 
-const GAS_TEXT: Record<Gas["how"], (g: Gas) => string> = {
-  held: (g) => `You pay it in ${g.symbol}`,
-  keeps: () => "Taken from the amount",
-  gasless: () => "None: you sign a message",
-  relay: () => "Comes with Relay",
-  cover: () => "Paid by Todoku",
-  short: (g) => `Needs about ${Number(formatUnits(BigInt(g.need), 18)).toPrecision(2)} ${g.symbol}`,
-};
-
-function reviewView(): string {
-  const r = chosen();
-  if (!r || !from || !to || !me) return mainView();
-  const fees = r.costs.reduce((s, c) => s + c.usd, 0);
-  const facts: [string, string][] = [
-    ["You send", `${num(amountRaw, from.decimals)} ${from.symbol} on ${chainName(from.chainId)}`],
-    ["You get", `${num(r.qieOut, r.to.decimals)} ${r.to.symbol} (at least ${num(r.qieOutMin, r.to.decimals)})`],
-    ["Lands at", `${short(me.address)} on QIE`],
-    ["Route", r.legs.map((l) => l.provider).join(" → ")],
-    ["Time", `about ${duration(r.etaSeconds)}`],
-    ["Fees", usd(fees)],
-    ...r.gas.map((g): [string, string] => [`Network fee on ${chainName(g.chainId)}`, GAS_TEXT[g.how](g)]),
-    ["In your wallet", `${r.signatures} signature${r.signatures === 1 ? "" : "s"}`],
-  ];
-  return `<div class="sheet">${sheetHead("Review", "back-main")}
-    <ul class="facts">${facts.map(([k, v]) => `<li><span>${esc(k)}</span><span>${esc(v)}</span></li>`).join("")}</ul>
-    <p class="hint">Two signatures is normal: the deposit on ${esc(chainName(from.chainId))}, then the release on ${LANE[r.lane].name}. Todoku takes no fee and never holds your money.</p>
-    <p class="error" role="alert">${esc(quoteError)}</p>
-    <button class="primary" data-act="sign" ${quoting || blocking(r) || !samePriced() ? "disabled" : ""}>${quoting ? '<span class="spin"></span>Pricing again' : `Sign in ${esc(me.name)}`}</button></div>`;
-}
-
 /** What the QR carries: Solana Pay's transfer request (amount and token, read by Solana wallets), else the address. */
 function depositQr(address: string): string {
   if (!from || chainOf(from.chainId)?.kind !== "svm") return address;
   const amount = formatUnits(BigInt(amountRaw), from.decimals);
   return `solana:${address}?amount=${amount}${NON_EVM_NATIVE.includes(from.address) ? "" : `&spl-token=${from.address}`}`;
-}
-
-function refundForm(): string {
-  if (!from) return "";
-  const chain = esc(chainName(from.chainId));
-  return `<label class="field"><span>Your ${chain} address, in case it comes back</span><input id="refund" autocomplete="off" spellcheck="false" placeholder="${chainOf(from.chainId)?.kind === "svm" ? "Solana address" : "T…"}" value="${esc(refundOn)}"></label>
-    <p class="hint">If Relay can’t fill it, your ${esc(from.symbol)} goes back there, not to an exchange that may not credit it.</p>
-    <p class="error" role="alert">${esc(runError)}</p>
-    <button class="primary" data-act="deposit-go">Get the deposit address</button>`;
-}
-
-function depositView(): string {
-  if (!from) return "";
-  if (!deposit && scansIn(from.chainId) && !runError.startsWith("Deposit addresses") && (!looksLike(from.chainId, refundOn.trim()) || runError)) {
-    return `<div class="sheet">${sheetHead(`Send ${formatUnits(BigInt(amountRaw), from.decimals)} ${from.symbol}`, "back-main", `From any ${chainName(from.chainId)} wallet or exchange, by scanning. The release after it is signed in your connected wallet.`)}${refundForm()}</div>`;
-  }
-  const body = deposit
-    ? `<div class="qrbox">${qr(depositQr(deposit.address), "Deposit address")}<p class="addr">${esc(deposit.address.slice(0, 6))}<b></b>${esc(deposit.address.slice(6, -4))}<b>${esc(deposit.address.slice(-4))}</b></p>
-      <div class="btns"><button class="ghost" data-act="copy-address">${COPY}${copied === "address" ? "Copied" : "Copy address"}</button><button class="ghost" data-act="copy-amount">${COPY}${copied === "amount" ? "Copied" : "Copy amount"}</button></div></div>
-      <ul class="facts"><li><span>Send exactly</span><span>${esc(formatUnits(BigInt(amountRaw), from.decimals))} ${esc(from.symbol)}</span></li><li><span>Network</span><span>${esc(chainName(from.chainId))} only</span></li><li><span>You get about</span><span>${num(run?.quotedQie ?? deposit.wqieOut, 18)} QIE</span></li><li><span>Then</span><span>Release in ${esc(me?.name ?? "your wallet")}</span></li></ul>
-      <div class="watch">${runError ? `<span class="error">${esc(runError)}</span>` : `<span class="ping" aria-hidden="true"></span>Watching for your ${esc(from.symbol)}`}</div>`
-    : runError
-      ? `<p class="error">${esc(runError)}</p>`
-      : '<div class="skeleton"><div style="height:184px"></div><div></div></div>';
-  return `<div class="sheet">${sheetHead(`Send ${formatUnits(BigInt(amountRaw), from.decimals)} ${from.symbol}`, "back-main", `From an exchange or any wallet, on ${chainName(from.chainId)}. The release after it is signed in your connected wallet.`)}${body}</div>`;
-}
-
-function stepRow(s: StepView, i: number): string {
-  const dot = s.state === "done" || s.state === "skipped" ? CHECK : s.state === "failed" ? "!" : s.state === "refund" ? "↩" : String(i + 1);
-  const note = s.note ?? (s.state === "now" && s.eta ? `About ${duration(s.eta)}` : s.who === "you" && s.state === "todo" ? "You sign" : "");
-  const tx = s.tx ? `<a href="${esc(txUrl(s.chainId, s.tx))}" data-act="tx" data-url="${esc(txUrl(s.chainId, s.tx))}">View</a>` : "<span></span>";
-  return `<li class="${s.state}"><span class="dot">${dot}</span><span><b>${esc(s.label)}</b>${note ? `<span>${esc(note)}</span>` : ""}</span>${tx}</li>`;
-}
-
-function runView(): string {
-  const t = transfer;
-  const outSym = t?.kind === "plan" && t.to ? t.to.symbol : "QIE";
-  const outDec = t?.kind === "plan" && t.to ? t.to.decimals : 18;
-  const head = t
-    ? `${num(t.from.amount, t.from.decimals)} ${t.from.symbol} on ${chainName(t.from.chainId)} → ${landed !== null ? num(landed, 18) : `about ${num(t.quotedQie, outDec)}`} ${outSym}${t.kind === "plan" && t.to ? ` on ${chainName(t.to.chainId)}` : ""}`
-    : run
-      ? `${num(run.amount, run.from.decimals)} ${run.from.symbol} on ${chainName(run.from.chainId)} → about ${num(run.quotedQie, 18)} QIE`
-      : "";
-  const signing = steps.find((s) => s.state === "now" && s.who === "you");
-  const signal =
-    phase === "running" && signing && me && !signing.tx
-      ? `<div class="signal">${me.icon ? `<img src="${esc(me.icon)}" alt="">` : ""}<span><b>Open ${esc(me.name)}</b> on your phone to approve.</span></div>`
-      : "";
-  let foot = "";
-  if (phase === "done" && landed === null && t) {
-    foot = `<div class="landed"><span>Done</span><strong>${esc(outSym)}${t.to ? ` on ${esc(chainName(t.to.chainId))}` : ""}</strong><span>${esc(short(t.recipient ?? t.user))}</span></div>`;
-  } else if (phase === "done" && landed !== null) {
-    foot = `<div class="landed"><span>Landed on QIE</span><strong>${num(landed, 18)} QIE</strong><span>${esc(short(t?.user ?? ""))}</span></div>
-      <div class="split"><button class="primary" data-act="todoku">Pay a bill with it</button><button class="ghost" data-act="again">Bridge more</button></div>`;
-  } else if (phase === "refunded") foot = `<div class="notice">Nothing was lost: the refund went back to your wallet on ${esc(chainName(t?.from.chainId ?? 0))}.</div><button class="ghost" data-act="again">Start again</button>`;
-  else if (phase === "failed") foot = `<p class="error" role="alert">${esc(runError)}</p><button class="primary" data-act="retry">Try again</button>`;
-  else if (phase === "waiting" && t?.kind === "lane") foot = `<button class="primary" data-act="release">${me ? "Release your QIE" : "Connect wallet to release"}</button><p class="hint">Only the wallet that sent it (${esc(short(t.user))}) can release it.</p>`;
-  else if (t?.kind === "plan" && phase !== "done") foot = `<button class="ghost" data-act="page">${OPEN}Continue on Todoku Bridge</button>`;
-  const pageLink = page ? `<button class="more" data-act="page">Transfer page ↗</button>` : "";
-  return `<div class="sheet"><div class="sheet-head"><div><h3>${esc(head)}</h3>${t ? `<p class="hint">${esc(t.id)}</p>` : ""}</div></div>
-    ${signal}<ol class="steps">${steps.map(stepRow).join("")}</ol>${foot}${pageLink}</div>`;
-}
-
-function render(): void {
-  const focused = document.activeElement as HTMLInputElement | null;
-  const focusId = focused?.id;
-  const caret = focused && "selectionStart" in focused ? focused.selectionStart : null;
-  let body = "";
-  if (view === "loading") body = '<div class="skeleton"><div style="width:40%"></div><div style="height:64px"></div><div style="height:64px"></div><div></div></div>';
-  else if (view === "main") body = mainView();
-  else if (view === "pick") body = pickView();
-  else if (view === "connect") body = connectView();
-  else if (view === "ton") body = tonView();
-  else if (view === "review") body = reviewView();
-  else if (view === "deposit") body = depositView();
-  else body = runView();
-  root.innerHTML = `<article class="card${painted ? "" : " enter"}">${header()}${body}</article>`;
-  painted = painted || view !== "loading";
-  if (focusId) {
-    const again = document.getElementById(focusId) as HTMLInputElement | null;
-    if (again) {
-      again.focus();
-      if (caret !== null) again.setSelectionRange(caret, caret);
-    }
-  }
-}
-
-function showError(message: string): void {
-  view = "main";
-  quoteError = message;
-  root.innerHTML = `<article class="card">${header()}<p class="error">${esc(message)}</p></article>`;
 }
 
 async function copy(text: string, what: string): Promise<void> {
@@ -1217,6 +1705,12 @@ async function copy(text: string, what: string): Promise<void> {
 
 // ── events ──
 root.addEventListener("click", (event) => {
+  // Links in the card (a step's transaction) open through the chat app, which may not allow a plain link.
+  const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href^='http']");
+  if (anchor) {
+    event.preventDefault();
+    return void open(anchor.href);
+  }
   const el = (event.target as HTMLElement).closest<HTMLElement>("[data-act]");
   if (!el || (el as HTMLButtonElement).disabled) return;
   const act = el.dataset.act;
@@ -1270,8 +1764,7 @@ root.addEventListener("click", (event) => {
       return void requote();
     case "deposit-go": {
       if (!from) return;
-      const typed = (document.getElementById("refund") as HTMLInputElement | null)?.value.trim() ?? refundOn;
-      refundOn = typed;
+      const typed = refundOn.trim();
       if (!looksLike(from.chainId, typed)) {
         runError = `That doesn’t look like a ${chainName(from.chainId)} address.`;
         return render();
@@ -1301,6 +1794,8 @@ root.addEventListener("click", (event) => {
       return void open(link || config.origin);
     case "copy-uri":
       return void copy(wcUri, "uri");
+    case "copy-page":
+      return void copy(page, "page");
     case "copy-address":
       return void copy(deposit?.address ?? "", "address");
     case "copy-amount":
@@ -1313,25 +1808,6 @@ root.addEventListener("click", (event) => {
       if (t) pick(t);
       return;
     }
-  }
-});
-root.addEventListener("input", (event) => {
-  const el = event.target as HTMLInputElement;
-  // Kept as typed, so a redraw (a fresh price) doesn't wipe it.
-  if (el.id === "refund") refundOn = el.value.trim();
-  if (el.id === "amount") {
-    amountText = el.value.replace(/,/g, ".").replace(/[^\d.]/g, "");
-    if (el.value !== amountText) el.value = amountText;
-    // The old price no longer matches what's typed: Review waits for the new one.
-    const review = root.querySelector<HTMLButtonElement>('[data-act="review"]');
-    if (review) {
-      review.disabled = true;
-      review.textContent = "Pricing…";
-    }
-    scheduleQuote();
-  } else if (el.id === "search") {
-    pickQuery = el.value;
-    pickSearch();
   }
 });
 root.addEventListener("keydown", (event) => {
@@ -1347,6 +1823,7 @@ document.addEventListener("error", (event) => {
 
 // ── host ──
 async function show(data: unknown): Promise<void> {
+  failure = "";
   const value = data as QuoteCard | TrackCard | null;
   if (value?.mode === "track") return showTransfer(value.transfer, value.page);
   if (value?.mode !== "quote") return showError("Nothing to show for this one.");
@@ -1383,9 +1860,11 @@ app.ontoolresult = (result) => {
   void show(result.structuredContent);
 };
 app.onhostcontextchanged = (context) => {
-  if (context.theme) applyDocumentTheme(context.theme);
-  if (context.styles?.variables) applyHostStyleVariables(context.styles.variables);
-  if (context.styles?.css?.fonts) applyHostFonts(context.styles.css.fonts);
+  // The bridge's dark mode is a class on the page; its own fonts and colours stay (they are the bridge's look).
+  if (context.theme) {
+    applyDocumentTheme(context.theme);
+    document.documentElement.classList.toggle("dark", context.theme === "dark");
+  }
 };
 app.onteardown = async () => {
   clearTimeout(quoteTimer);

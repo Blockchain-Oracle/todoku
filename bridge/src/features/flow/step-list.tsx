@@ -9,6 +9,7 @@ import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 
 import type { StepView } from "./use-runner";
+import { assetUrl } from "@/lib/asset";
 
 const NODE = 36;
 
@@ -70,7 +71,7 @@ function WalletNode({ icon }: { icon?: string }) {
       <span className="relative flex size-9 items-center justify-center rounded-full border-2 border-live bg-card">
         {icon ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={icon} alt="" width={18} height={18} className="size-[18px]" />
+          <img src={assetUrl(icon)} alt="" width={18} height={18} className="size-[18px]" />
         ) : (
           <PenLine aria-hidden className="size-4" />
         )}
@@ -98,7 +99,7 @@ function Node({ step, walletIcon }: { step: StepView; walletIcon?: string }) {
         <X aria-hidden className="size-4 text-destructive" />
       ) : chain ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={chain.logo} alt="" width={16} height={16} className={cn("size-4 rounded-[5px]", step.state === "skipped" ? "opacity-30" : "opacity-60 grayscale")} />
+        <img src={assetUrl(chain.logo)} alt="" width={16} height={16} className={cn("size-4 rounded-[5px]", step.state === "skipped" ? "opacity-30" : "opacity-60 grayscale")} />
       ) : null}
     </span>
   );
