@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, BookmarkPlus, Loader2, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, BookmarkPlus, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { beneficiariesQuery, savedForOrderQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import type { Beneficiary } from "@/server/beneficiaries";
 
+import { EmptyState } from "./empty-state";
 import { OperatorLogo } from "./pay/operator-logo";
 import { SignInCard } from "./sign-in-card";
 
@@ -139,9 +140,18 @@ export function SavedManager() {
       {saved.isPending ? (
         <Skeleton className="mt-3 h-14 w-full rounded-2xl" />
       ) : !saved.data?.length ? (
-        <p className="mt-1 text-sm text-muted-foreground">
-          After an order arrives, tap &ldquo;Save&rdquo; on its page to pay that number, meter or card again in one tap.
-        </p>
+        <EmptyState
+          framed={false}
+          className="-mx-5 -mb-5 mt-1"
+          icon={Bookmark}
+          title="No saved numbers yet"
+          body="When a bill arrives, tap Save on its receipt. That number, meter or card is then one tap away."
+          action={
+            <Button asChild size="sm">
+              <Link href="/app/pay">Pay a bill</Link>
+            </Button>
+          }
+        />
       ) : (
         <ul className="mt-2 divide-y divide-border">
           {saved.data.map((b) => (

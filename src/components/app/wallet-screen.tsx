@@ -2,7 +2,7 @@
 "use client";
 
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, RefreshCw, Zap } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, RefreshCw, Wallet as WalletIcon, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { encodeFunctionData, parseAbi } from "viem";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import type { Holding, Holdings } from "@/server/wallet/holdings";
 
 import { useShell } from "./app-shell";
+import { EmptyState } from "./empty-state";
 import { OrderRow } from "./orders/order-row";
 import { ReceivePanel } from "./receive-panel";
 import { SignInCard } from "./sign-in-card";
@@ -309,7 +310,19 @@ function Assets({
               ))}
             </ul>
           ) : (
-            <p className="px-6 py-6 text-sm text-muted-foreground">Receive QIE above, or bring it in from another chain or an exchange below.</p>
+            <EmptyState
+              framed={false}
+              icon={WalletIcon}
+              title="Nothing in this wallet yet"
+              body="Send QIE to your address, bring it in from another chain, or withdraw it from an exchange. Or start with your free first bill."
+              action={
+                <Button asChild size="sm">
+                  <a href={bridgeLink({ to: "QIE", recipient: address })} target="_blank" rel="noreferrer">
+                    <ArrowUpRight className="size-4" /> From another chain
+                  </a>
+                </Button>
+              }
+            />
           )}
           {rows.length > heldRows.length ? (
             <button

@@ -12,6 +12,7 @@ import { useWalletSession } from "@/hooks/use-wallet-session";
 import { connectedAppsQuery } from "@/lib/query-keys";
 import { mcpEndpoint } from "@/mcp/url";
 
+import { EmptyState } from "./empty-state";
 import { SignInCard } from "./sign-in-card";
 
 /**
@@ -111,7 +112,13 @@ export function ConnectedAppsCard({ variant = "full" }: { variant?: "full" | "co
           })}
         </ul>
       ) : apps.isPending ? null : (
-        <p className="text-sm text-muted-foreground">No AI apps connected yet. When an app asks to connect, Todoku opens a page where you approve it with your wallet.</p>
+        <EmptyState
+          framed={false}
+          className="-mx-5 -mb-5"
+          icon={Bot}
+          title="No AI apps connected yet"
+          body="Add Todoku to an app with the step above. When it asks to connect, you approve it here with your wallet."
+        />
       )}
       {error ? <FormError>{error}</FormError> : null}
     </section>

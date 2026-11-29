@@ -37,6 +37,7 @@ import { radioKeys } from "@/lib/radio-keys";
 import { cn } from "@/lib/utils";
 
 import { useConnectSheet } from "./connect-sheet";
+import { EmptyState } from "./empty-state";
 import { AddressAvatar, IdentityBadges, useIdentity } from "./identity";
 import { SavedManager } from "./saved-recipients";
 import { LoadError } from "./load-error";
@@ -126,10 +127,16 @@ function NotificationsTab() {
   if (status.isPending) return <Skeleton className="h-28 w-full rounded-[28px]" />;
   if (!status.data?.configured) {
     return (
-      <section className="rounded-[28px] border border-border bg-card p-5 text-sm">
-        <p className="font-semibold">Telegram receipts aren’t switched on here</p>
-        <p className="text-muted-foreground">Your receipts stay in Activity, each with its token or PIN.</p>
-      </section>
+      <EmptyState
+        icon={Send}
+        title="No notifications here"
+        body="Telegram receipts aren’t switched on for this server. Every receipt, token and PIN stays in Activity."
+        action={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/app/orders">Open Activity</Link>
+          </Button>
+        }
+      />
     );
   }
   return <TelegramCard />;

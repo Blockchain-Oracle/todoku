@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import type { HistoryItem } from "@/server/orders/history";
 
 import { BillTiles } from "./bill-kinds";
+import { EmptyState } from "./empty-state";
 import { OperatorLogo } from "./pay/operator-logo";
 
 /**
@@ -91,7 +92,13 @@ function PayAgain() {
       {history.isPending ? (
         <Skeleton className="m-2 h-24 rounded-2xl" />
       ) : items.length === 0 ? (
-        <p className="px-4 pb-4 pt-1 text-sm text-muted-foreground">The bills you pay show up here, one tap to pay again.</p>
+        <EmptyState
+          framed={false}
+          className="min-h-[200px]"
+          icon={RotateCw}
+          title="Nothing to pay again yet"
+          body="Each bill you pay shows up here, ready to pay again in one tap."
+        />
       ) : (
         <ul>
           {items.map((item) => (

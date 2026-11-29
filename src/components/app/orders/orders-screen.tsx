@@ -19,6 +19,7 @@ import { radioKeys } from "@/lib/radio-keys";
 import type { HistoryFilter } from "@/server/orders/history";
 
 import { useConnectSheet } from "../connect-sheet";
+import { EmptyState } from "../empty-state";
 import { SignInCard } from "../sign-in-card";
 import { OrderRow, groupByDay } from "./order-row";
 
@@ -301,25 +302,28 @@ function LoadMore({ hasMore, loading, onMore }: { hasMore: boolean; loading: boo
 }
 
 function Empty({ filtered, onReset }: { filtered: boolean; onReset: () => void }) {
-  return (
-    <section className="flex flex-col items-center gap-2 rounded-3xl bg-wash px-6 py-10 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-background">
-        <ReceiptText className="size-6 text-muted-foreground" />
-      </span>
-      <p className="mt-1 font-semibold">{filtered ? "Nothing here" : "No orders yet"}</p>
-      <p className="max-w-xs text-sm text-muted-foreground">
-        {filtered ? "No orders match these filters." : "Your airtime, data and bills will show here, with their receipts."}
-      </p>
-      {filtered ? (
-        <Button variant="outline" size="sm" className="mt-2" onClick={onReset}>
+  return filtered ? (
+    <EmptyState
+      icon={ReceiptText}
+      title="Nothing matches"
+      body="No bills with these filters. Try another status or service."
+      action={
+        <Button variant="outline" size="sm" onClick={onReset}>
           Show all
         </Button>
-      ) : (
-        <Button asChild size="sm" className="mt-2">
-          <Link href="/app/pay/airtime">Buy airtime</Link>
+      }
+    />
+  ) : (
+    <EmptyState
+      icon={ReceiptText}
+      title="No bills yet"
+      body="Your airtime, data, power and TV show up here, each with its receipt, token or PIN."
+      action={
+        <Button asChild size="sm">
+          <Link href="/app/pay">Pay a bill</Link>
         </Button>
-      )}
-    </section>
+      }
+    />
   );
 }
 
