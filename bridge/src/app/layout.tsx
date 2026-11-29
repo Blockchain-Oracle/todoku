@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   metadataBase: new URL(clientEnv.NEXT_PUBLIC_APP_URL),
   title: { default: "Todoku Bridge", template: "%s · Todoku Bridge" },
-  description: "Bring money from any chain to QIE, gas included, and take it back out. No sign-in, no fee from us.",
+  description: "Into QIE from any chain, back out to any token. Relay and QIE's own bridge carry it, and native QIE lands ready to pay gas. No sign-in, no fee from us.",
 };
 
 export const viewport: Viewport = {

@@ -2,7 +2,7 @@
 
 import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
-import { ArrowUpDown, ChevronDown, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowUpDown, ArrowDownUp, ChevronDown, TriangleAlert, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
@@ -19,6 +19,7 @@ import type { Route } from "@/engine/route";
 import { isNative, type Token, tokenKey } from "@/engine/tokens";
 import { useActivity } from "@/features/activity/use-activity";
 import { useEvmHoldings } from "@/features/balances/use-holdings";
+import { useTokenPrice } from "@/features/balances/use-token-price";
 import { api, type ServerTransfer } from "@/features/flow/api";
 import { getLocal, localFromServer } from "@/features/flow/local-store";
 import { ReviewSheet } from "@/features/flow/review-sheet";
@@ -41,6 +42,12 @@ const QUOTE_DEBOUNCE_MS = 300;
 const RESERVE = Number(formatUnits(QIE_GAS_RESERVE, 18));
 const PICKER_CHAINS = [QIE_CHAIN_ID, ...EVM_SOURCE_CHAINS.map((c) => c.id)];
 const QIE_NATIVE = QIE_SIDE[0];
+
+/** A token amount as typed text: no exponent, at most 8 decimals (and never more than the token has). */
+function tokenText(value: number, decimals: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "";
+  return value.toFixed(Math.min(decimals, 8)).replace(/\.?0+$/, "");
+}
 
 function parseAmount(value: string, decimals: number): bigint | null {
   if (!/^\d*\.?\d*$/.test(value) || value === "" || value === ".") return null;
@@ -92,7 +99,10 @@ export default function CardInner() {
   const activity = useActivity(address);
   const [from, setFrom] = useState<Token | null>(null);
   const [to, setTo] = useState<Token | null>(QIE_NATIVE);
-  const [amount, setAmount] = useState("");
+  /** What the user typed, in the token or in dollars (MetaMask's switch under the amount). */
+  const [typed, setTyped] = useState("");
+  const [usdMode, setUsdMode] = useState(false);
+  const [unitSwap, setUnitSwap] = useState<{ token: string; usd: string } | null>(null);
   const [maxSet, setMaxSet] = useState(false);
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -122,10 +132,13 @@ export default function CardInner() {
   }, [address, runner.phase, resumeTransfer]);
 
   const holding = useMemo(() => (from ? holdings.find((h) => tokenKey(h.token) === tokenKey(from)) : undefined), [from, holdings]);
+  const fromChain = from ? findChain(from.chainId) : undefined;
+  const livePrice = useTokenPrice(from);
+  const usdEach = livePrice ?? (holding && holding.usd !== null && holding.amount > 0 ? holding.usd / holding.amount : null);
+  /** The amount in the token's own units: typed directly, or converted from the dollars typed. */
+  const amount = usdMode ? (from && usdEach && typed && Number(typed) > 0 ? tokenText(Number(typed) / usdEach, from.decimals) : "") : typed;
   const raw = from ? parseAmount(amount, from.decimals) : null;
   const settledRaw = useDebounced(raw, QUOTE_DEBOUNCE_MS);
-  const fromChain = from ? findChain(from.chainId) : undefined;
-  const usdEach = holding && holding.usd !== null && holding.amount > 0 ? holding.usd / holding.amount : null;
   const direction = from && to ? directionOf(from, to) : null;
 
   const quote = useRoutes(from && to && direction && settledRaw ? { from, to, amount: settledRaw, user: address, slippageBps: settings.slippageBps } : null);
@@ -150,9 +163,26 @@ export default function CardInner() {
     .filter((m): m is string => Boolean(m))
     .sort((a, b) => Number(a) - Number(b))[0];
 
+  /** Set an amount in the token's units (Max, "Use X", a flip): the field shows the token again. */
   function applyAmount(value: string) {
-    setAmount(value);
+    setTyped(value);
+    setUsdMode(false);
     setMaxSet(false);
+  }
+
+  /** Switch the field between the token and dollars, keeping the same value. */
+  function toggleUnit() {
+    if (!from || !usdEach) return;
+    if (usdMode) {
+      // Untouched dollars give back exactly the token amount typed (cents would round it to 100.003).
+      setTyped(unitSwap && unitSwap.usd === typed ? unitSwap.token : amount);
+      setUsdMode(false);
+    } else {
+      const usd = amount && Number(amount) > 0 ? (Number(amount) * usdEach).toFixed(2) : "";
+      setUnitSwap({ token: amount, usd });
+      setTyped(usd);
+      setUsdMode(true);
+    }
   }
 
   /** One side is always QIE: picking QIE on both sides (or neither) swaps the other side over. */
@@ -175,7 +205,8 @@ export default function CardInner() {
     setTo(from);
     setChosen(null);
     setMaxSet(false);
-    setAmount(route && out > 0 ? String(Number(out.toFixed(6))) : "");
+    setTyped(route && out > 0 ? String(Number(out.toFixed(6))) : "");
+    setUsdMode(false);
   }
 
   const button: ButtonState = (() => {
@@ -212,13 +243,15 @@ export default function CardInner() {
     if (!holding || !from) return;
     // Natives keep a little back for this chain's network fee (the exact figure comes with the route).
     const keep = isNative(from) ? Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0) : 0;
-    setAmount(String(Number(Math.max(0, holding.amount - keep).toFixed(Math.min(from.decimals, 8)))));
+    setTyped(tokenText(Math.max(0, holding.amount - keep), from.decimals));
+    setUsdMode(false);
     setMaxSet(true);
   }
 
   function startNew() {
     runner.reset();
-    setAmount("");
+    setTyped("");
+    setUsdMode(false);
     setMaxSet(false);
     setChosen(null);
     void activity.refetch();
@@ -278,20 +311,36 @@ export default function CardInner() {
             ) : null}
           </div>
           <div className="mt-2 flex items-center gap-3">
+            {usdMode ? <span className="-mr-2 font-display text-[2.6rem] font-semibold tracking-[-0.04em] text-muted-foreground">$</span> : null}
             <input
               id="pay-amount"
               inputMode="decimal"
               autoComplete="off"
               spellCheck={false}
               placeholder="0"
-              value={amount}
-              onChange={(e) => applyAmount(e.target.value.replace(",", "."))}
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value.replace(",", "."));
+                setMaxSet(false);
+              }}
               className="w-full min-w-0 bg-transparent font-display text-[2.6rem] font-semibold tracking-[-0.04em] outline-none placeholder:text-muted-foreground/50"
             />
             <TokenButton token={from} onPick={() => setPicking("from")} />
           </div>
           <div className="mt-1 flex min-h-6 items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span className="font-mono text-sm">{raw && usdEach !== null ? formatUsd(Number(amount) * usdEach) : ""}</span>
+            {from && usdEach ? (
+              <button
+                type="button"
+                onClick={toggleUnit}
+                aria-label={usdMode ? `Enter the amount in ${from.symbol}` : "Enter the amount in dollars"}
+                className="group -ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-full px-1.5 font-mono text-sm transition-colors hover:bg-card hover:text-foreground"
+              >
+                {usdMode ? `${amount ? formatAmount(Number(amount)) : "0"} ${from.symbol}` : formatUsd(amount ? Number(amount) * usdEach : 0) || "$0.00"}
+                <ArrowDownUp aria-hidden className="size-3.5 transition-transform group-active:rotate-180" />
+              </button>
+            ) : (
+              <span />
+            )}
             <span className="truncate">{fromChain ? `on ${fromChain.name}` : ""}</span>
           </div>
         </div>
@@ -329,7 +378,7 @@ export default function CardInner() {
           </div>
           <div className="mt-1 flex min-h-6 items-center justify-between gap-3 text-sm text-muted-foreground">
             <span className="font-mono text-sm">{route?.usdOut ? formatUsd(route.usdOut) : ""}</span>
-            <span className="truncate">{to ? (to.chainId === QIE_CHAIN_ID && isNative(to) ? "on QIE · gas included" : `on ${toChain?.name}`) : ""}</span>
+            <span className="truncate">{to ? (to.chainId === QIE_CHAIN_ID && isNative(to) ? "on QIE · pays gas there" : `on ${toChain?.name}`) : ""}</span>
           </div>
         </div>
 
