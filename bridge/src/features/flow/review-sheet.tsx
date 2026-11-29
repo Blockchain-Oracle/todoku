@@ -81,6 +81,8 @@ function ifItStops(route: Route, from: Token): string {
       ? `QIE's bridge pays out on ${chain(first.action.get.chainId)}. If Relay can't fill the next step, it sends it back there. Nothing moves without your signature.`
       : `QIE's bridge pays out on ${chain(first.action.get.chainId)}, at your own address.`;
   }
+  if (route.router === "debridge") return `deBridge's solvers fill it in seconds. If none does, the order can be cancelled and the ${from.symbol} comes back on ${chain(from.chainId)}.`;
+  if (route.router === "lifi") return `If LI.FI can't complete it, it refunds on ${chain(from.chainId)}. After that, everything waits in your own wallet.`;
   return `If Relay can't fill, it sends it back on ${chain(from.chainId)}. After that, everything waits in your own wallet.`;
 }
 

@@ -62,6 +62,9 @@ export interface Route {
   tags: ("best" | "fastest")[];
 }
 
+/** Each router's name as people read it (route rows, review, tracker). */
+export const ROUTER_NAME: Record<RouterId, string> = { relay: "Relay", lifi: "LI.FI", debridge: "deBridge" };
+
 export const LANE_INFO = {
   bsc: { chainId: BSC_CHAIN_ID, name: "BNB Chain", medianSeconds: BSC_LANE.medianSeconds, burnGas: 52_000n },
   eth: { chainId: ETHEREUM_CHAIN_ID, name: "Ethereum", medianSeconds: ETH_LANE.medianSeconds, burnGas: 65_000n },
@@ -145,7 +148,7 @@ export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot, input?: In
   const usdOut = quote.usdOut ?? 0;
   const swapUsd = quote.swapImpactPct !== null && quote.usdIn !== null ? Math.max(0, (-quote.swapImpactPct / 100) * quote.usdIn) : 0;
   const costs = [
-    { label: "Relay fee", usd: quote.fees.relayerUsd + quote.fees.appUsd },
+    { label: `${ROUTER_NAME[quote.router]} fee`, usd: quote.fees.relayerUsd + quote.fees.appUsd },
     { label: "Network fee on the source chain", usd: quote.fees.gasUsd },
     { label: "Pool price", usd: swapUsd },
     ...(quote.gasTopup ? [{ label: `${lane.name} gas for your burn`, usd: quote.gasTopup.usd }] : []),
@@ -163,7 +166,7 @@ export function composeRoute(quote: RouterQuote, lanes: LaneSnapshot, input?: In
     router: quote.router,
     lane: quote.lane,
     legs: [
-      { kind: "router", provider: quote.router === "relay" ? "Relay" : "LI.FI", fromChainId: sourceChainId, toChainId: lane.chainId },
+      { kind: "router", provider: ROUTER_NAME[quote.router], fromChainId: sourceChainId, toChainId: lane.chainId },
       { kind: "lane-burn", provider: "QIE Bridge", fromChainId: lane.chainId, toChainId: 1990 },
     ],
     qieOut,

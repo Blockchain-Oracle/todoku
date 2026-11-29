@@ -10,7 +10,8 @@ import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { findChain } from "@/engine/chains";
 import { BSC_LANE, ETH_LANE, qieBridgeV1Abi } from "@/engine/lanes";
-import { LANE_INFO, type Route } from "@/engine/route";
+import { LANE_INFO, type Route, ROUTER_NAME } from "@/engine/route";
+import type { RouterId } from "@/engine/routers/types";
 import type { Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
 import type { CoverStep } from "@/config/gas";
@@ -105,10 +106,10 @@ function recipientLabel(meta: Pick<TransferMeta, "recipient" | "recipientName">)
 }
 
 /** The steps after the user's source signatures, in plain words: WQIE is the bridge's inside, never the headline. */
-function laterSteps(lane: "bsc" | "eth", fillEta: number, meta: Pick<TransferMeta, "deliver" | "recipient" | "recipientName">): StepView[] {
+function laterSteps(lane: "bsc" | "eth", fillEta: number, meta: Pick<TransferMeta, "deliver" | "recipient" | "recipientName">, router: RouterId = "relay"): StepView[] {
   const info = LANE_INFO[lane];
   const steps: StepView[] = [
-    { id: "fill", label: `Relay moves it to ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: fillEta, etaBy: "Relay" },
+    { id: "fill", label: `${ROUTER_NAME[router]} moves it to ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: fillEta, etaBy: ROUTER_NAME[router] },
     { id: "cover", label: `Gas on ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: 15 },
     { id: "burn", label: `Release your QIE`, chainId: info.chainId, who: "you", state: "preview", note: `One signature on ${info.name}` },
     { id: "release", label: "Native QIE lands on QIE", chainId: QIE_CHAIN_ID, who: "wait", state: "preview", etaSeconds: info.medianSeconds },
@@ -131,7 +132,7 @@ export function initialSteps(route: Route, from: Token, amount: string, meta: Pi
       state: "preview" as StepState,
       etaSeconds: confirmSeconds(s.chainId),
     })),
-    ...laterSteps(route.lane, Math.max(5, route.etaSeconds - lane.medianSeconds), meta),
+    ...laterSteps(route.lane, Math.max(5, route.etaSeconds - lane.medianSeconds), meta, route.router),
   ];
 }
 
@@ -278,7 +279,7 @@ export function useRunner() {
       // 2. Relay fills on the lane chain.
       const filled = await waitFor(local.id, (t) => t.state !== "started");
       if (filled.state === "refunded") {
-        patch("fill", { state: "failed", note: `Relay sent your ${local.fromSymbol} back on ${findChain(local.fromChainId)?.name}`, tx: filled.tx.refund ?? undefined });
+        patch("fill", { state: "failed", note: `${ROUTER_NAME[local.router]} sent your ${local.fromSymbol} back on ${findChain(local.fromChainId)?.name}`, tx: filled.tx.refund ?? undefined });
         setPhase("refunded");
         await saveLocal({ ...local, state: "refunded" });
         return;
@@ -489,7 +490,7 @@ export function useRunner() {
       setTransfer(null);
       setSteps([
         { id: "deposit", label: sourceLabel("deposit", local.fromSymbol, local.fromChainId, amount), chainId: local.fromChainId, who: "you", state: local.sourceTx ? "done" : "failed", tx: local.sourceTx },
-        ...laterSteps(local.lane, 30, m),
+        ...laterSteps(local.lane, 30, m, local.router),
       ]);
       void run();
     },

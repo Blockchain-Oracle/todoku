@@ -23,7 +23,7 @@ export interface LocalTransfer {
   minQie: string;
   fromToken: string;
   fromUsd: number | null;
-  router: "relay" | "lifi";
+  router: "relay" | "lifi" | "debridge";
   requestId: string | null;
   /** Which of the router's source steps are done (by id). */
   doneSteps: string[];

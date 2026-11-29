@@ -1,6 +1,6 @@
 /** What every router adapter hands the engine (context/bridge/09 "adapter interface"). */
 
-export type RouterId = "relay" | "lifi";
+export type RouterId = "relay" | "lifi" | "debridge";
 export type LaneId = "bsc" | "eth";
 
 /** An EIP-712 message to sign (Relay's gasless USDC: `ReceiveWithAuthorization`), and where Relay takes the signature. */

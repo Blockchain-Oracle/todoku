@@ -17,6 +17,7 @@ import { rateLimit } from "@/server/rate-limit";
 import { gasPlan, sizeOf, sourceStep, wantsPermit } from "./gas";
 import { roomyMinimum } from "./minimum";
 import { quotePlan } from "./plan";
+import { debridgeQuote, lifiQuote } from "./more-routers";
 import { relayQuote, RouterError } from "./relay";
 
 /**
@@ -26,6 +27,8 @@ import { relayQuote, RouterError } from "./relay";
  */
 
 export const PLACEHOLDER_USER = "0x000000000000000000000000000000000000dEaD";
+/** deBridge's compliance screen flags 0x…dEaD; prices before connecting use this neutral address instead. */
+const PRICE_ONLY_USER = "0x1111111111111111111111111111111111111111";
 
 const LANE_TARGETS: Record<LaneId, { chainId: number; wqie: string }> = {
   bsc: { chainId: BSC_CHAIN_ID, wqie: BSC_LANE.bscWqie },
@@ -35,6 +38,13 @@ const LANE_TARGETS: Record<LaneId, { chainId: number; wqie: string }> = {
 /** Relay's quote budget, shared by everyone on this server (keyless calls are limited per IP; an app key at 50/min). */
 const RELAY_PER_MINUTE = 45;
 const CACHE_MS = 10_000;
+/** A router that can't quote is left out (the others stand); the reason goes to the log. */
+const skip = (name: string) => (error: unknown) => {
+  console.warn(`[quote] ${name}`, error instanceof Error ? error.message : error);
+  return null;
+};
+/** deBridge charges a fixed fee (0.001 ETH on Base, 2026-11-29): offered from this size up. */
+const DEBRIDGE_FROM_USD = 200;
 /** Gas top-up: twice the burn's gas at today's price, never under $0.02 (Relay accepted $0.02 on 2026-11-29). */
 const TOPUP_FLOOR_USD = 0.02;
 const TOPUP_MARGIN = 2;
@@ -141,6 +151,17 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: st
       }
     }),
   );
+  // More routers for the BNB Chain lane (revamp D5): deBridge from $200 (its fixed fee eats smaller transfers), LI.FI
+  // when Relay has no route there. Each is a row of its own; a failure leaves the others.
+  const usdIn = quotes.find((q) => q?.usdIn)?.usdIn ?? null;
+  const bsc = { user: input.user ?? PRICE_ONLY_USER, priceOnly: !input.user, originChainId: input.from.chainId, originCurrency: input.from.address, destinationChainId: BSC_CHAIN_ID, destinationCurrency: BSC_LANE.bscWqie, amount: input.amount, slippageBps: input.slippageBps, lane: "bsc" as const };
+  const evmSource = chainById(input.from.chainId).kind === "evm";
+  const more = await Promise.all([
+    evmSource && usdIn !== null && usdIn >= DEBRIDGE_FROM_USD ? debridgeQuote(bsc, signal).catch(skip("deBridge")) : null,
+    evmSource && !quotes[0] ? lifiQuote(bsc, signal).catch(skip("LI.FI")) : null,
+  ]);
+  quotes.push(...more);
+
   const amount = BigInt(input.amount);
   const composed = await Promise.all(
     quotes

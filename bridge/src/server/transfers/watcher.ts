@@ -9,6 +9,8 @@ import type { LaneId } from "@/engine/routers/types";
 
 import { findRelease, wqieDelivered } from "./chain-reads";
 import { nudgeBscClaim } from "./nudge";
+import { debridgeStatus, lifiStatus } from "@/server/quote/more-routers";
+
 import { relayStatus } from "./relay-status";
 import { legState } from "./legs";
 import { getTransfer, openTransfers, patchTransfer, type TransferRow } from "./store";
@@ -73,8 +75,11 @@ async function advance(t: TransferRow): Promise<void> {
   if (t.kind === "plan") return advancePlan(t);
   const lane = t.lane as LaneId;
   const user = t.userAddress as Address;
-  if (t.state === "started" && t.requestId) {
-    const s = await relayStatus(t.requestId);
+  if (t.state === "started" && (t.router === "relay" ? t.requestId : t.sourceTx)) {
+    // Each router's own status (Relay by request; deBridge and LI.FI by the source transaction), then the WQIE that
+    // the fill delivered to the person's own address, read from its receipt.
+    const s =
+      t.router === "debridge" ? await debridgeStatus(t.sourceTx as string) : t.router === "lifi" ? await lifiStatus(t.sourceTx as string) : await relayStatus(t.requestId as string);
     if (s.state === "filled" && s.fillTx) {
       const delivered = await wqieDelivered(lane, s.fillTx as Hash, user);
       if (delivered) await patchTransfer(t.id, { state: "filled", fillTx: s.fillTx, wqieArrived: delivered.amount.toString() });

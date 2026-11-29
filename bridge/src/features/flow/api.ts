@@ -9,7 +9,7 @@ export interface ServerTransfer {
   state: TransferState;
   user: string;
   lane: "bsc" | "eth";
-  router: "relay" | "lifi";
+  router: "relay" | "lifi" | "debridge";
   requestId: string | null;
   quotedQie: string;
   minQie: string;

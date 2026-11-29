@@ -11,7 +11,7 @@ const createBody = z.object({
   id: z.string().regex(/^t_[a-z0-9]{12,32}$/),
   user: z.string().refine(isAddress),
   from: z.object({ chainId: z.number().int(), token: z.string().max(64), symbol: z.string().max(24), decimals: z.number().int().min(0).max(36), amount: z.string().regex(/^\d{1,40}$/), usd: z.number().nullable() }),
-  router: z.enum(["relay", "lifi"]),
+  router: z.enum(["relay", "lifi", "debridge"]),
   lane: z.enum(["bsc", "eth"]),
   requestId: z.string().max(100).nullable(),
   quotedQie: z.string().regex(/^\d{1,40}$/),
