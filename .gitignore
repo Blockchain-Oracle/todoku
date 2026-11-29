@@ -64,3 +64,7 @@ CLAUDE.md
 context/
 .firecrawl/
 scratch/
+
+# HyperFrames films (video/*): renders and the tool's cache stay out; the finished loops are copied into public/.
+/video/*/renders/
+/video/*/.hyperframes/

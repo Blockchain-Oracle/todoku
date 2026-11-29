@@ -16,6 +16,7 @@ import { tokenVerifier } from "@/server/oauth/grants";
 import { GuardError, assertNotPaused } from "@/server/orders/guards";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
+import { BRIDGE_POLLS, bridgeCatalog } from "./bridge";
 import { createTodokuMcpServer, needsSignIn } from "./server";
 
 /**
@@ -103,7 +104,7 @@ async function serve(request: Request): Promise<Response> {
   const wallet = typeof authInfo?.extra?.wallet === "string" ? authInfo.extra.wallet : null;
   const caller = wallet ? `wallet:${wallet.toLowerCase()}` : ip;
   // Status checks (an open card asks every few seconds) have their own bucket, so they never crowd out real work.
-  const statusOnly = calls.length > 0 && calls.every((call) => call.name === "order_status");
+  const statusOnly = calls.length > 0 && calls.every((call) => call.name === "order_status" || BRIDGE_POLLS.has(call.name));
   const limited = statusOnly
     ? rateLimit(`mcp-status:${caller}`, MCP.statusChecksPerMinute, 60_000)
     : rateLimit(`mcp:${caller}`, wallet ? MCP.requestsPerWalletPerMinute : MCP.requestsPerMinute, 60_000);
@@ -115,7 +116,10 @@ async function serve(request: Request): Promise<Response> {
     if (!(error instanceof GuardError)) throw error;
     return Response.json({ jsonrpc: "2.0", error: { code: -32000, message: "Todoku's agent endpoint is paused for a moment." }, id: null }, { status: 503 });
   }
-  const handler = createMcpHandler(() => createTodokuMcpServer(ip, wallet), {
+  // Todoku Bridge's tools ride along (read from the bridge, kept a few minutes); without them Todoku's own still work.
+  const bridge = await bridgeCatalog();
+  const forClaude = /claude|anthropic/i.test(request.headers.get("user-agent") ?? "");
+  const handler = createMcpHandler(() => createTodokuMcpServer(ip, wallet, bridge, forClaude), {
     responseMode: "json",
     onerror: (error) => console.warn("[mcp]", error.message),
   });

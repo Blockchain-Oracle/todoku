@@ -16,6 +16,8 @@ const serverSchema = z.object({
   LIFI_API_KEY: optionalSecret,
   /** The fee-cover (drip) wallet: one key, one chain-scoped ledger (its Tron address is the same key). */
   DRIP_KEY: hexKey.optional(),
+  /** Shared with Todoku (its BRIDGE_MCP_KEY): Todoku's connector names the chat-app caller behind each MCP call. */
+  MCP_PEER_KEY: optionalSecret,
   /** The fee-cover wallet on Solana: the secret key as a JSON array (servers), or a file holding it (local). */
   DRIP_SOLANA_SECRET: optionalSecret,
   DRIP_SOLANA_KEYPAIR_FILE: optionalSecret,

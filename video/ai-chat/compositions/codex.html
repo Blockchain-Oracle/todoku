@@ -1,0 +1,260 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Funnel Sans";
+      src: url("assets/fonts/funnel-sans.woff2") format("woff2");
+      font-weight: 300 800;
+    }
+    @font-face {
+      font-family: "Funnel Display";
+      src: url("assets/fonts/funnel-display.woff2") format("woff2");
+      font-weight: 500 700;
+    }
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("assets/fonts/geist-mono.woff2") format("woff2");
+      font-weight: 100 900;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #f2efe9;
+      font-family: "Funnel Sans";
+      color: #161617;
+    }
+    #codex-win {
+      position: absolute;
+      left: 40px;
+      top: 40px;
+      width: 1520px;
+      height: 1120px;
+      background: #ffffff;
+      border: 1px solid #ddd7cc;
+      border-radius: 36px;
+      box-shadow: 0 30px 80px rgba(22, 22, 23, 0.1);
+      overflow: hidden;
+    }
+    #codex-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 104px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid #eee9e0;
+    }
+    #codex-tabs {
+      position: relative;
+      display: flex;
+      background: #f2efe9;
+      border-radius: 999px;
+      padding: 6px;
+    }
+    #codex-tabs .tab {
+      position: relative;
+      z-index: 1;
+      width: 236px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      font-weight: 500;
+      font-size: 31px;
+      color: #454340;
+    }
+    #codex-tabs .tab img {
+      width: 32px;
+      height: 32px;
+    }
+    #codex-pill {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      width: 236px;
+      height: 64px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px #e6e0d6;
+    }
+    #codex-stage {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 104px;
+      bottom: 0;
+    }
+    #codex-hello {
+      opacity: 0;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 360px;
+      text-align: center;
+      font-family: "Funnel Display";
+      font-weight: 600;
+      font-size: 64px;
+      letter-spacing: -0.02em;
+    }
+    #codex-composer {
+      position: absolute;
+      left: 170px;
+      width: 1180px;
+      bottom: 36px;
+      height: 120px;
+      border: 1px solid #ddd7cc;
+      border-radius: 30px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+    #codex-place {
+      position: absolute;
+      left: 36px;
+      top: 0;
+      height: 120px;
+      line-height: 120px;
+      font-size: 36px;
+      color: #8f8b84;
+    }
+    #codex-send {
+      position: absolute;
+      right: 22px;
+      top: 26px;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #161617;
+      display: grid;
+      place-items: center;
+    }
+    #codex-term {
+      position: absolute;
+      left: 90px;
+      width: 1340px;
+      top: 170px;
+      height: 560px;
+      border-radius: 28px;
+      background: #161617;
+      padding: 48px 52px;
+      font-family: "Geist Mono";
+      font-size: 28px;
+      line-height: 46px;
+      opacity: 0;
+      color: #e8e3da;
+    }
+    #codex-term .head {
+      color: #8f8b84;
+      margin-bottom: 26px;
+    }
+    #codex-term .line {
+      white-space: pre;
+    }
+    #codex-l2,
+    #codex-l4,
+    #codex-l5,
+    #codex-l6 {
+      opacity: 0;
+      filter: blur(4px);
+    }
+    #codex-term .mark {
+      color: #ff6a33;
+    }
+    #codex-term .ok {
+      color: #5bc18a;
+    }
+    #codex-term .dim {
+      color: #a29e97;
+    }
+    #codex-cursor {
+      display: inline-block;
+      width: 15px;
+      height: 32px;
+      vertical-align: -6px;
+      background: #e8e3da;
+    }
+  </style>
+
+  <div id="root" data-composition-id="codex" data-width="1600" data-height="1200">
+    <div id="codex-win">
+      <div id="codex-bar">
+        <div id="codex-tabs">
+          <div id="codex-pill"></div>
+          <div class="tab"><img src="assets/logos/claude.svg" alt="" />Claude</div>
+          <div class="tab"><img src="assets/logos/chatgpt.svg" alt="" />ChatGPT</div>
+          <div class="tab"><img src="assets/logos/codex.svg" alt="" />Codex</div>
+        </div>
+      </div>
+
+      <div id="codex-stage">
+        <h1 id="codex-hello">How can I help you today?</h1>
+
+        <div id="codex-term">
+          <div class="line head">~ codex · todoku connected</div>
+          <div class="line" id="codex-ask"><span class="mark">› </span><span id="codex-typed"></span><span id="codex-cursor"></span></div>
+          <div class="line" id="codex-l1">&nbsp;</div>
+          <div class="line" id="codex-l2"><span class="ok">•</span> Called todoku.quote <span class="dim">(ng-airtime-mtn, ₦500)</span></div>
+          <div class="line" id="codex-l3">&nbsp;</div>
+          <div class="line" id="codex-l4">  MTN, Phone •••• 1111: ₦500. Waiting for payment, open for 72 h.</div>
+          <div class="line" id="codex-l5">  Pay link: todokupay.xyz/p/vZiaE9q2V-Sr</div>
+          <div class="line" id="codex-l6">  Open it, or scan its QR code, and pay with QIE in your own wallet.</div>
+        </div>
+
+        <div id="codex-composer">
+          <span id="codex-place">Ask anything</span>
+          <div id="codex-send">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f2efe9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ASK = "top up 0801 111 1111 with ₦500 MTN airtime";
+      const typed = document.getElementById("codex-typed");
+      const tl = gsap.timeline({ paused: true });
+      const lines = ["#codex-l2", "#codex-l4", "#codex-l5", "#codex-l6"];
+
+      // Picks up from the chat's last frame: the empty window on the Claude tab.
+      tl.set("#codex-pill", { x: 0 }, 0);
+      tl.set("#codex-composer", { opacity: 1 }, 0);
+
+      // The ask, typed in the terminal: a function of time alone.
+      const clock = { t: 0 };
+      const from = 0.6;
+      const to = 1.4;
+      tl.fromTo(
+        clock,
+        { t: 0 },
+        {
+          t: 6.19,
+          duration: 6.19,
+          ease: "none",
+          onUpdate: () => {
+            const k = Math.max(0, Math.min(1, (clock.t - from) / (to - from)));
+            typed.textContent = ASK.slice(0, Math.round(k * ASK.length));
+          },
+        },
+        0,
+      );
+
+      // To Codex.
+      tl.to("#codex-pill", { x: 472, duration: 0.35, ease: "power3.inOut" }, 0);
+      tl.to("#codex-composer", { opacity: 0, duration: 0.15, ease: "power2.in" }, 0.05);
+      tl.fromTo("#codex-term", { opacity: 0, y: 18, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, 0.25);
+      tl.set("#codex-cursor", { opacity: 0 }, 1.45);
+      tl.to(lines, { opacity: 1, filter: "blur(0px)", duration: 0.15, stagger: 0.14, ease: "power2.out" }, 1.6);
+
+      // Back to the empty chat on Claude: the loop's first frame.
+      tl.to("#codex-term", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 5.4);
+      tl.to("#codex-pill", { x: 0, duration: 0.35, ease: "power3.inOut" }, 5.45);
+      tl.to("#codex-composer", { opacity: 1, duration: 0.2, ease: "power2.out" }, 5.6);
+      tl.fromTo("#codex-hello", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power2.out" }, 5.7);
+
+      window.__timelines["codex"] = tl;
+    })();
+  </script>
+</template>

@@ -12,3 +12,5 @@ next-env.d.ts
 # Agent notes stay out of git.
 AGENTS.md
 CLAUDE.md
+# The MCP card build (scripts/build-mcp-card.mjs).
+/src/mcp/generated/

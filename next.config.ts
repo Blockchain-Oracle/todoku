@@ -3,10 +3,15 @@ import type { NextConfig } from "next";
 
 /**
  * mcp.<app host> (mcp.todokupay.xyz) is the MCP's own home: the endpoint (/mcp, src/app/mcp/route.ts + src/proxy.ts),
- * its sign-in metadata (/.well-known) and the guide at /. Every other path there belongs to the main site.
+ * its sign-in metadata (/.well-known), the page at / (src/app/mcp-home), the Claude Code plugin (/marketplace.json,
+ * /plugins/) and the files that page shows. Every other path there belongs to the main site.
  */
-const APP_ORIGIN = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").origin;
+const APP = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000");
+const APP_ORIGIN = APP.origin;
+const MCP_ORIGIN = `${APP.protocol}//mcp.${APP.host}`;
 const ON_MCP_HOST = [{ type: "host" as const, value: "mcp\\..+" }];
+/** What the MCP host serves itself: the endpoint, its metadata, its page and the page's files. */
+const MCP_OWN = "mcp$|mcp-home$|\\.well-known/|_next/|marketplace\\.json$|plugins/|logos/|docs/shots/|icon|favicon|apple-icon";
 
 const nextConfig: NextConfig = {
   // The floating dev badge covers the app's own navigation in local screenshots.
@@ -36,18 +41,22 @@ const nextConfig: NextConfig = {
     return [
       // The docs' four sections are tabs, so /docs itself opens the Guide.
       { source: "/docs", destination: "/docs/guide", permanent: false },
-      // The MCP host: its root opens the AI apps guide (until the MCP home page ships); anything that isn't the
-      // endpoint, its metadata or Next's own assets goes to the main site.
-      { source: "/", has: ON_MCP_HOST, destination: `${APP_ORIGIN}/docs/guide/ai-apps`, permanent: false },
-      { source: "/:path((?!mcp$|\\.well-known/|_next/).+)", has: ON_MCP_HOST, destination: `${APP_ORIGIN}/:path`, permanent: false },
+      // The MCP host: anything it doesn't serve itself goes to the main site; the MCP home lives only on its host.
+      { source: `/:path((?!${MCP_OWN}).+)`, has: ON_MCP_HOST, destination: `${APP_ORIGIN}/:path`, permanent: false },
+      { source: "/mcp-home", missing: ON_MCP_HOST, destination: `${MCP_ORIGIN}/`, permanent: false },
     ];
   },
   // Every docs page as Markdown for AI readers: /docs/<page>.md, and each section's full text as .txt.
   async rewrites() {
-    return [
-      { source: "/docs/:path*.md", destination: "/llms.mdx/docs/:path*.md" },
-      { source: "/docs/:path*.txt", destination: "/llms.mdx/docs/:path*.txt" },
-    ];
+    return {
+      // The MCP host's root is the MCP home (before the landing page at / is matched).
+      beforeFiles: [{ source: "/", has: ON_MCP_HOST, destination: "/mcp-home" }],
+      afterFiles: [
+        { source: "/docs/:path*.md", destination: "/llms.mdx/docs/:path*.md" },
+        { source: "/docs/:path*.txt", destination: "/llms.mdx/docs/:path*.txt" },
+      ],
+      fallback: [],
+    };
   },
   turbopack: {
     rules: {

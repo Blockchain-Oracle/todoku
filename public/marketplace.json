@@ -1,0 +1,21 @@
+{
+  "name": "todoku",
+  "owner": {
+    "name": "Todoku",
+    "url": "https://todokupay.xyz"
+  },
+  "description": "Todoku for Claude Code: pay Nigerian bills with QIE, and bridge to QIE from ten chains.",
+  "plugins": [
+    {
+      "name": "todoku",
+      "description": "Pay Nigerian bills with QIE, and bridge to QIE from ten chains.",
+      "version": "1.0.0",
+      "homepage": "https://mcp.todokupay.xyz",
+      "source": {
+        "source": "archive",
+        "url": "https://mcp.todokupay.xyz/plugins/todoku.zip",
+        "sha256": "2521ab080b86e254800fe515a276ef805c2a76a97a0841b08593e39903b84c1e"
+      }
+    }
+  ]
+}

@@ -210,7 +210,8 @@ function header(c: BillCard, editable: boolean): string {
   const logo = logoTag(b?.logoUrl ?? c.service.logoUrl, name);
   const typed = draft?.recipient ? draft.recipient : "";
   const sub = [typed || c.recipient, typed ? preview?.holder : c.holder].filter(Boolean).join(" · ");
-  const who = `<div class="name">${esc(name)}<span class="kind">${esc(KIND[c.service.kind] ?? "")}</span></div><div class="sub">${esc(sub)}</div>`;
+  const test = c.testMode ? `<span class="test" title="Bills go through VTpass’s test system until live access opens. Your QIE and the escrow are real, on QIE mainnet.">Test bills</span>` : "";
+  const who = `<div class="name">${esc(name)}<span class="kind">${esc(KIND[c.service.kind] ?? "")}</span>${test}</div><div class="sub">${esc(sub)}</div>`;
   const whoBlock = editable
     ? `<button class="tap who" data-part="biller" aria-expanded="${open === "biller"}" aria-label="Change the biller"><span style="min-width:0">${who}</span>${CHEV}</button>`
     : `<div class="who">${who}</div>`;

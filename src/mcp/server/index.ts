@@ -28,6 +28,9 @@ import { rateLimit } from "@/server/rate-limit";
 import { type RateCurrency, currentRate } from "@/server/rates";
 import { qiePerUsd } from "@/server/rates/qie";
 
+import { type BridgeCatalog, registerBridge } from "@/mcp/bridge";
+import { mcpEndpoint } from "@/mcp/url";
+
 import { cardFromOrder, cardFromPayLink, cardText } from "./card";
 import { BILL_CARD_SHELL, BILL_CARD_VERSION } from "../generated/bill-card-html";
 
@@ -39,12 +42,14 @@ import { BILL_CARD_SHELL, BILL_CARD_VERSION } from "../generated/bill-card-html"
  */
 
 const INSTRUCTIONS = [
+  "Pay Nigerian bills with QIE, and bridge to QIE from ten chains.",
   "Todoku pays Nigerian airtime, data, electricity, TV and exam PINs with the QIE coin. The money waits in an escrow on QIE until the bill arrives, and comes back on its own if it doesn't.",
   "Flow: list_services (pick a service; pass serviceId to see its plans) → verify_recipient (meters, smartcards and JAMB profiles: the holder's name, the minimum, what's due) → quote → order_status.",
   "quote returns a pay link for a person to open and pay. To pay from a wallet you control, pass `payer`: you get the unsigned transaction(s) to sign within the quote's lifetime instead.",
   "Hosts that draw MCP Apps show quote and order_status as a Todoku card: the person can change the biller, amount, number, plan or note right on it before anyone pays (priced live in QIE), then pay from its QR or Open to pay, and it follows the bill to Delivered. When it shows, point the person to it instead of repeating the link.",
   "To call off a pay link nobody has paid, use cancel_bill (or the card's Cancel).",
   "Signing in is optional. my_orders and my_recipients (and quote with savedRecipientId) ask the person to connect Todoku with their wallet first; after that, pay links are made in their name. A sign-in never moves money.",
+  "No QIE yet? Todoku Bridge brings it from Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron or TON: call bridge_quote (for example 5 USDC on Base), and the Todoku Bridge card lets the person pick a route, connect their own wallet and sign. Then make the bill with quote as usual. bridge_status shows where a transfer (t_…) stands.",
   "Never ask anyone for a private key. Amounts are in naira.",
 ].join("\n\n");
 
@@ -177,9 +182,11 @@ const billFields = {
  * One server per request (stateless). `ip` scopes the rate limits to the caller; `wallet` is the signed-in wallet
  * (from a verified token), or null.
  */
-export function createTodokuMcpServer(ip: string, wallet: string | null = null): McpServer {
+export function createTodokuMcpServer(ip: string, wallet: string | null = null, bridge: BridgeCatalog | null = null, forClaude = false): McpServer {
   const signedIn = wallet && isAddress(wallet) ? getAddress(wallet) : null;
   const server = new McpServer(serverInfo(), { instructions: INSTRUCTIONS });
+  // Todoku Bridge's tools and card (bridge_quote, bridge_status), passed through to the bridge's own MCP server.
+  if (bridge) registerBridge(server, bridge, { ip, connectorUrl: mcpEndpoint(), forClaude });
 
   // The card is a small page; its code (card.js) and the billers' logos load from Todoku's own origin. Everything it
   // reads goes through tools, so it asks for no network access of its own.

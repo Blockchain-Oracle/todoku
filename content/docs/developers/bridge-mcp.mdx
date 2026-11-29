@@ -1,0 +1,75 @@
+---
+title: Bridge MCP
+description: "Todoku Bridge as an MCP server at bridge.todokupay.xyz/mcp (and on Todoku's own connector): price every route into QIE, sign in your own wallet from the card, and follow the transfer to QIE. No sign-in, no keys held."
+icon: ArrowLeftRight
+---
+
+```text
+https://bridge.todokupay.xyz/mcp
+```
+
+Streamable HTTP, stateless, CORS open, no sign-in. Todoku's connector (`mcp.todokupay.xyz/mcp`) carries the same tools and card, passed through unchanged, so adding Todoku is enough; this address is for anyone who wants the bridge alone.
+
+Every tool acts through the bridge's own API handlers, with the same checks and limits as the website ([Todoku Bridge](/docs/guide/bridge)).
+
+## Tools the model calls
+
+| Tool | Inputs | Returns |
+| --- | --- | --- |
+| `bridge_quote` | `fromChain` (`ethereum`, `bsc`, `base`, `arbitrum`, `optimism`, `polygon`, `avalanche`, `solana`, `tron`, `ton`, `qie`), `fromToken` (a symbol or an address), `amount` (in that token's units), `toChain` (default `qie`), `toToken` (default `QIE`), `user?`, `recipient?` | Every route, each with what lands, at least what lands, the time, the fees, the signatures and the tags (best, fastest); routes that can't run and why; a link to the bridge page. Reads only |
+| `bridge_status` | `id` (`t_…`) | Where the transfer stands, in words (on its way, waiting for its release by the sender, released, done with the QIE that landed, refunded), and the card on it |
+
+Example:
+
+```json
+{ "name": "bridge_quote", "arguments": { "fromChain": "base", "fromToken": "USDC", "amount": 25 } }
+```
+
+```text
+Todoku Bridge: 25 USDC on Base → QIE on QIE.
+- Relay → QIE Bridge via BNB Chain: 149.4638 QIE, about 18 s, $0.32 in fees, 3 signatures (best)
+- Relay → QIE Bridge via Ethereum: 148.197 QIE, about 3 min, $0.26 in fees, 3 signatures
+```
+
+## Tools only the card calls
+
+| Tool | What it does |
+| --- | --- |
+| `bridge_tokens` | The picker's list: popular tokens per chain, QIE's own list, Solana/Tron/TON tokens, or a search |
+| `bridge_deposit` | A Relay deposit address for sending from an exchange or any wallet (EVM sources, the BNB Chain lane) |
+| `bridge_relay_seen` | What Relay has seen of a request: the deposit, the fill, a refund |
+| `bridge_record` | Records the transfer once its first transaction exists (checked on chain or against Relay), then its release |
+| `bridge_view` | Where a transfer stands now |
+| `bridge_release` | The release transaction for a filled transfer: only for the wallet that sent it, sized to what arrived and what the wallet still holds, refused while the lane is paused, with a gas check |
+| `bridge_cover` | Asks Todoku's fee cover for the network fee (for the release, or for the first steps on the source chain); the bridge's own policy decides |
+| `bridge_chain` | A wallet's balance of a chain's own coin, and whether a transaction has landed |
+| `bridge_permit` | Hands Relay a signed gasless-USDC authorisation |
+
+## The card
+
+`bridge_quote` and `bridge_status` carry the resource `ui://todoku/bridge-card-v1.html` (`text/html;profile=mcp-app`). Its code loads from the bridge's origin; the wallet's part loads only when someone taps **Connect wallet**.
+
+- **The quote.** You send / You get panels, the flip, a picker with chain chips and search, and every route. Typing re-prices.
+- **The wallet.** WalletConnect inside the card: its pairing code is drawn as the card's own QR, and each request names its chain. The person approves every step in their wallet.
+- **The run, for a route into native QIE from an EVM chain.** Gas on the source chain if Todoku covers it → the source steps (approve, deposit, or a gasless USDC signature) → the transfer recorded → Relay's fill on BNB Chain or Ethereum → gas for the release → the release, signed by the sender → QIE paid on QIE. Each step shows its transaction; a declined or failed step offers **Try again** from where it stopped.
+- **Send from an exchange instead.** A deposit address with its QR, the exact amount and the network; the card watches for the deposit (up to an hour), then runs on to the release.
+- **A transfer opened by `bridge_status`.** The same steps from the record; when the release is waiting, one button signs it.
+- **Elsewhere.** Solana, Tron and TON wallets, multi-leg routes and sends to someone else finish on Todoku Bridge's page, which the card opens.
+
+Content Security Policy it asks for: WalletConnect's relay, verify and RPC hosts (`connectDomains`), Verify's frame (`frameDomains`), and the token logo hosts (`resourceDomains`). In Claude it names its sandbox (`ui.domain`, the first 32 hex of SHA-256 of the connector URL at `claudemcpcontent.com`).
+
+## Limits
+
+| | |
+| --- | --- |
+| Per caller | 600 MCP requests a minute |
+| Quotes | 30 a minute per caller (the bridge's own limit) |
+| Transfers recorded, releases reported | 20 a minute per caller |
+| Deposit addresses | 10 a minute per caller |
+| Fee cover | 5 asks a minute per caller, and the drip policy's own daily rules |
+
+Through Todoku's connector, a key shared by the two servers lets the bridge count each chat-app caller apart instead of Todoku as one caller.
+
+## It can't spend
+
+The bridge holds no keys of anyone's. Every transaction is built from on-chain reads and signed in the person's own wallet: the deposit on their chain, and the release, which only the sending wallet can sign. Todoku takes no fee.

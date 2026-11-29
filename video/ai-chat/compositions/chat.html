@@ -1,0 +1,394 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Funnel Sans";
+      src: url("assets/fonts/funnel-sans.woff2") format("woff2");
+      font-weight: 300 800;
+    }
+    @font-face {
+      font-family: "Funnel Display";
+      src: url("assets/fonts/funnel-display.woff2") format("woff2");
+      font-weight: 500 700;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #f2efe9;
+      font-family: "Funnel Sans";
+      color: #161617;
+    }
+    #chat-win {
+      position: absolute;
+      left: 40px;
+      top: 40px;
+      width: 1520px;
+      height: 1120px;
+      background: #ffffff;
+      border: 1px solid #ddd7cc;
+      border-radius: 36px;
+      box-shadow: 0 30px 80px rgba(22, 22, 23, 0.1);
+      overflow: hidden;
+    }
+    #chat-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 104px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid #eee9e0;
+    }
+    #chat-tabs {
+      position: relative;
+      display: flex;
+      background: #f2efe9;
+      border-radius: 999px;
+      padding: 6px;
+    }
+    #chat-tabs .tab {
+      position: relative;
+      z-index: 1;
+      width: 236px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      font-weight: 500;
+      font-size: 31px;
+      color: #454340;
+    }
+    #chat-tabs .tab img {
+      width: 32px;
+      height: 32px;
+    }
+    #chat-pill {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      width: 236px;
+      height: 64px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px #e6e0d6;
+    }
+    #chat-stage {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 104px;
+      bottom: 0;
+    }
+    #chat-hello {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 360px;
+      text-align: center;
+      font-family: "Funnel Display";
+      font-weight: 600;
+      font-size: 64px;
+      letter-spacing: -0.02em;
+    }
+    #chat-composer {
+      position: absolute;
+      left: 170px;
+      width: 1180px;
+      bottom: 36px;
+      height: 120px;
+      border: 1px solid #ddd7cc;
+      border-radius: 30px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+    #chat-place,
+    #chat-typed {
+      position: absolute;
+      left: 36px;
+      top: 0;
+      height: 120px;
+      line-height: 120px;
+      font-size: 36px;
+      white-space: nowrap;
+    }
+    #chat-place {
+      color: #8f8b84;
+    }
+    #chat-caret {
+      display: inline-block;
+      width: 2px;
+      height: 42px;
+      margin-left: 3px;
+      vertical-align: -8px;
+      opacity: 0;
+      background: #ff5a1f;
+    }
+    #chat-send {
+      position: absolute;
+      right: 22px;
+      top: 26px;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #161617;
+      display: grid;
+      place-items: center;
+    }
+    #chat-view {
+      position: absolute;
+      left: 170px;
+      width: 1180px;
+      top: 30px;
+      height: 806px;
+      overflow: hidden;
+    }
+    #chat-thread {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1180px;
+      height: 2200px;
+    }
+    .ex {
+      position: absolute;
+      left: 0;
+      width: 1180px;
+      height: 1100px;
+    }
+    .you {
+      position: absolute;
+      right: 0;
+      top: 0;
+      max-width: 1000px;
+      padding: 22px 32px;
+      border-radius: 30px;
+      background: #efe9df;
+      font-size: 36px;
+      line-height: 48px;
+      opacity: 0;
+      white-space: nowrap;
+    }
+    .using {
+      position: absolute;
+      left: 0;
+      top: 120px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 28px;
+      opacity: 0;
+      color: #66635e;
+    }
+    .using svg.mark {
+      width: 38px;
+      height: 38px;
+    }
+    .spin {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 3px solid #ddd7cc;
+      border-top-color: #161617;
+    }
+    .tick {
+      position: absolute;
+      right: -2px;
+      width: 30px;
+      height: 30px;
+      color: #1e7a4e;
+      opacity: 0;
+    }
+    .say {
+      position: absolute;
+      left: 0;
+      top: 180px;
+      font-size: 36px;
+      line-height: 48px;
+      color: #161617;
+      white-space: nowrap;
+    }
+    .say .w {
+      display: inline-block;
+      margin-right: 0.26em;
+      opacity: 0;
+      filter: blur(6px);
+    }
+    .cards {
+      position: absolute;
+      left: 0;
+      top: 254px;
+      width: 940px;
+    }
+    .cards img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 940px;
+      height: auto;
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root" data-composition-id="chat" data-width="1600" data-height="1200">
+    <div id="chat-win">
+      <div id="chat-bar">
+        <div id="chat-tabs">
+          <div id="chat-pill"></div>
+          <div class="tab"><img src="assets/logos/claude.svg" alt="" />Claude</div>
+          <div class="tab"><img src="assets/logos/chatgpt.svg" alt="" />ChatGPT</div>
+          <div class="tab"><img src="assets/logos/codex.svg" alt="" />Codex</div>
+        </div>
+      </div>
+
+      <div id="chat-stage">
+        <h1 id="chat-hello">How can I help you today?</h1>
+
+        <div id="chat-view" data-layout-allow-overflow>
+          <div id="chat-thread">
+            <!-- First ask: the bill -->
+            <div class="ex" id="chat-ex1" style="top: 0">
+              <div class="you" id="chat-you1"></div>
+              <div class="using" id="chat-using1">
+                <svg class="mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#161617" /><path d="M12.6 9.5h3v3.6h3.9v2.9h-3.9v5.3c0 .8.4 1.2 1.2 1.2h2.7v2.9h-3.3c-2.4 0-3.6-1.2-3.6-3.6V16h-2.1v-2.9h2.1z" fill="#f2efe9" /><circle cx="21.6" cy="10.4" r="2.5" fill="#ff5a1f" /></svg>
+                <span>Using Todoku</span>
+                <span style="position: relative; width: 30px; height: 30px; display: grid; place-items: center">
+                  <span class="spin" id="chat-spin1"></span>
+                  <svg class="tick" id="chat-tick1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </span>
+              </div>
+              <p class="say" id="chat-say1"><span class="w">Here’s</span><span class="w">the</span><span class="w">bill.</span><span class="w">Change</span><span class="w">anything</span><span class="w">on</span><span class="w">the</span><span class="w">card</span><span class="w">before</span><span class="w">you</span><span class="w">pay.</span></p>
+              <div class="cards">
+                <img id="chat-c-quote" src="assets/cards/bill-quote.webp" alt="" />
+                <img id="chat-c-edit" src="assets/cards/bill-edit.webp" alt="" />
+                <img id="chat-c-edited" src="assets/cards/bill-edited.webp" alt="" />
+                <img id="chat-c-delivered" src="assets/cards/bill-delivered.webp" alt="" />
+              </div>
+            </div>
+
+            <!-- Second ask: the bridge -->
+            <div class="ex" id="chat-ex2" style="top: 853px">
+              <div class="you" id="chat-you2"></div>
+              <div class="using" id="chat-using2">
+                <svg class="mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#161617" /><path d="M12.6 9.5h3v3.6h3.9v2.9h-3.9v5.3c0 .8.4 1.2 1.2 1.2h2.7v2.9h-3.3c-2.4 0-3.6-1.2-3.6-3.6V16h-2.1v-2.9h2.1z" fill="#f2efe9" /><circle cx="21.6" cy="10.4" r="2.5" fill="#ff5a1f" /></svg>
+                <span>Using Todoku</span>
+                <span style="position: relative; width: 30px; height: 30px; display: grid; place-items: center">
+                  <span class="spin" id="chat-spin2"></span>
+                  <svg class="tick" id="chat-tick2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </span>
+              </div>
+              <p class="say" id="chat-say2"><span class="w">Every</span><span class="w">route,</span><span class="w">priced.</span><span class="w">Connect</span><span class="w">your</span><span class="w">wallet</span><span class="w">on</span><span class="w">the</span><span class="w">card</span><span class="w">to</span><span class="w">sign.</span></p>
+              <div class="cards">
+                <img id="chat-c-bridge" src="assets/cards/bridge-quote.webp" alt="" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="chat-composer">
+          <span id="chat-place">Ask anything</span>
+          <span id="chat-typed"><span id="chat-text"></span><span id="chat-caret"></span></span>
+          <div id="chat-send">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f2efe9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      const ask1 = v.ask1 || "Top up my mum’s MTN, 0801 111 1111, with ₦500";
+      const ask2 = v.ask2 || "Bridge 25 USDC from Base to QIE";
+      const src = { quote: v.cardQuote, edit: v.cardEdit, edited: v.cardEdited, delivered: v.cardDelivered, bridge: v.cardBridge };
+      for (const [key, value] of Object.entries(src)) if (value) document.getElementById(`chat-c-${key}`).src = value;
+      document.getElementById("chat-you1").textContent = ask1;
+      document.getElementById("chat-you2").textContent = ask2;
+
+      const text = document.getElementById("chat-text");
+      const tl = gsap.timeline({ paused: true });
+      const arrive = { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" };
+      const hidden = { opacity: 0, y: 18, filter: "blur(8px)" };
+
+      // The loop's first frame: the empty chat.
+      tl.set("#chat-thread", { y: 0 }, 0);
+      tl.set("#chat-view", { opacity: 1, filter: "blur(0px)" }, 0);
+      tl.set("#chat-hello", { opacity: 1, filter: "blur(0px)" }, 0);
+
+      // The composer's text is a function of time alone (one clock tween), so any frame renders the same on its own.
+      const typing = [
+        { from: 0.5, to: 2.0, until: 2.2, words: ask1 },
+        { from: 9.0, to: 10.0, until: 10.15, words: ask2 },
+      ];
+      const composerAt = (t) => {
+        const run = typing.find((r) => t >= r.from && t < r.until);
+        if (!run) return "";
+        const k = Math.min(1, (t - run.from) / (run.to - run.from));
+        return run.words.slice(0, Math.round(k * run.words.length));
+      };
+      const clock = { t: 0 };
+      tl.fromTo(clock, { t: 0 }, { t: 14.19, duration: 14.19, ease: "none", onUpdate: () => (text.textContent = composerAt(clock.t)) }, 0);
+      function type(at, until) {
+        tl.set("#chat-place", { opacity: 0 }, at);
+        tl.set("#chat-caret", { opacity: 1 }, at);
+        tl.set("#chat-caret", { opacity: 0 }, until);
+        tl.set("#chat-place", { opacity: 1 }, until);
+      }
+      function send(at) {
+        tl.fromTo("#chat-send", { scale: 1 }, { scale: 0.9, duration: 0.08, ease: "power2.in" }, at);
+        tl.to("#chat-send", { scale: 1, duration: 0.14, ease: "power3.out" }, at + 0.08);
+      }
+      function using(n, at, done) {
+        tl.fromTo(`#chat-using${n}`, hidden, { ...arrive, duration: 0.3 }, at);
+        tl.fromTo(`#chat-spin${n}`, { rotation: 0, opacity: 1 }, { rotation: 720, duration: done - at, ease: "none" }, at);
+        tl.to(`#chat-spin${n}`, { opacity: 0, duration: 0.1 }, done);
+        tl.fromTo(`#chat-tick${n}`, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "expo.out" }, done);
+      }
+      function say(n, at) {
+        tl.to(`#chat-say${n} .w`, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.07, ease: "power2.out" }, at);
+      }
+      function swap(from, to, at) {
+        tl.to(from, { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, at);
+        tl.fromTo(to, { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power2.out" }, at + 0.06);
+      }
+      function scroll(y, at, duration = 0.5) {
+        tl.to("#chat-thread", { y: -y, duration, ease: "power2.inOut" }, at);
+      }
+
+      // The bill.
+      type(0.5, 2.2);
+      send(2.1);
+      tl.to("#chat-hello", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 2.2);
+      tl.fromTo("#chat-you1", hidden, arrive, 2.3);
+      using(1, 2.75, 3.5);
+      say(1, 3.55);
+      scroll(170, 3.85, 0.55);
+      tl.fromTo("#chat-c-quote", { opacity: 0, y: 24, scale: 0.985, filter: "blur(8px)" }, { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 3.95);
+      // Changed in place: the amount opens, ₦1,000 is picked, then it's paid and delivered.
+      scroll(470, 5.55);
+      swap("#chat-c-quote", "#chat-c-edit", 5.6);
+      scroll(566, 6.55);
+      swap("#chat-c-edit", "#chat-c-edited", 6.6);
+      scroll(0, 7.75);
+      swap("#chat-c-edited", "#chat-c-delivered", 7.8);
+
+      // The bridge.
+      type(9.0, 10.15);
+      send(10.05);
+      scroll(853, 10.15, 0.55);
+      tl.fromTo("#chat-you2", hidden, arrive, 10.35);
+      using(2, 10.75, 11.35);
+      say(2, 11.4);
+      scroll(1099, 12.1, 0.55);
+      tl.fromTo("#chat-c-bridge", { opacity: 0, y: 24, scale: 0.985, filter: "blur(8px)" }, { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 12.2);
+
+      // Out to the empty window, where the next scene picks up.
+      tl.to("#chat-view", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 13.95);
+
+      window.__timelines["chat"] = tl;
+    })();
+  </script>
+</template>

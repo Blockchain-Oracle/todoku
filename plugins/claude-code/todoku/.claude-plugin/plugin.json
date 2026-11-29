@@ -1,0 +1,10 @@
+{
+  "name": "todoku",
+  "version": "1.0.0",
+  "description": "Pay Nigerian bills with QIE, and bridge to QIE from ten chains.",
+  "author": { "name": "Todoku", "url": "https://todokupay.xyz" },
+  "homepage": "https://mcp.todokupay.xyz",
+  "mcpServers": {
+    "todoku": { "type": "http", "url": "https://mcp.todokupay.xyz/mcp" }
+  }
+}

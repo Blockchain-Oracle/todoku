@@ -50,6 +50,8 @@ export interface BillCard {
   expiresAt: string | null;
   receiptUrl: string | null;
   finished: boolean;
+  /** Bills go through VTpass's test system (Test bills) while live access is closed; the QIE and escrow are real. */
+  testMode?: boolean;
 }
 
 /**

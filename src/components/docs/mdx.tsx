@@ -9,6 +9,7 @@ import type { MDXComponents } from "mdx/types";
 import type { ComponentProps } from "react";
 
 import { AiAppGrid } from "./ai-app-grid";
+import { CardStep, CardSteps, Sheet, TileLogo } from "./cards";
 import { Contracts } from "./contracts";
 import { Diagram } from "./diagram";
 import { Crop, Phone, Phones, Shot } from "./frames";
@@ -33,6 +34,10 @@ export function docsComponents(components?: MDXComponents) {
     Diagram,
     Contracts,
     AiAppGrid,
+    Sheet,
+    CardSteps,
+    CardStep,
+    TileLogo,
     img: (props: ComponentProps<"img">) => <ImageZoom {...(props as ComponentProps<typeof ImageZoom>)} />,
     ...components,
   } satisfies MDXComponents;

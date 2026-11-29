@@ -3,5 +3,19 @@
   "description": "How Todoku is built, and how to build on it",
   "icon": "Code",
   "root": true,
-  "pages": ["index", "payment-flow", "status-map", "---Build on Todoku---", "mcp", "oauth", "escrow-events", "http-api", "---Inside---", "worker", "providers", "run-it"]
+  "pages": [
+    "index",
+    "payment-flow",
+    "status-map",
+    "---Build on Todoku---",
+    "mcp",
+    "bridge-mcp",
+    "oauth",
+    "escrow-events",
+    "http-api",
+    "---Inside---",
+    "worker",
+    "providers",
+    "run-it"
+  ]
 }

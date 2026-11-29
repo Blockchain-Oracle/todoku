@@ -1,6 +1,6 @@
 import { getAddress } from "viem";
 
-import { clientEnv } from "@/config/env";
+import { clientEnv, serverEnv } from "@/config/env";
 import { serviceById } from "@/config/services";
 import { type BillCard, FINISHED_STAGES, formatCardMoney, recipientLabel, stageForOrder } from "@/mcp/bill-card";
 import { shortAddress } from "@/lib/format";
@@ -55,6 +55,7 @@ export function cardFromPayLink(view: PayLinkView): BillCard {
     payUrl: `${appUrl()}/p/${view.id}`,
     payLinkId: view.id,
     expiresAt: view.expiresAt,
+    testMode: serverEnv().VTPASS_ENV === "sandbox",
   };
   if (view.payment) {
     const stage = stageForOrder(view.payment.status);
@@ -109,6 +110,7 @@ export async function cardFromOrder(view: OrderView): Promise<BillCard> {
     expiresAt: stage === "wallet" ? view.quoteExpiresAt : null,
     receiptUrl: paid ? `${appUrl()}/r/${view.receiptSlug}` : null,
     finished: FINISHED_STAGES.has(stage),
+    testMode: view.testMode || serverEnv().VTPASS_ENV === "sandbox",
   };
 }
 
@@ -116,6 +118,7 @@ export async function cardFromOrder(view: OrderView): Promise<BillCard> {
 export function cardText(card: BillCard): string {
   const what = [card.service.name, card.plan, card.recipient].filter(Boolean).join(", ");
   const lines = [`${what}: ${formatCardMoney(card.amountNaira, card.currency)}. ${card.status}${card.detail ? ` (${card.detail})` : ""}.`];
+  if (card.testMode) lines.push("Test bills: delivered by VTpass's test system until live access opens; the QIE and the escrow are real, on QIE mainnet.");
   if (card.stage === "pay" && card.payUrl) {
     lines.push(`Pay link: ${card.payUrl}`);
     lines.push("The person opens it (or scans its QR code) and pays with QIE in their own wallet. If the Todoku card is showing, they can use its Open to pay button.");
