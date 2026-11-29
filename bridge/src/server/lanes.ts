@@ -72,3 +72,12 @@ export async function laneState(fresh = false): Promise<LaneState> {
   cache = { at: Date.now(), value };
   return value;
 }
+
+/** The lanes as numbers, for the engine's conditions (src/engine/route.ts LaneSnapshot). */
+export function laneSnapshot(state: LaneState): import("@/engine/route").LaneSnapshot {
+  const n = (v: string | null) => (v === null ? null : Number(v));
+  return {
+    bsc: { paused: state.bsc.paused, feeBps: state.bsc.feeBps, reserveQie: n(state.bsc.reserveQie) },
+    eth: { reserveQie: n(state.eth.reserveQie), inLeftQie: n(state.eth.inLeftQie), outLeftQie: n(state.eth.outLeftQie), resetsInSeconds: state.eth.resetsInSeconds },
+  };
+}

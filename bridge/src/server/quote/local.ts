@@ -35,7 +35,7 @@ interface DexQuote {
   tokenOut: { priceUsd?: number };
 }
 
-async function dexQuote(from: Token, to: Token, amount: bigint, slippageBps: number, signal: AbortSignal): Promise<DexQuote | { error: string }> {
+export async function dexQuote(from: Token, to: Token, amount: bigint, slippageBps: number, signal: AbortSignal): Promise<DexQuote | { error: string }> {
   const url = new URL("/quote", QIEDEX_API);
   url.search = new URLSearchParams({ tokenIn: dexToken(from), tokenOut: dexToken(to), amountIn: amount.toString(), slippageBps: String(slippageBps) }).toString();
   const response = await fetch(url, { signal, cache: "no-store" });

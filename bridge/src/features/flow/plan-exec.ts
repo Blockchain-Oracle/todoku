@@ -10,7 +10,7 @@ import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { findChain } from "@/engine/chains";
 import type { GasLine } from "@/engine/graph";
 import { qieBridgeV1Abi } from "@/engine/lanes";
-import { type BridgeAction, ETH_USDT, FAR, type PlanLeg, QIE_SIDE, qusdcBridgeAbi, qusdVaultAbi, stableBridgeAbi, WUSDC_QIE } from "@/engine/pairs";
+import { type BridgeAction, ETH_USDT, FAR, laneOfPlan, type PlanLeg, QIE_SIDE, qusdcBridgeAbi, qusdVaultAbi, stableBridgeAbi, WUSDC_QIE } from "@/engine/pairs";
 import type { RouterStep } from "@/engine/routers/types";
 import { isNative, type Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
@@ -210,7 +210,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
       user: h.user,
       from: { chainId: run.from.chainId, token: run.from.address, symbol: run.from.symbol, decimals: run.from.decimals, amount: run.amount.toString(), usd: run.fromUsd },
       router: "relay",
-      lane: run.legs.some((l) => l.kind === "bridge" && (l.action.chainId === 1 || l.action.get.chainId === 1)) ? "eth" : "bsc",
+      lane: laneOfPlan(run.legs),
       requestId: run.requestId,
       quotedQie: run.quotedOut.toString(),
       minQie: run.minOut.toString(),
@@ -456,9 +456,12 @@ async function bridgeCall(a: BridgeAction, amount: bigint, user: Address, note: 
     case "bsc-lock-bnb":
     case "eth-lock-eth":
     case "qie-lock-bsc":
+    case "qie-lock-eth":
       return writeContract(wagmiConfig, { address: a.contract, abi: qieBridgeV1Abi, functionName: "lock", value: amount, chainId: a.chainId });
     case "qie-burn-wbnb":
     case "qie-burn-weth":
+    case "bsc-burn-wqie":
+    case "eth-burn-wqie":
       return writeContract(wagmiConfig, { address: a.contract, abi: qieBridgeV1Abi, functionName: "burn", args: [amount], chainId: a.chainId });
     case "eth-lock-stable":
       await approveIfNeeded(a.give.address, a.contract, amount, user, a.chainId, note);

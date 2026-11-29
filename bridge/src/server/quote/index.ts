@@ -10,7 +10,7 @@ import { isLanePair } from "@/engine/pairs";
 import type { Token } from "@/engine/tokens";
 import type { LaneId } from "@/engine/routers/types";
 import { publicClient } from "@/server/chain/clients";
-import { laneState } from "@/server/lanes";
+import { laneSnapshot, laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 import { rateLimit } from "@/server/rate-limit";
 
@@ -88,14 +88,6 @@ async function topupUsd6(lane: LaneId, input: QuoteInput): Promise<number | null
   return Math.round(usd * 1e6);
 }
 
-function snapshot(state: Awaited<ReturnType<typeof laneState>>): LaneSnapshot {
-  const n = (v: string | null) => (v === null ? null : Number(v));
-  return {
-    bsc: { paused: state.bsc.paused, feeBps: state.bsc.feeBps, reserveQie: n(state.bsc.reserveQie) },
-    eth: { reserveQie: n(state.eth.reserveQie), inLeftQie: n(state.eth.inLeftQie), resetsInSeconds: state.eth.resetsInSeconds },
-  };
-}
-
 const laneLegs = (lane: LaneId, fromChainId: number): Leg[] => [
   { kind: "router", provider: "Relay", fromChainId, toChainId: LANE_INFO[lane].chainId },
   { kind: "lane-burn", provider: "QIE Bridge", fromChainId: LANE_INFO[lane].chainId, toChainId: 1990 },
@@ -112,7 +104,7 @@ export async function quoteRoutes(input: QuoteInput, signal: AbortSignal, ip: st
     return value;
   }
 
-  const [lanes, usePermit] = await Promise.all([laneState().then(snapshot), wantsPermit(input.from, input.user).catch(() => false)]);
+  const [lanes, usePermit] = await Promise.all([laneState().then(laneSnapshot), wantsPermit(input.from, input.user).catch(() => false)]);
   const user = input.user ?? PLACEHOLDER_USER;
   const notices: string[] = [];
   const unavailable: Unavailable[] = [];

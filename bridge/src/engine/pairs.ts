@@ -73,7 +73,10 @@ export type BridgeActionId =
   | "qie-burn-weth" // WETH on QIE → ETH on Ethereum (row 8)
   | "qie-burn-stable" // wUSDC.eth/wUSDT.eth on QIE → USDC/USDT on Ethereum (row 10)
   | "eth-lock-wusdc" // USDC on Ethereum → WUSDC on QIE, stable.qie.digital (row 11)
-  | "qie-burn-wusdc"; // WUSDC on QIE → USDC on Ethereum, stable.qie.digital (row 12)
+  | "qie-burn-wusdc" // WUSDC on QIE → USDC on Ethereum, stable.qie.digital (row 12)
+  | "qie-lock-eth" // QIE on QIE → WQIE on Ethereum, the Ethereum lane (row 7)
+  | "bsc-burn-wqie" // WQIE already on BNB Chain → QIE (the lane's release, no Relay round trip)
+  | "eth-burn-wqie"; // WQIE already on Ethereum → QIE
 
 export interface BridgeAction {
   id: BridgeActionId;
@@ -119,6 +122,12 @@ export function bridgeAction(id: BridgeActionId, stable?: "usdc" | "usdt"): Brid
       return { id, chainId: ETHEREUM_CHAIN_ID, contract: QUSDC_ETH_BRIDGE, farContract: QUSDC_QIE_BRIDGE, give: FAR.usdc, get: FAR.wusdc, feeBps: 0, medianSeconds: 314, approve: true, gas: 160_000n };
     case "qie-burn-wusdc":
       return { id, chainId: QIE_CHAIN_ID, contract: QUSDC_QIE_BRIDGE, farContract: QUSDC_ETH_BRIDGE, give: FAR.wusdc, get: FAR.usdc, feeBps: 0, medianSeconds: 147, approve: false, gas: 120_000n };
+    case "qie-lock-eth":
+      return { id, chainId: QIE_CHAIN_ID, contract: ETH_LANE.vault, farContract: ETH_LANE.vault, give: QIE_SIDE[0], get: FAR.ethWqie, feeBps: ETH_LANE.feeBps, medianSeconds: 102, approve: false, gas: 90_000n };
+    case "bsc-burn-wqie":
+      return { id, chainId: BSC_CHAIN_ID, contract: BSC_LANE.bscBridge, farContract: BSC_LANE.qieBridge, give: FAR.bscWqie, get: QIE_SIDE[0], feeBps: 0, medianSeconds: BSC_LANE.medianSeconds, approve: false, gas: 52_000n };
+    case "eth-burn-wqie":
+      return { id, chainId: ETHEREUM_CHAIN_ID, contract: ETH_LANE.vault, farContract: ETH_LANE.vault, give: FAR.ethWqie, get: QIE_SIDE[0], feeBps: ETH_LANE.feeBps, medianSeconds: ETH_LANE.medianSeconds, approve: false, gas: 65_000n };
   }
 }
 
@@ -165,6 +174,48 @@ export function localBlock(from: Token, to: Token): string | null {
 }
 
 const same = (a: Pick<Token, "chainId" | "address">, b: Pick<Token, "chainId" | "address">) => tokenKey(a) === tokenKey(b);
+
+/** WQIE already on a lane chain (BNB Chain or Ethereum): it burns straight into QIE. */
+export function laneWqieOf(t: Pick<Token, "chainId" | "address">): "bsc" | "eth" | null {
+  if (same(t, FAR.bscWqie)) return "bsc";
+  if (same(t, FAR.ethWqie)) return "eth";
+  return null;
+}
+
+/** Which QIE lane a plan crosses (Ethereum when a bridge step touches Ethereum): stored on the transfer for resume. */
+export function laneOfPlan(legs: readonly PlanLeg[]): "bsc" | "eth" {
+  return legs.some((l) => l.kind === "bridge" && (l.action.chainId === ETHEREUM_CHAIN_ID || l.action.get.chainId === ETHEREUM_CHAIN_ID)) ? "eth" : "bsc";
+}
+
+/**
+ * Every way one pair can go, best-known first: QIE leaves on either lane (ranked by what you keep), WQIE on a lane
+ * chain burns straight in, and every other pair has one plan. Empty when no route exists.
+ */
+export function plansFor(from: Token, to: Token): PlanLeg[][] {
+  const wqieLane = laneWqieOf(from);
+  if (wqieLane && isQieSide(to) && hasDexPool(to)) {
+    const burn: PlanLeg = { kind: "bridge", action: bridgeAction(wqieLane === "bsc" ? "bsc-burn-wqie" : "eth-burn-wqie") };
+    if (isNative(to)) return [[burn]];
+    if (to.address.toLowerCase() === QIE_CONTRACTS.wqie.toLowerCase()) return [[burn, { kind: "wrap" }]];
+    return [[burn, { kind: "dex", from: QIE_SIDE[0], to }]];
+  }
+  const first = planFor(from, to);
+  if (!first) return [];
+  // QIE (or WQIE, unwrapped first) can also leave on the Ethereum lane: WQIE on Ethereum, then Relay if needed.
+  if (directionOf(from, to) === "out" && (isNative(from) || from.address.toLowerCase() === QIE_CONTRACTS.wqie.toLowerCase())) {
+    const action = bridgeAction("qie-lock-eth");
+    const viaEth: PlanLeg[] = [...(isNative(from) ? [] : [{ kind: "unwrap" as const }]), { kind: "bridge", action }];
+    if (!same(action.get, to)) viaEth.push({ kind: "relay", from: action.get, to, later: true });
+    return [first, viaEth];
+  }
+  return [first];
+}
+
+/** The plan a transfer took (its record keeps the lane): resume rebuilds exactly those legs. */
+export function planVia(from: Token, to: Token, lane: string | null | undefined): PlanLeg[] | null {
+  const all = plansFor(from, to);
+  return all.find((legs) => laneOfPlan(legs) === lane) ?? all[0] ?? null;
+}
 
 /**
  * The legs for one pair, for every pair except "anything → native QIE / WQIE", which keeps its own engine (Relay to
@@ -217,8 +268,8 @@ export function planFor(from: Token, to: Token): PlanLeg[] | null {
 }
 
 /** "Anything off QIE → native QIE or WQIE on QIE" runs on the lane engine (Relay → WQIE → burn → release). */
-export function isLanePair(to: Pick<Token, "chainId" | "address">, from?: Pick<Token, "chainId"> | null): boolean {
-  if (from && isQieSide(from)) return false;
+export function isLanePair(to: Pick<Token, "chainId" | "address">, from?: Pick<Token, "chainId" | "address"> | null): boolean {
+  if (from && (isQieSide(from) || laneWqieOf(from))) return false;
   return to.chainId === QIE_CHAIN_ID && (isNative(to) || to.address.toLowerCase() === QIE_CONTRACTS.wqie.toLowerCase());
 }
 

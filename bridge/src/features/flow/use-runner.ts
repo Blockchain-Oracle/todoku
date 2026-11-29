@@ -17,7 +17,7 @@ import type { CoverStep } from "@/config/gas";
 import { wagmiConfig } from "@/features/wallets/config";
 import { formatAmount, shortAddress } from "@/lib/format";
 
-import { logoFor, planFor } from "@/engine/pairs";
+import { logoFor, planFor, planVia } from "@/engine/pairs";
 
 import { api, type ServerTransfer } from "./api";
 import { coverNeed, ensureGas, gasNeeded } from "./gas";
@@ -401,7 +401,8 @@ export function useRunner() {
 
   const startPlan = useCallback(
     (route: Route, from: Token, to: Token, text: string, rawAmount: bigint, slippageBps: number | null) => {
-      const legs = planFor(from, to);
+      // The legs this route was priced on (QIE can leave on either lane): never re-derived.
+      const legs = route.plan ?? planFor(from, to);
       if (!address || !legs) return;
       const id = newTransferId();
       ctx.current = null;
@@ -420,7 +421,7 @@ export function useRunner() {
       if (!t.to) return;
       const from: Token = { chainId: t.from.chainId, address: t.from.token, symbol: t.from.symbol, name: t.from.symbol, decimals: t.from.decimals, logo: logoFor(t.from.chainId, t.from.token, t.from.symbol) };
       const to: Token = { chainId: t.to.chainId, address: t.to.token, symbol: t.to.symbol, name: t.to.symbol, decimals: t.to.decimals, logo: logoFor(t.to.chainId, t.to.token, t.to.symbol), wrapped: t.to.symbol === "WQIE" };
-      const legs = planFor(from, to);
+      const legs = planVia(from, to, t.lane);
       if (!legs) return;
       ctx.current = null;
       plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null, gas: null };

@@ -16,7 +16,7 @@ import { QIE_FAMILY, type Token } from "./tokens";
 
 export interface LaneSnapshot {
   bsc: { paused: boolean | null; feeBps: number | null; reserveQie: number | null };
-  eth: { reserveQie: number | null; inLeftQie: number | null; resetsInSeconds: number | null };
+  eth: { reserveQie: number | null; inLeftQie: number | null; outLeftQie?: number | null; resetsInSeconds: number | null };
 }
 
 export type { Condition } from "./graph";
@@ -77,7 +77,7 @@ function laneFeeBps(lane: LaneId, lanes: LaneSnapshot): number {
   return lane === "eth" ? ETH_LANE.feeBps : (lanes.bsc.feeBps ?? 0);
 }
 
-function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number): string {
   if (seconds < 90) return `${Math.max(1, Math.round(seconds))} s`;
   if (seconds < 5_400) return `${Math.round(seconds / 60)} min`;
   return `${Math.round(seconds / 3_600)} h`;

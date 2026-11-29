@@ -7,16 +7,17 @@ import { GAS, QIE_KEEP_WEI } from "@/config/gas";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { chainById, findChain } from "@/engine/chains";
 import { ETHEREUM_CHAIN_ID } from "@/engine/lanes";
-import { type BridgeAction, type PlanLeg, planFor } from "@/engine/pairs";
-import { type Condition, type Leg, rankRoutes, type Route, sizeFix } from "@/engine/route";
+import { type BridgeAction, type PlanLeg, plansFor } from "@/engine/pairs";
+import { conditionsFor, type Condition, ETH_LANE_MARGIN, ETH_LANE_MAX_PER_TX, formatDuration, type Leg, rankRoutes, type Route, sizeFix } from "@/engine/route";
 import type { RouterQuote } from "@/engine/routers/types";
 import { isNative, type Token } from "@/engine/tokens";
 import { publicClient } from "@/server/chain/clients";
+import { laneSnapshot, laneState } from "@/server/lanes";
 import { prices } from "@/server/prices";
 
 import { gasPlan, type SignStep, sizeOf, sourceStep, wantsPermit } from "./gas";
 import type { QuoteResult, Unavailable } from "./index";
-import { quoteLocal } from "./local";
+import { dexQuote, quoteLocal } from "./local";
 import { relayQuote, RouterError } from "./relay";
 import { roomyMinimum } from "./minimum";
 
@@ -59,7 +60,9 @@ const legView = (legs: PlanLeg[]): Leg[] =>
       ? [{ kind: "router", provider: "Relay", fromChainId: l.from.chainId, toChainId: l.to.chainId }]
       : l.kind === "bridge"
         ? [{ kind: "lane-burn", provider: "QIE Bridge", fromChainId: l.action.chainId, toChainId: l.action.get.chainId }]
-        : [],
+        : l.kind === "dex"
+          ? [{ kind: "router", provider: "QIEDEX", fromChainId: QIE_CHAIN_ID, toChainId: QIE_CHAIN_ID }]
+          : [],
   );
 
 const afterFee = (x: bigint, bps: number) => x - (x * BigInt(bps)) / 10_000n;
@@ -77,11 +80,42 @@ export interface PlanInput {
 /** An ERC-20 approve before the bridge's own call (the stable routes). */
 const APPROVE_GAS = 46_000n;
 
+/** Every way the pair can go (QIE out on either lane), each priced, ranked by what you keep. */
 export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<QuoteResult> {
   // Both sides on QIE: a wrap, an unwrap or a QIEDEX swap (no bridge step).
   if (input.from.chainId === QIE_CHAIN_ID && input.to.chainId === QIE_CHAIN_ID) return quoteLocal(input, signal);
-  const legs = planFor(input.from, input.to);
-  if (!legs) return { routes: [], unavailable: [], notices: [COPY.noPair], quotedAt: Date.now() };
+  const all = plansFor(input.from, input.to);
+  if (!all.length) return { routes: [], unavailable: [], notices: [COPY.noPair], quotedAt: Date.now() };
+  const settled = await Promise.allSettled(all.map((legs) => quoteLegs(input, legs, signal)));
+  const done = settled.filter((r): r is PromiseFulfilledResult<QuoteResult> => r.status === "fulfilled").map((r) => r.value);
+  // Only when every way failed is it the router's fault (a 502 upstream); one lane failing leaves the other.
+  if (!done.length) throw (settled[0] as PromiseRejectedResult).reason;
+  return {
+    routes: rankRoutes(done.flatMap((r) => r.routes)),
+    unavailable: done.flatMap((r) => r.unavailable),
+    notices: [...new Set(done.flatMap((r) => r.notices))],
+    quotedAt: Date.now(),
+  };
+}
+
+/** QIE's lane limits for a bridge step that crosses a lane directly (QIE out via Ethereum, WQIE burned straight in). */
+async function laneLimits(action: BridgeAction, amount: bigint, input: PlanInput): Promise<Condition[]> {
+  if (action.id !== "qie-lock-eth" && action.id !== "bsc-burn-wqie" && action.id !== "eth-burn-wqie") return [];
+  const lanes = laneSnapshot(await laneState());
+  const qie = Number(formatUnits(amount, 18));
+  const size = sizeOf(input.from, input.amount);
+  if (action.id !== "qie-lock-eth") {
+    const lane = action.id === "bsc-burn-wqie" ? "bsc" : "eth";
+    return conditionsFor({ lane, swapImpactPct: null, usdIn: null } as unknown as RouterQuote, qie, lanes, size);
+  }
+  const left = lanes.eth.outLeftQie ?? null;
+  if (qie > ETH_LANE_MAX_PER_TX) return [{ id: "eth-cap", copy: COPY.ethPerTx(ETH_LANE_MAX_PER_TX.toLocaleString("en")), blocks: true, fix: sizeFix(size, ETH_LANE_MAX_PER_TX / qie) }];
+  if (left !== null && qie * ETH_LANE_MARGIN > left)
+    return [{ id: "eth-cap", copy: COPY.ethCap(Math.floor(left).toLocaleString("en"), formatDuration(lanes.eth.resetsInSeconds || 86_400)), blocks: true, fix: sizeFix(size, left / ETH_LANE_MARGIN / qie) }];
+  return [];
+}
+
+async function quoteLegs(input: PlanInput, legs: PlanLeg[], signal: AbortSignal): Promise<QuoteResult> {
   const bridge = legs.find((l): l is Extract<PlanLeg, { kind: "bridge" }> => l.kind === "bridge")!.action;
   const relayLeg = legs.find((l): l is Extract<PlanLeg, { kind: "relay" }> => l.kind === "relay");
   const user = input.user ?? input.placeholder;
@@ -154,6 +188,19 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
     throw error;
   }
 
+  // WQIE burned straight into QIE, then swapped there (QIEDEX): what lands is the swap's output. The QIE that
+  // arrives keeps its own swap fee back.
+  const tail = legs.at(-1);
+  if (tail?.kind === "dex" && legs[0].kind === "bridge") {
+    const keep = QIE_KEEP_WEI;
+    const into = out > keep ? out - keep : 0n;
+    const q = await dexQuote(tail.from, tail.to, into, input.slippageBps ?? 100, signal);
+    if ("error" in q) return { routes: [], unavailable: [{ id: `plan:${bridge.id}`, label: `via ${viaName}`, legs: legView(legs), reason: "no-route", copy: COPY.dexCantFill(q.error), minAmount: null }], notices: [], quotedAt: Date.now() };
+    out = BigInt(q.amountOut);
+    outMin = BigInt(q.minAmountOut);
+  }
+  conditions.push(...(await laneLimits(bridge, bridgeIn, input)));
+
   // QIE's bridge pays a burn out of what it holds on the far chain.
   const reserve = await farReserve(bridge).catch(() => null);
   const farOut = afterFee(bridgeIn, bridge.feeBps);
@@ -209,7 +256,7 @@ export async function quotePlan(input: PlanInput, signal: AbortSignal): Promise<
     gas: gas.lines,
     tags: [],
   };
-  return { routes: rankRoutes([route]), unavailable, notices: [], quotedAt: Date.now() };
+  return { routes: [route], unavailable, notices: [], quotedAt: Date.now() };
 }
 
 /**
@@ -232,6 +279,9 @@ function signSteps(input: PlanInput, legs: PlanLeg[], bridge: BridgeAction, rela
       return { chainId: leg.action.chainId, units, covered: relay?.gasTopup ? "relay" : undefined, later: true };
     }
     const units = GAS.qie[leg.kind === "dex" ? "dex" : leg.kind];
+    // Native QIE that a bridge step just delivered pays this step's fee itself.
+    const prev = legs[i - 1];
+    if (prev?.kind === "bridge" && prev.action.get.chainId === QIE_CHAIN_ID && isNative(prev.action.get)) return { chainId: QIE_CHAIN_ID, units, arrives: true };
     if (first) return isNative(input.from) ? { chainId: QIE_CHAIN_ID, units, nativeIn: input.amount } : { chainId: QIE_CHAIN_ID, units, spends: input.from.address };
     // QIE after an unwrap pays its own way; a mint after the bridge lands needs QIE the person may not have.
     return leg.kind === "unwrap" || bridge.chainId === QIE_CHAIN_ID ? { chainId: QIE_CHAIN_ID, units, arrives: legs[i - 1]?.kind === "unwrap" } : { chainId: QIE_CHAIN_ID, units, later: true };
