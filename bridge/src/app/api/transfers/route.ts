@@ -73,8 +73,8 @@ export async function POST(request: Request): Promise<Response> {
           toToken: b.to.token,
           toSymbol: b.to.symbol,
           toDecimals: b.to.decimals,
-          // The first leg is the transaction just checked; the rest are reported (and checked) as they happen.
-          legs: b.legs.map((l, i) => ({ ...l, state: i === 0 ? ("done" as const) : ("pending" as const), tx: i === 0 ? sourceTx : null })),
+          // The first leg is the transaction just checked: sent, not landed (its arrival is reported or watched next).
+          legs: b.legs.map((l, i) => ({ ...l, state: i === 0 ? ("sent" as const) : ("pending" as const), tx: i === 0 ? sourceTx : null })),
         }
       : {}),
   });

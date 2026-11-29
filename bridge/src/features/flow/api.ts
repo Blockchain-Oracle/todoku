@@ -25,7 +25,21 @@ export interface ServerTransfer {
   /** "lane": anything → native QIE. "plan": every other QIE bridge route, with its legs. */
   kind: "lane" | "plan";
   to: { chainId: number; token: string; symbol: string; decimals: number } | null;
-  legs: { id: string; kind: string; chainId: number; label: string; state: "pending" | "done"; tx: string | null; arrived?: string }[] | null;
+  legs:
+    | {
+        id: string;
+        kind: string;
+        chainId: number;
+        label: string;
+        state: "pending" | "sent" | "landed" | "done";
+        tx: string | null;
+        arrived?: string;
+        target?: { chainId: number; token: string; decimals: number };
+        before?: string;
+        expect?: string;
+        requestId?: string | null;
+      }[]
+    | null;
   from: { chainId: number; token: string; symbol: string; decimals: number; amount: string; usd: string | null };
   tx: { source: string | null; fill: string | null; burn: string | null; release: string | null; refund: string | null; finish: string | null };
 }
@@ -34,6 +48,8 @@ export interface ServerTransfer {
 export function needsFinish(t: Pick<ServerTransfer, "deliver" | "recipient" | "tx" | "kind">): boolean {
   return t.kind !== "plan" && (t.deliver === "wqie" || Boolean(t.recipient)) && !t.tx.finish;
 }
+
+export { ATOMIC_LEGS, legState } from "@/engine/legs";
 
 /** Still moving, or waiting for the user: counts toward "in progress". */
 export function isOpen(t: ServerTransfer): boolean {
@@ -61,10 +77,22 @@ export const api = {
   reportFinish: (id: string, finishTx: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ finishTx }) }),
   drip: (transferId: string) => call<{ ok: true; chainId: number; amountWei: string }>("/api/drip", { method: "POST", body: JSON.stringify({ transferId }) }),
   lanes: () => call<{ bsc: { paused: boolean | null }; eth: { inLeftQie: string | null } }>("/api/lanes?fresh=1"),
-  reportLeg: (id: string, leg: string, tx: string | null, arrived?: string, final?: boolean) =>
-    call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ leg, tx, ...(arrived ? { arrived } : {}), ...(final ? { final } : {}) }) }),
+  /** A plan leg: `sent` with its tx (and what it should bring), or `landed` with what arrived. */
+  reportLeg: (
+    id: string,
+    leg: string,
+    body: {
+      tx: string | null;
+      arrived?: string;
+      final?: boolean;
+      before?: string;
+      expect?: string;
+      requestId?: string | null;
+      target?: { chainId: number; token: string; decimals: number };
+    },
+  ) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ leg, ...body }) }),
   relayQuote: (body: { from: { chainId: number; address: string }; to: { chainId: number; address: string }; amount: string; user: string; slippageBps: number | null }) =>
-    call<{ steps: import("@/engine/routers/types").RouterStep[]; requestId: string | null }>("/api/quote/relay", { method: "POST", body: JSON.stringify(body) }),
+    call<{ steps: import("@/engine/routers/types").RouterStep[]; requestId: string | null; amountOut?: string }>("/api/quote/relay", { method: "POST", body: JSON.stringify(body) }),
   qieName: (name: string) => call<{ address: string | null }>(`/api/qie-id?name=${encodeURIComponent(name)}`),
   /** A QIEDEX swap on QIE, built for the user's wallet (the approval first when one is needed). */
   dexSwap: (body: { tokenIn: string; tokenOut: string; amount: string; user: string; slippageBps: number }) =>

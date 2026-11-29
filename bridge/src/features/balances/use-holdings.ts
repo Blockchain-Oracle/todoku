@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { erc20Abi, formatUnits } from "viem";
 
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
@@ -117,5 +117,13 @@ export function useEvmHoldings(address: `0x${string}` | undefined, tokens: Token
   }, [held, priceQuery.data]);
 
   const loading = Boolean(address) && chainQueries.some((q) => q.isPending && q.fetchStatus !== "idle");
-  return { holdings, loading, prices: priceQuery.data ?? {} };
+  /** Whether this token's balance was actually read (unread is never treated as zero, Hashi's rule). */
+  const known = useCallback(
+    (t: Token) => {
+      const data = chainQueries[EVM_CHAINS.findIndex((c) => c.id === t.chainId)]?.data;
+      return Boolean(data && tokenKey(t) in data);
+    },
+    [chainQueries],
+  );
+  return { holdings, loading, known, prices: priceQuery.data ?? {} };
 }

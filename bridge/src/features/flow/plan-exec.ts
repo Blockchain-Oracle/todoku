@@ -3,15 +3,18 @@
 import { type Address, erc20Abi, formatUnits, type Hash, parseAbi, parseEther } from "viem";
 import { sendTransaction, writeContract } from "wagmi/actions";
 
+import { QUOTE } from "@/config/constants";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { chainById, findChain } from "@/engine/chains";
 import { qieBridgeV1Abi } from "@/engine/lanes";
-import { type BridgeAction, ETH_USDT, type PlanLeg, qusdcBridgeAbi, qusdVaultAbi, stableBridgeAbi, WUSDC_QIE } from "@/engine/pairs";
+import { type BridgeAction, ETH_USDT, FAR, type PlanLeg, QIE_SIDE, qusdcBridgeAbi, qusdVaultAbi, stableBridgeAbi, WUSDC_QIE } from "@/engine/pairs";
 import type { RouterStep } from "@/engine/routers/types";
 import { isNative, type Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
 import { wagmiConfig } from "@/features/wallets/config";
 import { formatAmount } from "@/lib/format";
+
+import { ATOMIC_LEGS, legState } from "@/engine/legs";
 
 import { api, type ServerTransfer } from "./api";
 import type { StepView } from "./use-runner";
@@ -103,8 +106,9 @@ export interface PlanRun {
   to: Token;
   amount: bigint;
   legs: PlanLeg[];
-  /** The first Relay leg's steps, quoted with the route (a fresh start). */
+  /** The first Relay leg's steps, quoted with the route (a fresh start), and when they were quoted. */
   firstSteps: RouterStep[] | null;
+  quotedAt: number;
   requestId: string | null;
   fromUsd: number | null;
   quotedOut: bigint;
@@ -124,33 +128,92 @@ export class PlanError extends Error {
   }
 }
 
+/** The token a leg lands, where (what its arrival is measured in). */
+function landsIn(leg: PlanLeg): Token {
+  switch (leg.kind) {
+    case "relay":
+    case "dex":
+      return leg.to;
+    case "bridge":
+      return leg.action.get;
+    case "unwrap":
+      return QIE_SIDE[0];
+    case "wrap":
+      return QIE_SIDE[1];
+    case "qusdc-mint":
+      return QIE_SIDE[2];
+    case "qusdc-redeem":
+      return FAR.wusdc;
+  }
+}
+
+/**
+ * A leg's hash the moment the wallet returns it, kept in this browser until the server has it: a tab closed between
+ * the wallet and the server never leads to sending the same leg twice.
+ */
+interface LegMemo {
+  tx: Hash;
+  before: string;
+  expect: string;
+  requestId: string | null;
+}
+const memoKey = (id: string, i: number) => `bridge:leg:${id}:${i}`;
+function saveMemo(id: string, i: number, memo: LegMemo) {
+  try {
+    localStorage.setItem(memoKey(id, i), JSON.stringify(memo));
+  } catch {
+    // Private mode: the server copy still guards a resume once the receipt is in.
+  }
+}
+function loadMemo(id: string, i: number): LegMemo | null {
+  try {
+    const raw = localStorage.getItem(memoKey(id, i));
+    return raw ? (JSON.parse(raw) as LegMemo) : null;
+  } catch {
+    return null;
+  }
+}
+function dropMemo(id: string, i: number) {
+  try {
+    localStorage.removeItem(memoKey(id, i));
+  } catch {
+    // nothing to clear
+  }
+}
+
+const lesser = (a: bigint, b: bigint) => (a < b ? a : b);
+
+/**
+ * Runs a plan's legs in order. Each leg moves pending → sent (the user's tx, confirmed, reported with what it should
+ * bring) → landed (what arrived, measured on chain as the target's balance minus what it held before). A resumed
+ * transfer never re-sends a sent leg: it waits for that leg to land. Every leg spends only what this transfer brought,
+ * capped by what the wallet really holds.
+ */
 export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bigint }> {
   let record = run.record;
   let carry = run.amount;
-  // Resume: skip legs the server holds as done, carrying what arrived after the last one.
-  const doneIdx = new Set((record?.legs ?? []).filter((l) => l.state === "done").map((l) => Number(l.id.split("-")[1])));
-  for (const l of record?.legs ?? []) if (l.state === "done" && l.arrived) carry = BigInt(l.arrived);
+  const target = (t: Token) => ({ chainId: t.chainId, token: t.address, decimals: t.decimals });
 
-  const report = async (i: number, tx: Hash | null, arrived?: bigint, final?: boolean) => {
-    if (!record) {
-      record = await api.create({
-        id: run.id,
-        user: h.user,
-        from: { chainId: run.from.chainId, token: run.from.address, symbol: run.from.symbol, decimals: run.from.decimals, amount: run.amount.toString(), usd: run.fromUsd },
-        router: "relay",
-        lane: run.legs.some((l) => l.kind === "bridge" && (l.action.chainId === 1 || l.action.get.chainId === 1)) ? "eth" : "bsc",
-        requestId: run.requestId,
-        quotedQie: run.quotedOut.toString(),
-        minQie: run.minOut.toString(),
-        sourceTx: tx,
-        kind: "plan",
-        to: { chainId: run.to.chainId, token: run.to.address, symbol: run.to.symbol, decimals: run.to.decimals },
-        legs: legRecords(run.legs),
-      });
-      h.setTransfer(record);
-      if (arrived === undefined && !final) return;
-    }
-    record = await api.reportLeg(run.id, `leg-${i}`, tx, arrived?.toString(), final);
+  const create = async (tx: Hash) => {
+    record = await api.create({
+      id: run.id,
+      user: h.user,
+      from: { chainId: run.from.chainId, token: run.from.address, symbol: run.from.symbol, decimals: run.from.decimals, amount: run.amount.toString(), usd: run.fromUsd },
+      router: "relay",
+      lane: run.legs.some((l) => l.kind === "bridge" && (l.action.chainId === 1 || l.action.get.chainId === 1)) ? "eth" : "bsc",
+      requestId: run.requestId,
+      quotedQie: run.quotedOut.toString(),
+      minQie: run.minOut.toString(),
+      sourceTx: tx,
+      kind: "plan",
+      to: { chainId: run.to.chainId, token: run.to.address, symbol: run.to.symbol, decimals: run.to.decimals },
+      legs: legRecords(run.legs),
+    });
+    h.setTransfer(record);
+  };
+  const report = async (i: number, body: Parameters<typeof api.reportLeg>[2]) => {
+    if (!record && body.tx) await create(body.tx as Hash);
+    record = await api.reportLeg(run.id, `leg-${i}`, body);
     h.setTransfer(record);
   };
 
@@ -159,130 +222,159 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
     const last = i === run.legs.length - 1;
     const sign = `${i}-sign`;
     const land = `${i}-land`;
-    if (doneIdx.has(i)) {
-      h.patch(sign, { state: "done", tx: record?.legs?.[i]?.tx ?? undefined });
+    const lands = landsIn(leg);
+    const rec = record?.legs?.[i];
+    const state = rec ? legState(rec) : "pending";
+    if (state === "landed") {
+      h.patch(sign, { state: "done", tx: rec?.tx ?? undefined });
       h.patch(land, { state: "done" });
+      if (rec?.arrived) carry = BigInt(rec.arrived);
       continue;
     }
+    // What this leg already sent (the server's record, or this browser's note from before a closed tab).
+    const memo = loadMemo(run.id, i);
+    let tx: Hash | null = (rec?.tx as Hash | null | undefined) ?? memo?.tx ?? null;
+    let before: bigint | null = rec?.before ? BigInt(rec.before) : memo ? BigInt(memo.before) : null;
+    let expect: bigint = rec?.expect ? BigInt(rec.expect) : memo ? BigInt(memo.expect) : 1n;
+    let requestId: string | null = rec?.requestId ?? memo?.requestId ?? (i === 0 ? run.requestId : null);
     let step = sign;
     try {
-      if (leg.kind === "relay") {
-        // A Relay leg after a bridge step is priced again with what actually arrived.
-        let steps = i === 0 ? run.firstSteps : null;
-        let requestId = i === 0 ? run.requestId : null;
-        if (!steps) {
-          const keep = isNative(leg.from) ? (await readClient(leg.from.chainId).getGasPrice()) * 400_000n : 0n;
-          const quote = await api.relayQuote({ from: leg.from, to: leg.to, amount: (carry > keep ? carry - keep : 0n).toString(), user: h.user, slippageBps: h.slippageBps });
-          steps = quote.steps;
-          requestId = quote.requestId;
-          // Gas for the swap on the far chain: what the user holds, or the fee cover (proved by the bridge leg).
-          if (!isNative(leg.from)) await coverGas(leg.from.chainId, run.id, h, sign);
-        }
-        const before = await balanceOf(leg.to, h.user);
-        h.patch(sign, { state: "active", startedAt: Date.now() });
-        let lastTx: Hash | null = null;
-        for (const [n, s] of steps.entries()) {
-          if (!s.tx) continue;
-          h.patch(sign, { state: "active", note: steps.length > 1 ? `Signature ${n + 1} of ${steps.length}` : undefined, startedAt: Date.now() });
-          await h.ensureChain(s.chainId);
-          const hash = await sendTransaction(wagmiConfig, { to: s.tx.to, data: s.tx.data, value: BigInt(s.tx.value || "0"), chainId: s.chainId });
-          h.patch(sign, { state: "progress", tx: hash, startedAt: Date.now(), etaSeconds: 8 });
-          await readClient(s.chainId).waitForTransactionReceipt({ hash });
-          lastTx = hash;
-        }
-        h.patch(sign, { state: "done", note: undefined });
-        await report(i, lastTx);
-        step = land;
-        h.patch(land, { state: "progress", startedAt: Date.now() });
-        if (requestId) {
-          for (;;) {
-            const s = await relayStatus(requestId);
-            if (s === "success") break;
-            if (s === "refund" || s === "failure") throw new Error(`Relay ${s === "refund" ? "refunded you" : "couldn't fill this"} on ${chainName(leg.from.chainId)}`);
-            await sleep(POLL_MS);
+      if (!tx) {
+        // ---- Send ----
+        if (leg.kind === "relay") {
+          // A Relay leg after a bridge step is priced again with what actually arrived, capped by the balance.
+          // The route's own steps only while they're fresh; otherwise (a retry, a resume) price it again.
+          let steps = i === 0 && Date.now() - run.quotedAt < QUOTE.freshMs ? run.firstSteps : null;
+          if (!steps) {
+            const held = await balanceOf(leg.from, h.user);
+            const keep = isNative(leg.from) ? (await readClient(leg.from.chainId).getGasPrice()) * 400_000n : 0n;
+            const spend = lesser(carry, held > keep ? held - keep : 0n);
+            if (spend <= 0n) throw new Error(`No ${leg.from.symbol} from this transfer is in your wallet on ${chainName(leg.from.chainId)}`);
+            const quote = await api.relayQuote({ from: leg.from, to: leg.to, amount: spend.toString(), user: h.user, slippageBps: h.slippageBps });
+            steps = quote.steps;
+            requestId = quote.requestId;
+            expect = quote.amountOut ? BigInt(quote.amountOut) : 1n;
+            // Gas for the swap on the far chain: what the user holds, or the fee cover (proved by the bridge leg).
+            if (!isNative(leg.from)) await coverGas(leg.from.chainId, run.id, h, sign);
           }
-        }
-        carry = await waitArrival(leg.to, h.user, before, 1n);
-        h.patch(land, { state: "done", note: `${amountText(carry, leg.to)} ${leg.to.symbol} arrived` });
-        await report(i, lastTx, carry, last);
-        continue;
-      }
-
-      if (leg.kind === "bridge") {
-        const a = leg.action;
-        const client = readClient(a.chainId);
-        // What goes in: everything this transfer brought, less gas when it's the chain's own coin.
-        let give = carry;
-        if (isNative(a.give)) {
-          const balance = await client.getBalance({ address: h.user });
-          const keep = a.chainId === QIE_CHAIN_ID ? QIE_RESERVE : (await client.getGasPrice()) * a.gas * 2n;
-          if (i > 0 || give > balance - keep) give = balance - keep < give ? balance - keep : give;
+          before = await balanceOf(lands, h.user);
+          h.patch(sign, { state: "active", startedAt: Date.now() });
+          const txSteps = steps.filter((st) => st.tx);
+          for (const [n, st] of txSteps.entries()) {
+            h.patch(sign, { state: "active", note: txSteps.length > 1 ? `Signature ${n + 1} of ${txSteps.length}` : undefined, startedAt: Date.now() });
+            await h.ensureChain(st.chainId);
+            const hash = await sendTransaction(wagmiConfig, { to: st.tx!.to, data: st.tx!.data, value: BigInt(st.tx!.value || "0"), chainId: st.chainId });
+            if (n === txSteps.length - 1) saveMemo(run.id, i, { tx: hash, before: before.toString(), expect: expect.toString(), requestId });
+            h.patch(sign, { state: "progress", tx: hash, startedAt: Date.now(), etaSeconds: 8 });
+            await readClient(st.chainId).waitForTransactionReceipt({ hash });
+            tx = hash;
+          }
+          if (!tx) throw new Error("Relay sent no transaction to sign");
+        } else if (leg.kind === "bridge") {
+          const a = leg.action;
+          const client = readClient(a.chainId);
+          // What goes in: everything this transfer brought, capped by the balance, less gas when it's the chain's coin.
+          let give = carry;
+          if (isNative(a.give)) {
+            const balance = await client.getBalance({ address: h.user });
+            const keep = a.chainId === QIE_CHAIN_ID ? QIE_RESERVE : (await client.getGasPrice()) * a.gas * 2n;
+            if (i > 0 || give > balance - keep) give = lesser(give, balance - keep);
+          } else {
+            give = lesser(give, await balanceOf(a.give, h.user));
+          }
+          if (give <= 0n) throw new Error(`No ${a.give.symbol} from this transfer is in your wallet on ${chainName(a.chainId)}`);
+          before = await balanceOf(lands, h.user);
+          expect = give - (give * BigInt(a.feeBps)) / 10_000n;
+          await h.ensureChain(a.chainId);
+          h.patch(sign, { state: "active", label: `${a.id.includes("lock") ? "Lock" : "Send"} ${amountText(give, a.give)} ${a.give.symbol} through QIE's bridge`, startedAt: Date.now() });
+          const hash = await bridgeCall(a, give, h.user, (note) => h.patch(sign, { note }));
+          saveMemo(run.id, i, { tx: hash, before: before.toString(), expect: expect.toString(), requestId: null });
+          h.patch(sign, { state: "progress", tx: hash, startedAt: Date.now(), etaSeconds: 10 });
+          await client.waitForTransactionReceipt({ hash });
+          tx = hash;
         } else {
-          const held = await balanceOf(a.give, h.user);
-          if (held < give) give = held;
+          // One transaction on QIE: a QIEDEX swap, a wrap, an unwrap, or QUSDC in or out of QIE's vault.
+          await h.ensureChain(QIE_CHAIN_ID);
+          const qie = readClient(QIE_CHAIN_ID);
+          h.patch(sign, { state: "active", startedAt: Date.now() });
+          before = await balanceOf(lands, h.user);
+          let hash: Hash;
+          if (leg.kind === "dex") {
+            const held = await balanceOf(leg.from, h.user);
+            const give = isNative(leg.from) ? lesser(carry, held > QIE_RESERVE ? held - QIE_RESERVE : 0n) : lesser(carry, held);
+            if (give <= 0n) throw new Error(`No ${leg.from.symbol} to swap in your wallet on QIE`);
+            const build = await api.dexSwap({ tokenIn: leg.from.address, tokenOut: leg.to.address, amount: give.toString(), user: h.user, slippageBps: h.slippageBps ?? 100 });
+            expect = BigInt(build.minAmountOut ?? "1");
+            if (build.approval) {
+              h.patch(sign, { note: "Allow QIEDEX to use it first (signature 1 of 2)" });
+              const approval = await sendTransaction(wagmiConfig, { to: build.approval.to as Address, data: build.approval.data as `0x${string}`, value: 0n, chainId: QIE_CHAIN_ID });
+              await qie.waitForTransactionReceipt({ hash: approval });
+              h.patch(sign, { note: "Now the swap (signature 2 of 2)" });
+            }
+            hash = await sendTransaction(wagmiConfig, { to: build.tx.to as Address, data: build.tx.data as `0x${string}`, value: BigInt(build.tx.value || "0"), chainId: QIE_CHAIN_ID });
+          } else if (leg.kind === "unwrap") {
+            const give = lesser(carry, await balanceOf(QIE_SIDE[1], h.user));
+            expect = give;
+            hash = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "withdraw", args: [give], chainId: QIE_CHAIN_ID });
+          } else if (leg.kind === "wrap") {
+            const held = await balanceOf(QIE_SIDE[0], h.user);
+            const give = lesser(carry, held > QIE_RESERVE ? held - QIE_RESERVE : 0n);
+            if (give <= 0n) throw new Error("Not enough QIE to wrap after keeping a little for gas");
+            expect = give;
+            hash = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "deposit", value: give, chainId: QIE_CHAIN_ID });
+          } else if (leg.kind === "qusdc-mint") {
+            const give = lesser(carry, await balanceOf(FAR.wusdc, h.user));
+            expect = give;
+            await approveIfNeeded(WUSDC_QIE, VAULT, give, h.user, QIE_CHAIN_ID, (note) => h.patch(sign, { note }));
+            hash = await writeContract(wagmiConfig, { address: VAULT, abi: qusdVaultAbi, functionName: "depositAndMint", args: [give], chainId: QIE_CHAIN_ID });
+          } else {
+            const give = lesser(carry, await balanceOf(QIE_SIDE[2], h.user));
+            expect = give;
+            hash = await writeContract(wagmiConfig, { address: VAULT, abi: qusdVaultAbi, functionName: "burnAndWithdraw", args: [give], chainId: QIE_CHAIN_ID });
+          }
+          saveMemo(run.id, i, { tx: hash, before: before.toString(), expect: expect.toString(), requestId: null });
+          h.patch(sign, { state: "progress", tx: hash, startedAt: Date.now(), etaSeconds: 6 });
+          const receipt = await qie.waitForTransactionReceipt({ hash });
+          if (receipt.status !== "success") {
+            dropMemo(run.id, i);
+            throw new Error("It didn't go through on QIE. Nothing left your wallet but the network fee.");
+          }
+          tx = hash;
         }
-        if (give <= 0n) throw new Error(`No ${a.give.symbol} from this transfer is in your wallet on ${chainName(a.chainId)}`);
-        const before = await balanceOf(a.get, h.user);
-        await h.ensureChain(a.chainId);
-        h.patch(sign, { state: "active", label: `${a.id.includes("lock") ? "Lock" : "Send"} ${amountText(give, a.give)} ${a.give.symbol} through QIE's bridge`, startedAt: Date.now() });
-        const tx = await bridgeCall(a, give, h.user, (note) => h.patch(sign, { note }));
-        h.patch(sign, { state: "progress", tx, startedAt: Date.now(), etaSeconds: 10 });
-        await client.waitForTransactionReceipt({ hash: tx });
-        h.patch(sign, { state: "done", note: undefined });
-        await report(i, tx);
-        step = land;
-        h.patch(land, { state: "progress", startedAt: Date.now() });
-        const expect = give - (give * BigInt(a.feeBps)) / 10_000n;
-        carry = await waitArrival(a.get, h.user, before, expect);
-        h.patch(land, { state: "done", note: `${amountText(carry, a.get)} ${a.get.symbol} arrived` });
-        await report(i, tx, carry, last);
-        continue;
-      }
-
-      if (leg.kind === "dex") {
-        // QIEDEX builds the swap (and the approval when the token sold needs one); the user signs both on QIE.
-        await h.ensureChain(QIE_CHAIN_ID);
-        const qie = readClient(QIE_CHAIN_ID);
-        const give = isNative(leg.from) ? carry : (await balanceOf(leg.from, h.user)) < carry ? await balanceOf(leg.from, h.user) : carry;
-        h.patch(sign, { state: "active", startedAt: Date.now() });
-        const build = await api.dexSwap({ tokenIn: leg.from.address, tokenOut: leg.to.address, amount: give.toString(), user: h.user, slippageBps: h.slippageBps ?? 100 });
-        if (build.approval) {
-          h.patch(sign, { note: "Allow QIEDEX to use it first (signature 1 of 2)" });
-          const approval = await sendTransaction(wagmiConfig, { to: build.approval.to as Address, data: build.approval.data as `0x${string}`, value: 0n, chainId: QIE_CHAIN_ID });
-          await qie.waitForTransactionReceipt({ hash: approval });
-          h.patch(sign, { note: "Now the swap (signature 2 of 2)" });
-        }
-        const before = await balanceOf(leg.to, h.user);
-        const tx = await sendTransaction(wagmiConfig, { to: build.tx.to as Address, data: build.tx.data as `0x${string}`, value: BigInt(build.tx.value || "0"), chainId: QIE_CHAIN_ID });
-        h.patch(sign, { state: "progress", tx, startedAt: Date.now(), etaSeconds: 6 });
-        const receipt = await qie.waitForTransactionReceipt({ hash: tx });
-        if (receipt.status !== "success") throw new Error("The swap didn't go through on QIE. Nothing left your wallet but the network fee.");
-        const after = await balanceOf(leg.to, h.user);
-        carry = after > before ? after - before : 0n;
-        h.patch(sign, { state: "done", note: `${amountText(carry, leg.to)} ${leg.to.symbol} arrived` });
-        await report(i, tx, carry, last);
-        continue;
-      }
-
-      // Single signatures on QIE: wrap QIE, unwrap WQIE, or QUSDC in and out of QIE's vault.
-      await h.ensureChain(QIE_CHAIN_ID);
-      const qie = readClient(QIE_CHAIN_ID);
-      h.patch(sign, { state: "active", startedAt: Date.now() });
-      let tx: Hash;
-      if (leg.kind === "unwrap") {
-        tx = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "withdraw", args: [carry], chainId: QIE_CHAIN_ID });
-      } else if (leg.kind === "wrap") {
-        tx = await writeContract(wagmiConfig, { address: QIE_CONTRACTS.wqie, abi: wqieAbi, functionName: "deposit", value: carry, chainId: QIE_CHAIN_ID });
-      } else if (leg.kind === "qusdc-mint") {
-        await approveIfNeeded(WUSDC_QIE, VAULT, carry, h.user, QIE_CHAIN_ID, (note) => h.patch(sign, { note }));
-        tx = await writeContract(wagmiConfig, { address: VAULT, abi: qusdVaultAbi, functionName: "depositAndMint", args: [carry], chainId: QIE_CHAIN_ID });
       } else {
-        tx = await writeContract(wagmiConfig, { address: VAULT, abi: qusdVaultAbi, functionName: "burnAndWithdraw", args: [carry], chainId: QIE_CHAIN_ID });
+        // Already sent: make sure it is confirmed, never send it again.
+        h.patch(sign, { state: "progress", tx, startedAt: Date.now() });
+        await readClient(rec?.chainId ?? lands.chainId).waitForTransactionReceipt({ hash: tx }).catch(() => undefined);
       }
-      h.patch(sign, { state: "progress", tx, startedAt: Date.now(), etaSeconds: 8 });
-      await qie.waitForTransactionReceipt({ hash: tx });
-      h.patch(sign, { state: "done", note: undefined });
-      await report(i, tx, carry, last);
+      h.patch(sign, { state: "done", tx, note: undefined });
+
+      // ---- Land ----
+      if (ATOMIC_LEGS.has(leg.kind)) {
+        const now = await balanceOf(lands, h.user);
+        const arrived = before !== null && now > before ? now - before : lesser(expect, now);
+        carry = arrived;
+        h.patch(sign, { note: `${amountText(arrived, lands)} ${lands.symbol} arrived` });
+        await report(i, { tx, arrived: arrived.toString(), final: last, before: before?.toString(), expect: expect.toString(), target: target(lands) });
+        dropMemo(run.id, i);
+        continue;
+      }
+      await report(i, { tx, before: before?.toString(), expect: expect.toString(), requestId, target: target(lands) });
+      dropMemo(run.id, i);
+      step = land;
+      h.patch(land, { state: "progress", startedAt: Date.now() });
+      if (leg.kind === "relay" && requestId) {
+        for (;;) {
+          const st = await relayStatus(requestId);
+          if (st === "success") break;
+          if (st === "refund") throw new Error(`Relay sent your ${leg.from.symbol} back on ${chainName(leg.from.chainId)}`);
+          await sleep(POLL_MS);
+        }
+      }
+      // Without a "before" (an old record), count no more than the leg was quoted to bring and the wallet holds.
+      const arrived = before !== null ? await waitArrival(lands, h.user, before, expect) : lesser(expect, await balanceOf(lands, h.user));
+      carry = arrived;
+      h.patch(land, { state: "done", note: `${amountText(arrived, lands)} ${lands.symbol} arrived` });
+      await report(i, { tx, arrived: arrived.toString(), final: last });
     } catch (e) {
       throw new PlanError(e instanceof Error ? e.message : String(e), step, e);
     }

@@ -30,7 +30,7 @@ export function SettingsPopover({ settings }: { settings: BridgeSettings }) {
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
               <span className="text-sm font-medium">Max slippage</span>
-              <span className="font-mono text-xs text-muted-foreground">{settings.slippage === "auto" ? "Relay sets it" : "Your ceiling"}</span>
+              <span className="font-mono text-xs text-muted-foreground">{settings.slippage === "auto" ? "Relay decides · 1% on QIEDEX" : "Your ceiling"}</span>
             </div>
             <SegmentedControl
               label="Max slippage"

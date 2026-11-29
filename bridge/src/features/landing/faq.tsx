@@ -6,27 +6,27 @@ import { Accordion } from "radix-ui";
 const QUESTIONS = [
   {
     q: "What does it cost?",
-    a: "Nothing from Todoku. You pay Relay's fee, QIE Bridge's fee and the network gas, and every one of them is on the route before you sign.",
+    a: "Nothing from Todoku. You pay the route's own fees (Relay, QIE's bridge, QIEDEX's 0.3% pool fee) and network gas, and every one of them is on the route before you sign.",
   },
   {
-    q: "Why two signatures?",
-    a: "QIE's own bridge pays only the wallet that calls it. So after you send your coin, the release on BNB Chain (or Ethereum) has to be your signature too. That is also why nobody else can take it.",
+    q: "Why do I sign more than once?",
+    a: "Each chain asks for its own signature: your send where the coin is, then the release on QIE's own bridge, which pays only the wallet that signs it. That is also why nobody else can take it. A swap on QIE takes one or two.",
   },
   {
     q: "Does Todoku ever hold my money?",
-    a: "No. Relay delivers to your own address and QIE's bridge pays your own address. Todoku's server only reads the chain to show you where things are.",
+    a: "No. Relay delivers to your own address and QIE's bridge pays your own address. Todoku's server reads the chain to show you where things are, and its fee-cover wallet only ever sends you a small network fee.",
   },
   {
     q: "What if a step fails or I close the tab?",
-    a: "If Relay can't fill, it refunds you on the chain you sent from. Everything else waits for you: Activity shows the transfer on any device, and Continue picks it up.",
+    a: "If Relay can't fill a step, it sends the coin back on the chain that step left from. Everything else waits at your own address: Activity shows the transfer on any device, and Continue picks it up.",
   },
   {
     q: "Can I swap between QIE's own tokens?",
-    a: "Yes, on QIE itself. QIE and WQIE wrap and unwrap 1:1, and QIE, WQIE, QUSDC, wUSDC.eth and wUSDT.eth swap through QIEDEX. WBNB and WETH have no QIEDEX pool yet, so the app sends them home to BNB Chain or Ethereum instead.",
+    a: "Yes, on QIE itself. QIE and WQIE wrap and unwrap 1:1, and QIE, WQIE, QUSDC, wUSDC.eth and wUSDT.eth swap through QIEDEX. WBNB and WETH have no QIEDEX pool yet: pick BNB on BNB Chain or ETH on Ethereum to send them home.",
   },
   {
     q: "Which wallets and chains?",
-    a: "Any EVM wallet (QIE Wallet, MetaMask, Rabby, WalletConnect) on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon and Avalanche. Solana, Tron, TON and Bitcoin are next.",
+    a: "Any EVM wallet (QIE Wallet, MetaMask, Rabby, WalletConnect) on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon and Avalanche. Solana, Tron and TON are next, each with its own wallet.",
   },
 ] as const;
 

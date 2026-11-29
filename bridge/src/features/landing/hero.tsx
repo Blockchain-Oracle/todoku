@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { EVM_SOURCE_CHAINS } from "@/engine/chains";
+import { QIE_SIDE } from "@/engine/pairs";
 import type { LandingData } from "@/server/landing";
 
 import { HeroStage } from "./hero-stage";
@@ -21,7 +22,7 @@ export function Hero({ data }: { data: LandingData }) {
   const facts = [
     { value: String(EVM_SOURCE_CHAINS.length), label: "chains in" },
     { value: "$0", label: "Todoku fee" },
-    { value: "2", label: "signatures" },
+    { value: String(QIE_SIDE.length), label: "QIE tokens out" },
     { value: release ?? "No sign-in", label: release ? "median release" : "connect and go" },
   ];
   return (

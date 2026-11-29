@@ -4,6 +4,7 @@ import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain, txUrl } from "@/engine/chains";
 import { logoFor } from "@/engine/pairs";
 import { LANE_INFO } from "@/engine/route";
+import { legState } from "@/engine/legs";
 import type { ServerTransfer } from "@/features/flow/api";
 
 /**
@@ -96,7 +97,15 @@ export function transferRow(t: ServerTransfer): TransferRowView {
     at: new Date(t.createdAt).getTime(),
     direction,
     status,
-    waitingOnSender: status === "pending" && !plan && !t.tx.burn && (t.state === "filled" || t.state === "partial"),
+    waitingOnSender:
+      status === "pending" &&
+      (plan
+        ? (() => {
+            const states = (t.legs ?? []).map(legState);
+            const next = states.findIndex((st) => st !== "landed");
+            return next > 0 && states[next] === "pending";
+          })()
+        : !t.tx.burn && (t.state === "filled" || t.state === "partial")),
     from: { chainId: t.from.chainId, symbol: t.from.symbol, logo: logoFor(t.from.chainId, t.from.token, t.from.symbol), amount: amountText(t.from.amount, t.from.decimals) },
     to: {
       chainId: toChainId,

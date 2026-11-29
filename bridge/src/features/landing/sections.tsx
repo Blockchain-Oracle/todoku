@@ -101,7 +101,7 @@ export function Why() {
           </div>
           <p className="mt-auto flex items-center gap-2 text-sm font-semibold text-[#5bc18a]">
             <Check aria-hidden className="size-4 shrink-0" />
-            Native QIE pays its own gas, and you can swap between them on QIE.
+            Native QIE pays its own gas. QIE, WQIE and the QIE dollars swap between each other on QIE.
           </p>
         </div>
       </div>
@@ -147,10 +147,10 @@ export function HowItWorks({ sample }: { sample: SampleQuote | null }) {
         <div className="wrap">
           <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/50">/ How it works</p>
           <h2 className="mt-3 max-w-[22ch] font-display text-[2.4rem] font-bold leading-[0.95] tracking-[-0.045em] sm:text-[3.4rem]">
-            Two signatures. <span className="text-white/45">Both yours.</span>
+            Every signature. <span className="text-white/45">Yours.</span>
           </h2>
           <div className="mt-12 grid gap-3 md:grid-cols-2">
-            <Tile title="Every route, priced" body="Relay brings your coin to BNB Chain or Ethereum as WQIE; QIE's own bridge turns it into QIE. Each fee is on the route before you sign.">
+            <Tile title="Every route, priced" body="Relay, QIE's own bridge and QIEDEX, priced end to end. Each fee is on the route before you sign, and Todoku's is $0.">
               <div className="w-full max-w-sm rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/15">
                 <div className="flex items-center gap-3">
                   <span className="flex -space-x-1.5">
@@ -159,10 +159,10 @@ export function HowItWorks({ sample }: { sample: SampleQuote | null }) {
                   </span>
                   <span className="flex-1 text-sm font-semibold tabular-nums">{qie} QIE</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px]">
-                    <Clock aria-hidden className="size-3" /> ~1 min
+                    <Clock aria-hidden className="size-3" /> ~{Math.max(1, Math.round((sample?.etaSeconds ?? 60) / 60))} min
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px]">
-                    <PenLine aria-hidden className="size-3" /> 2
+                    <PenLine aria-hidden className="size-3" /> {sample?.signatures ?? 2}
                   </span>
                 </div>
                 <dl className="mt-3 flex flex-col gap-1.5 border-t border-white/10 pt-3 text-xs">
@@ -175,13 +175,13 @@ export function HowItWorks({ sample }: { sample: SampleQuote | null }) {
                 </dl>
               </div>
             </Tile>
-            <Tile title="Two signatures, both yours" body="QIE's bridge pays only the wallet that signs the release, so that step is always you. Todoku never holds your money.">
+            <Tile title="Every signature, yours" body="You sign each step in your own wallet. QIE's bridge pays only the wallet that signs, so nobody else can take it. Todoku never holds your money.">
               <div className="flex w-full flex-col items-center gap-2">
                 <WalletPrompt step={1} chainId={8453} action={`Send ${sample?.amountIn ?? 25} USDC`} />
                 <WalletPrompt step={2} chainId={56} action={`Release ${qie} QIE`} />
               </div>
             </Tile>
-            <Tile title="Gas, covered" body="Relay drops a little BNB beside your WQIE for the release. Arrive with none and the fee cover sends just enough.">
+            <Tile title="Gas, covered" body="Relay drops a little gas with your coin for the next step, and Todoku's fee cover pays a step's network fee when you have none.">
               <div className="flex items-center gap-3 rounded-full bg-white/[0.06] py-2 pl-2 pr-5 ring-1 ring-white/15">
                 <span className="grid size-10 place-items-center rounded-full bg-[var(--live)] text-white">
                   <Fuel aria-hidden className="size-5" />
@@ -190,7 +190,7 @@ export function HowItWorks({ sample }: { sample: SampleQuote | null }) {
                 <span className="font-mono text-sm">+ gas for the release</span>
               </div>
             </Tile>
-            <Tile title="Close the tab" body="Each transfer is saved in your browser and on the server. Activity picks it up where you stopped, on any device.">
+            <Tile title="Close the tab" body="Each transfer is saved on the server as it moves. Activity picks it up where you stopped, on any device.">
               <div className="relative grid size-36 place-items-center">
                 <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
                   <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="6" />
@@ -228,7 +228,7 @@ export function FinalCta() {
       <div className="dark relative isolate overflow-hidden rounded-[2.5rem] bg-[#161617] px-6 py-20 text-center text-white sm:py-28">
         <div aria-hidden className="absolute -bottom-40 left-1/2 -z-10 h-96 w-[60rem] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_90_31/0.4),transparent)] blur-2xl" />
         <h2 className="mx-auto max-w-[16ch] font-display text-[2.6rem] font-bold leading-[0.95] tracking-[-0.045em] sm:text-[4.25rem]">
-          Your first QIE is <span className="text-white/45">two signatures away.</span>
+          Your first QIE is <span className="text-white/45">a signature or two away.</span>
         </h2>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <Link href="/app" className="group inline-flex h-14 items-center gap-2 rounded-full bg-white px-8 text-[1.0625rem] font-semibold text-[#161617] transition-transform active:scale-[0.97]">

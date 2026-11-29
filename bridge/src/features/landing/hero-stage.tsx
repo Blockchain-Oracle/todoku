@@ -128,8 +128,8 @@ function PricedCard({ sample, phase }: { sample: SampleQuote; phase: Phase }) {
 function StepsCard({ sample, done, landed }: { sample: SampleQuote; done: number; landed: boolean }) {
   const steps = [
     { label: `Send ${sample.amountIn} USDC on Base`, you: true, chain: 8453 },
-    { label: "Relay moves it to BNB Chain", you: false, chain: 56 },
-    { label: `Release ${fmt(sample.qieOut, 1)} QIE`, you: true, chain: 56 },
+    { label: `Relay moves it to ${findChain(sample.viaChainId)?.name ?? "BNB Chain"}`, you: false, chain: sample.viaChainId },
+    { label: `Release ${fmt(sample.qieOut, 1)} QIE`, you: true, chain: sample.viaChainId },
     { label: "Native QIE lands on QIE", you: false, chain: 1990 },
   ];
   return (

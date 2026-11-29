@@ -17,10 +17,21 @@ export interface PlanLegRecord {
   kind: "relay" | "bridge" | "unwrap" | "wrap" | "dex" | "qusdc-mint" | "qusdc-redeem";
   chainId: number;
   label: string;
-  state: "pending" | "done";
+  /**
+   * pending → sent (the user's tx is confirmed) → landed (what it brings has arrived, `arrived` measured on chain).
+   * "done" is the old single state, read as landed when `arrived` is set (or the leg is one atomic tx), else as sent.
+   */
+  state: "pending" | "sent" | "landed" | "done";
   tx: string | null;
-  /** What arrived after this leg, in the target or far token's base units (as the browser measured it). */
+  /** What arrived after this leg, in the target token's base units. */
   arrived?: string;
+  /** The token this leg lands, where, and the balance there just before it was sent (so arrival is a difference). */
+  target?: { chainId: number; token: string; decimals: number };
+  before?: string;
+  /** What the leg was quoted to bring (the arrival floor is 97% of it). */
+  expect?: string;
+  /** Relay's request for a Relay leg (status, refunds). */
+  requestId?: string | null;
 }
 
 export const transfers = pgTable(

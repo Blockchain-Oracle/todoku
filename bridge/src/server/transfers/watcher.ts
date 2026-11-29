@@ -1,13 +1,16 @@
 import "server-only";
 
-import type { Address, Hash } from "viem";
+import { type Address, erc20Abi, type Hash, zeroAddress } from "viem";
 
 import { BSC_LANE } from "@/engine/lanes";
+import { publicClient } from "@/server/chain/clients";
+import type { PlanLegRecord } from "@/server/db/schema";
 import type { LaneId } from "@/engine/routers/types";
 
 import { findRelease, wqieDelivered } from "./chain-reads";
 import { nudgeBscClaim } from "./nudge";
 import { relayStatus } from "./relay-status";
+import { legState } from "./legs";
 import { getTransfer, openTransfers, patchTransfer, type TransferRow } from "./store";
 
 /**
@@ -20,9 +23,54 @@ const PARTIAL_AFTER_MS = 30 * 60_000;
 /** Three times the lane's p90 before calling it stalled (BNB Chain p90 54 s; Ethereum max seen 5,021 s). */
 const STALL_AFTER_MS = { bsc: 3 * BSC_LANE.p90Seconds * 1000, eth: 2 * 60 * 60_000 } as const;
 
+/** The token a leg lands, at the user's address, read on its chain (EVM only). */
+async function balanceAt(target: NonNullable<PlanLegRecord["target"]>, user: Address): Promise<bigint> {
+  const client = publicClient(target.chainId);
+  if (target.token.toLowerCase() === zeroAddress) return client.getBalance({ address: user });
+  return client.readContract({ address: target.token as Address, abi: erc20Abi, functionName: "balanceOf", args: [user] });
+}
+
+/**
+ * A plan with every tab closed: the browser drives the legs the user signs, but once a leg is sent the worker watches
+ * it land (Relay's status for Relay legs, refunds included; the target's balance against what it held before), so
+ * Activity, /t and the Explorer show the truth and the next Continue spends only what arrived.
+ */
+async function advancePlan(t: TransferRow): Promise<void> {
+  const legs = t.legs ?? [];
+  const i = legs.findIndex((l) => legState(l) !== "landed");
+  if (i === -1) {
+    if (t.state !== "done") await patchTransfer(t.id, { state: "done", releasedQie: legs.at(-1)?.arrived ?? t.releasedQie });
+    return;
+  }
+  const leg = legs[i];
+  if (legState(leg) === "pending") {
+    // The next signature is the user's: say so once it has waited a while.
+    if (i > 0 && t.state === "started" && Date.now() - t.updatedAt.getTime() > PARTIAL_AFTER_MS) await patchTransfer(t.id, { state: "partial" });
+    return;
+  }
+  const requestId = leg.requestId ?? (i === 0 ? t.requestId : null);
+  if (leg.kind === "relay" && requestId) {
+    const s = await relayStatus(requestId);
+    if (s.state === "refunded") {
+      await patchTransfer(t.id, { state: "refunded", refundTx: s.refundTx ?? null, error: "Relay sent it back on the chain it left from" });
+      return;
+    }
+    if (s.state !== "filled") return;
+  }
+  if (!leg.target || leg.before === undefined) return; // nothing to measure against: the browser reports the arrival
+  const user = (t.recipient && i === legs.length - 1 ? t.recipient : t.userAddress) as Address;
+  const now = await balanceAt(leg.target, user);
+  const before = BigInt(leg.before);
+  const floor = before + (leg.expect ? (BigInt(leg.expect) * 97n) / 100n : 1n);
+  if (now < floor || now <= before) return;
+  const arrived = (now - before).toString();
+  const last = i === legs.length - 1;
+  const next = legs.map((l, n) => (n === i ? { ...l, state: "landed" as const, arrived } : l));
+  await patchTransfer(t.id, { legs: next, ...(last ? { state: "done", releasedQie: arrived } : t.state === "started" ? {} : { state: "started" }) });
+}
+
 async function advance(t: TransferRow): Promise<void> {
-  // A plan's legs are driven and reported by the browser, each tx checked on chain by the API.
-  if (t.kind === "plan") return;
+  if (t.kind === "plan") return advancePlan(t);
   const lane = t.lane as LaneId;
   const user = t.userAddress as Address;
   if (t.state === "started" && t.requestId) {

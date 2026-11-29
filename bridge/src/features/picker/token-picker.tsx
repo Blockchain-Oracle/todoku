@@ -91,7 +91,7 @@ export function TokenPicker({
     const found = (search.data ?? []).filter((t) => inChain(t) && !listedKeys.has(tokenKey(t)));
     const out: Row[] = [];
     if (held.length) out.push({ kind: "header", label: "Your tokens" }, ...held.map((h) => ({ kind: "token" as const, token: h.token, holding: h })));
-    if (qie.length) out.push({ kind: "header", label: "On QIE · QIE's own bridge" }, ...qie.map((t) => ({ kind: "token" as const, token: t })));
+    if (qie.length) out.push({ kind: "header", label: "On QIE · official tokens" }, ...qie.map((t) => ({ kind: "token" as const, token: t })));
     if (listed.length) out.push({ kind: "header", label: terms.length ? "Matches" : "Popular" }, ...listed.map((t) => ({ kind: "token" as const, token: t })));
     if (found.length) out.push({ kind: "header", label: "More results" }, ...found.map((t) => ({ kind: "token" as const, token: t })));
     return out;

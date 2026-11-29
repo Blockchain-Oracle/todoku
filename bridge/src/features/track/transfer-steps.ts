@@ -3,20 +3,25 @@ import { formatUnits } from "viem";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { findChain } from "@/engine/chains";
 import { LANE_INFO } from "@/engine/route";
+import { legState } from "@/engine/legs";
 import { needsFinish, type ServerTransfer } from "@/features/flow/api";
 import type { StepView } from "@/features/flow/use-runner";
 import { formatAmount, shortAddress } from "@/lib/format";
 
-/** A plan's legs as the server holds them: each signed leg with its checked tx; "lands" once something arrived. */
+/**
+ * A plan's legs as the server holds them: sent legs are in progress (their tx checked on chain), landed legs are done
+ * with what arrived. Relay legs are Relay's work once sent; every other leg is the sender's signature.
+ */
 function planStepsFromTransfer(t: ServerTransfer): StepView[] {
   const legs = t.legs ?? [];
-  const next = legs.findIndex((l) => l.state !== "done" || !l.arrived);
+  const states = legs.map(legState);
+  const next = states.findIndex((st) => st !== "landed");
   return legs.map((l, i) => ({
     id: l.id,
     label: l.label,
     chainId: l.chainId,
     who: "you" as const,
-    state: l.state === "done" && (l.arrived || l.kind === "unwrap" || l.kind === "wrap" || l.kind === "dex" || l.kind.startsWith("qusdc")) ? ("done" as const) : i === next && l.tx ? ("progress" as const) : ("preview" as const),
+    state: states[i] === "landed" ? ("done" as const) : states[i] === "sent" ? ("progress" as const) : ("preview" as const),
     tx: l.tx ?? undefined,
     note: l.arrived && t.to && i === legs.length - 1 ? `${formatAmount(Number(formatUnits(BigInt(l.arrived), t.to.decimals)))} ${t.to.symbol} arrived` : undefined,
     startedAt: i === next && l.tx ? new Date(t.updatedAt).getTime() : undefined,
@@ -106,6 +111,12 @@ export function stateLabel(t: ServerTransfer): { text: string; tone: "live" | "d
 
 /** The user has a step to sign: the card can continue it (/?t=<id>). */
 export function canContinue(t: ServerTransfer): boolean {
-  if (t.kind === "plan") return t.state !== "done" && Boolean(t.legs?.some((l) => l.state === "pending"));
+  if (t.kind === "plan") {
+    if (t.state === "done" || t.state === "refunded" || t.state === "failed") return false;
+    const states = (t.legs ?? []).map(legState);
+    const next = states.findIndex((st) => st !== "landed");
+    // The user is needed for the next pending leg once everything before it has landed (or to watch a sent one land).
+    return next >= 0;
+  }
   return (!t.tx.burn && (t.state === "filled" || t.state === "partial")) || (t.state === "done" && needsFinish(t));
 }

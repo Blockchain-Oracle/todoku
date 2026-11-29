@@ -38,7 +38,19 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
   const symbol = target ? target.symbol : meta.deliver === "wqie" ? "WQIE" : "QIE";
   const got = formatAmount(Number(meta.qie) / 10 ** (target?.decimals ?? 18));
   const outward = Boolean(target && target.chainId !== QIE_CHAIN_ID);
-  const title = phase === "done" ? `${symbol} arrived` : phase === "refunded" ? "Refunded" : phase === "failed" ? "Stopped" : outward ? `Bridging to ${findChain(target!.chainId)?.name}` : "Bridging to QIE";
+  const local = Boolean(target && target.chainId === QIE_CHAIN_ID && meta.fromChainId === QIE_CHAIN_ID);
+  const title =
+    phase === "done"
+      ? `${symbol} arrived`
+      : phase === "refunded"
+        ? "Refunded"
+        : phase === "failed"
+          ? "Stopped"
+          : local
+            ? `Swapping on QIE`
+            : outward
+              ? `Bridging to ${findChain(target!.chainId)?.name}`
+              : "Bridging to QIE";
   const trackUrl = `${clientEnv.NEXT_PUBLIC_APP_URL}/t/${meta.id}`;
   const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
 
@@ -74,9 +86,15 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
       <StepList steps={steps} walletName={runner.wallet.name} walletIcon={runner.wallet.icon} />
 
       {phase === "failed" ? (
-        <Button className="h-14 rounded-[22px] text-base" onClick={runner.retry}>
-          Try again from this step
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button className="h-14 rounded-[22px] text-base" onClick={runner.retry}>
+            Try again
+          </Button>
+          {/* A transfer that already moved money keeps going on the server and stays in Activity. */}
+          <Button variant="secondary" className="h-14 rounded-[22px] text-base" onClick={onNew}>
+            Start over
+          </Button>
+        </div>
       ) : null}
       {phase === "done" ? (
         <div className="grid grid-cols-2 gap-2">
@@ -94,6 +112,7 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
         </Button>
       ) : null}
 
+      {runner.transfer ? (
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
         <a href={`/t/${meta.id}`} className="truncate underline-offset-2 hover:text-foreground hover:underline">
           /t/{meta.id}
@@ -103,6 +122,7 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
           {copied ? "Copied" : "Copy link"}
         </button>
       </div>
+      ) : null}
     </div>
   );
 }

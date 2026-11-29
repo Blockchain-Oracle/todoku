@@ -25,6 +25,8 @@ const FINAL = new Set(["done", "refunded", "failed"]);
 export function TrackView({ id }: { id: string }) {
   const [t, setT] = useState<ServerTransfer | null>(null);
   const [missing, setMissing] = useState(false);
+  /** The server didn't answer (network or 5xx): say so and keep trying, never an endless skeleton. */
+  const [unreachable, setUnreachable] = useState(false);
   const now = useNow(30_000);
   const { copy, copied } = useCopy();
   useEffect(() => {
@@ -34,8 +36,13 @@ export function TrackView({ id }: { id: string }) {
       if (response?.status === 404) return setMissing(true);
       if (response?.ok) {
         const next = (await response.json()) as ServerTransfer;
-        if (!stop) setT(next);
+        if (!stop) {
+          setT(next);
+          setUnreachable(false);
+        }
         if (FINAL.has(next.state)) return;
+      } else if (!stop) {
+        setUnreachable(true);
       }
       if (!stop) setTimeout(tick, POLL_MS);
     };
@@ -46,6 +53,8 @@ export function TrackView({ id }: { id: string }) {
   }, [id]);
 
   if (missing) return <p className="text-muted-foreground">No transfer with this link. It may have been started in another browser before it was sent.</p>;
+  if (!t && unreachable)
+    return <p className="rounded-[28px] bg-card p-6 text-muted-foreground ring-1 ring-border">Todoku Bridge&apos;s server didn&apos;t answer. Trying again every few seconds; the transfer itself carries on.</p>;
   if (!t) return <Skeleton className="h-72 w-full rounded-[28px]" />;
   const row = transferRow(t);
   return (

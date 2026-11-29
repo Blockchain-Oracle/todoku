@@ -14,7 +14,7 @@ import { TokenLogo } from "@/components/ui/token-logo";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
-import { directionOf, hasDexPool, isLanePair, isQieSide, QIE_SIDE } from "@/engine/pairs";
+import { directionOf, hasDexPool, isLanePair, isQieSide, planFor, QIE_SIDE } from "@/engine/pairs";
 import type { Route } from "@/engine/route";
 import { isNative, type Token, tokenKey } from "@/engine/tokens";
 import { useActivity } from "@/features/activity/use-activity";
@@ -97,15 +97,14 @@ function TokenButton({ token, onPick }: { token: Token | null; onPick: () => voi
 
 /** The bridge card: either side can be QIE, the flip swaps them; every route QIE's own bridge offers, priced live. */
 export default function CardInner() {
-  const { address } = useConnection();
+  const { address, status: walletStatus } = useConnection();
   const { open } = useAppKit();
   const popular = usePopularTokens();
   const tokens = useMemo(() => {
     const seen = new Set(QIE_SIDE.map(tokenKey));
     return [...QIE_SIDE, ...(popular.data ?? []).filter((t) => t.chainId !== QIE_CHAIN_ID && !seen.has(tokenKey(t)))];
   }, [popular.data]);
-  const { holdings, loading } = useEvmHoldings(address, tokens);
-  const guard = useWalletGuard(address);
+  const { holdings, loading, known } = useEvmHoldings(address, tokens);
   const settings = useBridgeSettings(address);
   const runner = useRunner();
   const activity = useActivity(address);
@@ -117,6 +116,16 @@ export default function CardInner() {
   const [usdMode, setUsdMode] = useState(prefill.usd !== null);
   /** A prefilled dollar amount still waiting for a token to send. */
   const [prefilled, setPrefilled] = useState(prefill.usd !== null);
+  // The chains whose QIE-bridge step pays "the same address" (none for a swap on QIE itself).
+  const guardChains = useMemo(() => {
+    if (!from || !to) return [];
+    const dir = directionOf(from, to);
+    if (!dir || dir === "local") return [];
+    if (isLanePair(to, from)) return [56, 1, QIE_CHAIN_ID];
+    const bridge = planFor(from, to)?.find((l) => l.kind === "bridge");
+    return bridge && bridge.kind === "bridge" ? [bridge.action.chainId, bridge.action.get.chainId] : [];
+  }, [from, to]);
+  const guard = useWalletGuard(address, guardChains);
   const [unitSwap, setUnitSwap] = useState<{ token: string; usd: string } | null>(null);
   const [maxSet, setMaxSet] = useState(false);
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
@@ -182,7 +191,8 @@ export default function CardInner() {
   const routes = useMemo(() => quote.data?.routes ?? [], [quote.data]);
   const unavailable = quote.data?.unavailable ?? [];
   const route = routes.find((r) => r.id === chosen && !r.conditions.some((c) => c.blocks)) ?? routes[0];
-  const stale = quote.isFetching || settledRaw !== raw;
+  // Stale = the price on screen belongs to another input. A background refresh of the same input keeps Review open.
+  const stale = settledRaw !== raw || quote.isPlaceholderData || (quote.isFetching && !quote.data);
 
   // The lane engine lands native QIE; WQIE is one wrap after it. Plans land their own token.
   const lane = to ? isLanePair(to, from) : false;
@@ -250,15 +260,19 @@ export default function CardInner() {
   }
 
   const button: ButtonState = (() => {
+    // A returning wallet never sees "Connect wallet" flash while it reconnects.
+    if (!address && (walletStatus === "reconnecting" || walletStatus === "connecting")) return { label: "Restoring your wallet…", disabled: true };
     if (!address) {
       const note = from && raw && !route && minimum && !stale ? { tone: "info" as const, text: COPY.belowMin(minimum, from.symbol) } : undefined;
       return { label: "Connect wallet", action: () => void open({ view: "Connect", namespace: "eip155" }), note };
     }
-    if (guard && !guard.ok) return { label: "This wallet can't receive QIE", disabled: true, note: { tone: "error", text: COPY.contractWallet } };
+    if (guard && !guard.ok) return { label: "This wallet can't use QIE's bridge", disabled: true, note: { tone: "error", text: COPY.contractWallet } };
     if (!from) return { label: "Pick a token to send", action: () => setPicking("from") };
     if (!to) return { label: "Pick what you get", action: () => setPicking("to") };
     if (!raw || raw === 0n) return { label: "Enter an amount", disabled: true };
     const chainName = fromChain?.name ?? "";
+    // A balance not read yet (or a failed read) is unknown, never zero.
+    if (!holding && !known(from)) return { label: loading ? "Reading your balance…" : `Can't read your ${from.symbol} right now`, disabled: true, note: loading ? undefined : { tone: "info", text: COPY.balanceUnread(from.symbol, chainName) } };
     if (!holding || raw > holding.raw) return { label: `Not enough ${from.symbol}`, disabled: true, note: { tone: "info", text: COPY.insufficient(holding ? formatAmount(holding.amount) : "0", from.symbol, chainName) } };
     if (recipient && !lane) return { label: "Clear the recipient", disabled: true, note: { tone: "info", text: "Sending to another address works for QIE and WQIE. Clear it in settings for this pair." } };
     if (settings.recipient.status === "checking") return { label: "Checking the name…", disabled: true };

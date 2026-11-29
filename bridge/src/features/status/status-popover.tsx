@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface Lanes {
   bsc: { paused: boolean | null; reserveQie: string | null };
   eth: { inLeftQie: string | null; reserveQie: string | null };
+  services?: { relay: boolean; qiedex: boolean };
 }
 
 type Health = "up" | "partial" | "down" | "checking";
@@ -48,7 +49,9 @@ export function StatusPopover() {
   const d = lanes.data;
   const bsc: Health = !d ? "checking" : d.bsc.paused === null ? "down" : d.bsc.paused ? "partial" : "up";
   const eth: Health = !d ? "checking" : d.eth.inLeftQie === null ? "down" : Number(d.eth.inLeftQie) <= 0 ? "partial" : "up";
-  const overall: Health = !d ? "checking" : bsc === "up" && eth === "up" ? "up" : bsc === "down" && eth === "down" ? "down" : "partial";
+  const services = d?.services ? [d.services.relay, d.services.qiedex] : [];
+  // The worst state wins: everything up is Live; anything less is Partly paused; both lanes down is Down.
+  const overall: Health = !d ? "checking" : bsc === "up" && eth === "up" && services.every(Boolean) ? "up" : bsc === "down" && eth === "down" ? "down" : "partial";
   return (
     <Popover>
       <PopoverTrigger className="flex h-8 items-center gap-2 rounded-full px-3 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" aria-label={`Bridges: ${WORD[overall]}`}>
@@ -73,7 +76,20 @@ export function StatusPopover() {
           health={eth}
           detail={!d ? "Checking…" : d.eth.inLeftQie !== null ? `${qie.format(Number(d.eth.inLeftQie))} QIE left today` : "Not answering"}
         />
-        <Row provider="/providers/relay.webp" chainId={8453} name="Relay" health="up" detail="Swaps on every other chain" />
+        <Row
+          provider="/providers/relay.webp"
+          chainId={8453}
+          name="Relay"
+          health={!d?.services ? "checking" : d.services.relay ? "up" : "down"}
+          detail={!d?.services ? "Checking…" : d.services.relay ? "Moves coins between chains" : "Not answering: routes through Relay wait"}
+        />
+        <Row
+          provider="/providers/qiedex.png"
+          chainId={1990}
+          name="QIEDEX"
+          health={!d?.services ? "checking" : d.services.qiedex ? "up" : "down"}
+          detail={!d?.services ? "Checking…" : d.services.qiedex ? "Swaps on QIE" : "Not answering: swaps on QIE wait"}
+        />
       </PopoverContent>
     </Popover>
   );

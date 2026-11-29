@@ -5,6 +5,7 @@ import { BaseError, erc20Abi, formatUnits, type Hash, parseAbi, parseEther, User
 import { useConnection } from "wagmi";
 import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 
+import { QUOTE } from "@/config/constants";
 import { COPY } from "@/config/copy";
 import { QIE_CHAIN_ID, QIE_CONTRACTS } from "@/config/qie";
 import { chainById, findChain } from "@/engine/chains";
@@ -154,7 +155,7 @@ async function waitDeposit(chainId: number, hash: Hash, requestId: string | null
   }
 }
 
-type Ctx = { route: Route | null; local: LocalTransfer; meta: TransferMeta };
+type Ctx = { route: Route | null; local: LocalTransfer; meta: TransferMeta; quotedAt: number };
 
 export function useRunner() {
   const { address, chainId: walletChain, connector } = useConnection();
@@ -218,7 +219,9 @@ export function useRunner() {
     const wallet = connector?.name ?? "your wallet";
     let currentStep = "";
     try {
-      // 1. The router's steps on the source chain (approve, deposit), unless the deposit already went out.
+      // 1. The router's steps on the source chain (approve, deposit), unless the deposit already went out. A deposit is
+      // never sent from an expired quote (a Try again minutes later): start again for a fresh price instead.
+      if (route && !local.sourceTx && Date.now() - c.quotedAt > QUOTE.freshMs) throw new Error(COPY.quoteExpired);
       if (route && !local.sourceTx) {
         for (const step of route.steps) {
           if (local.doneSteps.includes(step.id) || !step.tx) continue;
@@ -382,7 +385,7 @@ export function useRunner() {
       if (!address || !legs) return;
       const id = newTransferId();
       ctx.current = null;
-      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps };
+      plan.current = { id, from, to, amount: rawAmount, legs, firstSteps: route.steps.length ? route.steps : null, quotedAt: Date.now(), requestId: route.requestId, fromUsd: route.usdIn, quotedOut: route.qieOut, minOut: route.qieOutMin, record: null, slippageBps };
       setMeta({ id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: text, qie: route.qieOut, deliver: "qie", recipient: null, recipientName: null });
       setTransfer(null);
       setSteps(planSteps(legs));
@@ -400,7 +403,7 @@ export function useRunner() {
       const legs = planFor(from, to);
       if (!legs) return;
       ctx.current = null;
-      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null };
+      plan.current = { id: t.id, from, to, amount: BigInt(t.from.amount), legs, firstSteps: null, quotedAt: 0, requestId: t.requestId, fromUsd: t.from.usd === null ? null : Number(t.from.usd), quotedOut: BigInt(t.quotedQie), minOut: BigInt(t.minQie), record: t, slippageBps: null };
       setMeta({ id: t.id, to, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText(BigInt(t.from.amount), from), qie: BigInt(t.releasedQie ?? t.quotedQie), deliver: "qie", recipient: null, recipientName: null });
       setTransfer(t);
       setSteps(planSteps(legs));
@@ -436,7 +439,7 @@ export function useRunner() {
         state: "signing",
       };
       const m: TransferMeta = { id: local.id, fromSymbol: from.symbol, fromChainId: from.chainId, fromLogo: from.logo, fromAmountText: amountText, qie: route.qieOut, ...options };
-      ctx.current = { route, local, meta: m };
+      ctx.current = { route, local, meta: m, quotedAt: Date.now() };
       setMeta(m);
       setTransfer(null);
       setSteps(initialSteps(route, from, amountText, options));
@@ -460,7 +463,7 @@ export function useRunner() {
         recipient: local.recipient ?? null,
         recipientName: local.recipientName ?? null,
       };
-      ctx.current = { route: null, local, meta: m };
+      ctx.current = { route: null, local, meta: m, quotedAt: 0 };
       setMeta(m);
       setTransfer(null);
       setSteps([

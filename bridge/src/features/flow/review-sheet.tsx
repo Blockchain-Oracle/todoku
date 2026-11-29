@@ -57,6 +57,20 @@ export interface ReviewChoice {
  * The read-back before anything moves (fidelity rule 11). Start re-quotes; a price more than 1% worse waits for
  * "Accept". Once started, the card itself tracks the transfer, so this closes and nothing is lost if it's dismissed.
  */
+/** What happens if a step can't go through, said for this route's own legs (never "Relay" where Relay isn't used). */
+function ifItStops(route: Route, from: Token): string {
+  const chain = (id: number) => findChain(id)?.name ?? "";
+  if (route.kind === "plan" && route.plan?.every((l) => l.kind !== "relay" && l.kind !== "bridge")) return "One transaction on QIE: it happens at this price or not at all.";
+  const first = route.kind === "plan" ? route.plan?.[0] : null;
+  if (first && first.kind === "bridge") {
+    const relayLater = route.plan?.some((l) => l.kind === "relay");
+    return relayLater
+      ? `QIE's bridge pays out on ${chain(first.action.get.chainId)}. If Relay can't fill the next step, it sends it back there. Nothing moves without your signature.`
+      : `QIE's bridge pays out on ${chain(first.action.get.chainId)}, at your own address.`;
+  }
+  return `If Relay can't fill, it sends it back on ${chain(from.chainId)}. After that, everything waits in your own wallet.`;
+}
+
 export function ReviewSheet({
   open,
   onOpenChange,
@@ -157,7 +171,7 @@ export function ReviewSheet({
             {choice.recipient ? (choice.recipient.name ?? shortAddress(choice.recipient.address)) : (name ?? (address ? shortAddress(address) : ""))} on {findChain(plan ? to.chainId : QIE_CHAIN_ID)?.name}
           </Row>
           <Row label="If it stops">
-            <span className="block max-w-64 text-muted-foreground">Relay refunds you on {findChain(from.chainId)?.name}. After that, everything waits in your own wallet.</span>
+            <span className="block max-w-64 text-muted-foreground">{ifItStops(route, from)}</span>
           </Row>
         </div>
         {pending ? (

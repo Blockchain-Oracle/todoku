@@ -31,6 +31,8 @@ export interface SampleQuote {
   usdOut: number | null;
   etaSeconds: number;
   signatures: number;
+  /** The chain QIE's bridge step runs on for this quote (BNB Chain or Ethereum). */
+  viaChainId: number;
   /** Every cost on the route, as the card lists them, plus Todoku's (always 0). */
   costs: { label: string; usd: number }[];
 }
@@ -58,6 +60,7 @@ async function sampleQuote(): Promise<SampleQuote | null> {
       usdOut: best.usdOut,
       etaSeconds: best.etaSeconds,
       signatures: best.signatures,
+      viaChainId: best.viaChainId,
       costs: best.costs.some((c) => /todoku/i.test(c.label)) ? best.costs : [...best.costs, { label: "Todoku fee", usd: 0 }],
     };
   } catch {

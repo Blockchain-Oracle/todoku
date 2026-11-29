@@ -7,6 +7,7 @@ import { verifyBurn, verifyFinish, verifyUserTx } from "@/server/transfers/chain
 import { getTransfer, patchTransfer, publicTransfer } from "@/server/transfers/store";
 import { advanceOne } from "@/server/transfers/watcher";
 import { clientIp, rateLimit } from "@/server/rate-limit";
+import { ATOMIC_LEGS } from "@/server/transfers/legs";
 
 /** GET /api/transfers/<id> → the transfer, advanced from the chain first (no wallet needed: /t/<id>). */
 export async function GET(_request: Request, ctx: RouteContext<"/api/transfers/[id]">): Promise<Response> {
@@ -21,8 +22,20 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/transfers/[
 const patchBody = z.union([
   z.object({ burnTx: z.string().refine((v) => isHash(v)) }),
   z.object({ finishTx: z.string().refine((v) => isHash(v)) }),
-  /** A plan's leg: the user's tx (checked: theirs, confirmed), and what arrived after it (the browser's reading). */
-  z.object({ leg: z.string().max(40), tx: z.string().refine((v) => isHash(v)).nullable(), arrived: z.string().regex(/^\d{1,40}$/).optional(), final: z.boolean().optional() }),
+  /**
+   * A plan's leg: `sent` with the user's tx (checked: theirs, confirmed) and what it should bring, or `landed` with
+   * what arrived (measured on chain as the target's balance minus `before`).
+   */
+  z.object({
+    leg: z.string().max(40),
+    tx: z.string().refine((v) => isHash(v)).nullable(),
+    arrived: z.string().regex(/^\d{1,40}$/).optional(),
+    final: z.boolean().optional(),
+    before: z.string().regex(/^\d{1,40}$/).optional(),
+    expect: z.string().regex(/^\d{1,40}$/).optional(),
+    requestId: z.string().max(100).nullable().optional(),
+    target: z.object({ chainId: z.number().int(), token: z.string().max(64), decimals: z.number().int().min(0).max(36) }).optional(),
+  }),
 ]);
 
 /**
@@ -39,14 +52,29 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/transfers/
   if (!parsed.success) return Response.json({ error: "Bad step" }, { status: 400 });
   if ("leg" in parsed.data) {
     if (row.kind !== "plan" || !row.legs) return Response.json({ error: "Not a plan transfer" }, { status: 409 });
-    const { leg, tx, arrived, final } = parsed.data;
+    const { leg, tx, arrived, final, before, expect, requestId, target: landsIn } = parsed.data;
     const target = row.legs.find((l) => l.id === leg);
     if (!target) return Response.json({ error: "No such leg" }, { status: 404 });
-    if (tx && !(await verifyUserTx(target.chainId, tx as `0x${string}`, row.userAddress as `0x${string}`))) {
+    if (tx && tx !== target.tx && !(await verifyUserTx(target.chainId, tx as `0x${string}`, row.userAddress as `0x${string}`))) {
       return Response.json({ error: "That transaction isn't yours or isn't confirmed yet" }, { status: 422 });
     }
-    const legs = row.legs.map((l) => (l.id === leg ? { ...l, state: "done" as const, tx: tx ?? l.tx, ...(arrived ? { arrived } : {}) } : l));
-    await patchTransfer(id, { legs, ...(final ? { state: "done", releasedQie: arrived ?? null } : {}) });
+    // Landed needs an arrival (or a single atomic tx on QIE); otherwise the leg is only sent.
+    const landed = Boolean(arrived) || (ATOMIC_LEGS.has(target.kind) && Boolean(tx ?? target.tx));
+    const legs = row.legs.map((l) =>
+      l.id === leg
+        ? {
+            ...l,
+            state: landed ? ("landed" as const) : ("sent" as const),
+            tx: tx ?? l.tx,
+            ...(arrived ? { arrived } : {}),
+            ...(before ? { before } : {}),
+            ...(expect ? { expect } : {}),
+            ...(requestId !== undefined ? { requestId } : {}),
+            ...(landsIn ? { target: landsIn } : {}),
+          }
+        : l,
+    );
+    await patchTransfer(id, { legs, ...(final && landed ? { state: "done", releasedQie: arrived ?? null } : {}) });
     const next = await getTransfer(id);
     return Response.json(next ? publicTransfer(next) : null);
   }

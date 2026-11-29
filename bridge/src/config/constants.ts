@@ -21,3 +21,8 @@ export const RPC = {
   qieTimeoutMs: 4_000,
   otherTimeoutMs: 8_000,
 } as const;
+
+export const QUOTE = {
+  /** A quote's own transactions are sent only while this fresh; older ones are priced again first (B3). */
+  freshMs: 60_000,
+} as const;
