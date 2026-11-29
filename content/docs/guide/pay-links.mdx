@@ -1,25 +1,31 @@
 ---
 title: Ask someone to pay
-description: Make a link for a bill, no wallet needed. Anyone opens it within 72 hours and pays with QIE.
+description: Make a link for a bill and share it as a link or a picture. Anyone opens it within 72 hours and pays with QIE, from the app or by sending QIE to the bill's own address.
 icon: Link
 ---
 
 <Phones>
-  <Phone src="ask" alt="Ask someone to pay: Make a link for a bill. Anyone can pay it with QIE, with the service grid" caption="Pick the bill to ask for" />
-  <Phone src="paylink-open" alt="Pay this bill: MTN data N100 100MB 24 hrs to •••• 1111, ₦100, 2 d left, Pay ₦100" caption="What the payer opens" />
-  <Phone src="paylink-cancelled" alt="Airtime for Mum, ₦500 MTN airtime, Cancelled: the person who asked cancelled this link" caption="A cancelled link" />
+  <Phone src="ask" alt="Gifts & links on a phone, Ask someone to pay tab: Make a link for a bill. Anyone can pay it with QIE, tiles for Airtime, Data, Electricity, TV and Exam PINs, and How a pay link works" caption="Pick the bill to ask for" />
+  <Phone src="paylink-created" alt="Ask someone to pay sheet: a QR for ₦500 MTN airtime, Share as a picture, the link todokupay.xyz/p/… with a copy button, WhatsApp, Telegram and More, and Open for 72 hours" caption="The link, ready to share" />
+  <Phone src="paylink-open" alt="A pay link on a phone: 0x9800…282D asks you to pay, the note Airtime for Mum, MTN airtime to •••• 1111, ₦500, 3 d left, Pay ₦500, Send QIE from any wallet or an exchange, and buttons to open the page in MetaMask, Trust, Coinbase or OKX" caption="What the payer opens" />
 </Phones>
 
 ## Make a link
 
-[Ask someone to pay](/app/ask) opens any pay screen in ask mode. Fill in the number, the plan or the meter as usual: the bill gets the same checks a payment gets (the number, the plan, the minimum, the name on a meter). Add a **Note (optional)** such as "Light for this month", then **Create pay link**.
+**Gifts & links** has two tabs, **Group gifts** ([drops](/docs/guide/drops)) and [Ask someone to pay](/app/ask), each with a "how it works" panel. Pick a bill and fill in the number, the plan or the meter as usual: the bill gets the same checks a payment gets (the number, the plan, the minimum, the name on a meter). Add a **Note (optional)** such as "Light for this month", then **Create pay link**.
 
-You get a QR code, the link to copy, and buttons for WhatsApp, Telegram and your phone's share sheet. The link stays open for **72 hours**. No wallet is needed to make one; signed in, the link says it comes from your name.
+You get a QR code, the link to copy, **Share as a picture**, and buttons for WhatsApp, Telegram and **More** (your phone's share sheet). The link stays open for **72 hours** and names who asked: your `.qie` name or your short address.
+
+## Share as a picture
+
+**Share as a picture** makes one image of the bill: Todoku's mark, the amount, the bill with its logo, your note, a big QR and the link. On a phone it goes to the share sheet; on a computer it downloads.
 
 ## Pay a link
 
-Whoever opens `/p/…` sees "jun.qie asks you to pay" (or "Pay this bill"), the note, the bill with its confirmed name, the amount, how long is left, and one **Pay ₦…** button. They pay from their own wallet like any bill, and the money waits in the escrow the same way: "If it doesn't, the money goes back to whoever paid."
+Whoever opens `/p/…` sees "… asks you to pay" (or "Pay this bill"), the note, the bill with its confirmed name, the amount, how long is left, and one **Pay ₦…** button. They pay like any bill, and the money waits in the escrow the same way: "If it doesn't, the money goes back to whoever paid."
 
+- **Send QIE from any wallet or an exchange** gives the bill its own QIE address, so the payer can pay from any wallet or exchange without the app. See [Pay without the app](/docs/guide/pay-without-the-app).
+- On a phone with no wallet in the browser, **MetaMask**, **Trust**, **Coinbase** and **OKX** open the same page inside that wallet app.
 - One payer at a time: while someone is paying, others see "Someone else is paying this right now". Once paid, the page shows "Paid by …" and the receipt.
 - With Telegram linked, the person who asked gets "🙌 … paid your bill", with the token or PINs when the bill has them.
 

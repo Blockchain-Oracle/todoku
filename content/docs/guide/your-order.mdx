@@ -5,9 +5,9 @@ icon: BadgeCheck
 ---
 
 <Phones>
-  <Phone src="order-delivered" alt="Delivered ₦500 MTN airtime receipt with Payment and Release links, QIE back and Share receipt" caption="Delivered and released" />
-  <Phone src="order-refunded" alt="Refunded ₦99 Airtel data: Airtel couldn't deliver, paid with tQUSDC, Refund link" caption="Refunded, back in QUSDC" />
-  <Phone src="order-reclaimed" alt="Money taken back: ₦500 MTN airtime with Payment and Reclaim links" caption="Taken back by the payer" />
+  <Phone src="order-delivered" alt="An earlier test-build receipt (TESTNET badge): Delivered ₦500 MTN airtime to •••• 1111, paid with 2.137 test QIE by jun.qie, Payment and Release links, +0.0318 test QIE back, Share receipt and Buy again" caption="Delivered and released (earlier test build)" />
+  <Phone src="order-refunded" alt="An earlier test-build receipt (TESTNET badge): Refunded ₦99 Airtel data, 75MB for 1 day, paid with 0.0697 tQUSDC, Payment and Refund links, and Airtel couldn't deliver in the updates" caption="Refunded, back in QUSDC (earlier test build)" />
+  <Phone src="order-reclaimed" alt="An earlier test-build receipt (TESTNET badge): Money taken back, ₦500 MTN airtime to •••• 2222, paid with 2.157 test QIE, Payment and Reclaim links, and Not delivered in the updates" caption="Taken back by the payer (earlier test build)" />
 </Phones>
 
 ## While it runs
@@ -22,14 +22,14 @@ The page refreshes every 2 seconds until the order settles. You can leave; Todok
 
 A ticket with the outcome, the amount, the network or plan or meter, what you paid with, who paid, the date, the order's id on QIE, and links to the **Payment**, **Release**, **Refund** or **Reclaim** transactions. **Share receipt** shares the public receipt; **Buy again** opens the same bill filled in (exam PINs open the exam screen empty); **Save number** keeps it for next time.
 
-<Shot src="receipt-public" url="todokupay.xyz/r/…" alt="The public receipt page: Delivered ₦500 MTN airtime to •••• 1111 with Updates and an Open Todoku card" caption="The public receipt at /r/…: the last four digits only, never a token or PIN." />
+<Shot src="receipt-public" url="todokupay.xyz/r/…" alt="An earlier test-build capture (TESTNET badge): the public receipt page, Delivered ₦500 MTN airtime to •••• 1111 paid with 2.137 test QIE, Payment and Release links, Updates from Paid to Done, and an Open Todoku card" caption="The public receipt at /r/…, here from the earlier test build: the last four digits only, never a token or PIN." />
 
 The public receipt has its own link image, and it is not indexed by search engines.
 
 ## Take your money back
 
-If an order is still held when the reclaim delay ends (planned at 24 hours on production, 10 minutes on the test build; the app reads it from the contract), the order page shows **Take your money back yourself** and a **Take back ₦…** button. It calls `reclaim` on the escrow from the wallet that paid, with no help from Todoku, and it works even if Todoku has paused the contract. Before the delay, a stuck order says when you'll be able to.
+If an order is still held when the reclaim delay ends (24 hours on the production escrow, 10 minutes on the staging escrow; the app reads it from the contract), the order page shows **Take your money back yourself** and a **Take back ₦…** button. It calls `reclaim` on the escrow from the wallet that paid, with no help from Todoku, and it works even if Todoku has paused the contract. Before the delay, a stuck order says when you'll be able to.
 
 ## Something wrong?
 
-Once paid, the payer can sign in and **Report a problem**: "It didn't arrive", "Wrong amount or plan", "I used the wrong number" (Todoku warns it can't pull airtime back), or "Something else". The thread sits on the order page and operators reply from the ops console. One open ticket per order.
+Once paid, the payer can **Report a problem** from the order page: "It didn't arrive", "Wrong amount or plan", "I used the wrong number" (Todoku warns it can't pull airtime back), or "Something else". The thread sits on the order page and operators reply from the ops console. One open ticket per order.

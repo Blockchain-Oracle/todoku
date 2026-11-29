@@ -32,4 +32,4 @@ The price is held for 60 seconds and the swap asks for an exact amount of QUSDC,
 
 ## Prices from outside
 
-The naira rate comes from Paycrest; if it can't be fetched, Todoku uses a rate up to 10 minutes old and then stops pricing. QIE Oracle's QIE/USDT feed has a single owner and can be hours old, so Todoku only shows its age; it never prices bills with it.
+The naira rate comes from Paycrest; if it can't be fetched, Todoku uses a rate up to 10 minutes old and then stops pricing. QIE Oracle's QIE/USDT feed has a single owner and can be hours old, so Todoku never prices bills with it. It uses it as a check: a QIEDEX price too far from the oracle is refused, the allowed gap widens as the feed ages, and past a set age the check steps aside rather than stop QIE payments over an old number. The review sheet shows the oracle's price and its age.

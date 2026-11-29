@@ -1,37 +1,47 @@
 ---
 title: Status today
-description: What runs today, what is on QIE mainnet, what waits for VTpass's live access, and what is built but switched off or not finished. Updated with every release.
+description: What runs on QIE mainnet today, what is real and what is test while VTpass's live access is pending, and what is built but switched off or not finished. Updated with every release.
 icon: Activity
 ---
 
-Last updated 25 November 2026.
+Last updated 29 November 2026.
 
 ## Running
 
 | Part | Where |
 | --- | --- |
-| The site, the app, the scorecard and these docs | [todokupay.xyz](https://todokupay.xyz) |
-| Every pay screen, verify-before-pay, receipts, history, shops, drops, pay links, rewards | The app; paying on production waits for VTpass (below) |
-| The same app on VTpass's test system, on its own mainnet escrow | [staging.todokupay.xyz](https://staging.todokupay.xyz): payments, releases and refunds are real QIE transactions; the airtime is VTpass test airtime |
+| Bills: the app, on QIE mainnet, with **Test bills** | [todokupay.xyz/app](https://todokupay.xyz/app) |
+| Todoku Bridge: into QIE and back out, from ten chains | [bridge.todokupay.xyz](https://bridge.todokupay.xyz) |
+| Staging: the same app on its own mainnet escrow, with a 10-minute reclaim | [staging.todokupay.xyz](https://staging.todokupay.xyz) |
+| The site, the scorecard and these docs | [todokupay.xyz](https://todokupay.xyz) |
 | The Telegram bot | [@Todoku1_bot](https://t.me/Todoku1_bot) |
 | The MCP endpoint and AI app sign-in | `mcp.todokupay.xyz/mcp` |
-| A full test build (a local QIE test chain with VTpass's sandbox) where the flows in these docs were walked, except the QIELend loan (a mainnet fork only), the mainnet Get QIE swap, Telegram and Fonbnk | The test build behind every screenshot here |
 
 ## On QIE mainnet
 
-Deployed on 25 November 2026, each with verified source:
+Every contract below has verified source on the QIE explorer.
 
 | Contract | Address |
 | --- | --- |
-| `TodokuEscrow`, production (24-hour reclaim) | [`0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) |
+| `TodokuEscrow`, production (24-hour reclaim), deployed 25 November 2026 | [`0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) |
 | `TodokuEscrow`, staging (10-minute reclaim) | [`0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783`](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783) |
+| `PayInboxFactory`, production | [`0x48cdD08c7Ac1d116543946CFDEa2A89817Dcaaff`](https://mainnet.qie.digital/address/0x48cdD08c7Ac1d116543946CFDEa2A89817Dcaaff) |
+| `PayInboxFactory`, staging | [`0x2FB95c2c28a810E4F65f4f62Fcb4Dc0855dde968`](https://mainnet.qie.digital/address/0x2FB95c2c28a810E4F65f4f62Fcb4Dc0855dde968) |
 | `FiatRateFeed` NGN / USD | [`0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a) |
 
-The feed published its first round the same day. [Addresses](/docs/qie/addresses) reads the same list from the running app.
+`PayInboxFactory` makes a bill's own address ([Pay without the app](/docs/guide/pay-without-the-app)). The feed published its first round on 25 November 2026. [Addresses](/docs/qie/addresses) has the same list.
 
-## Waiting for VTpass
+## Test bills
 
-Production is set up for VTpass's live system, but VTpass hasn't switched on live API access for Todoku yet (requested 25 November 2026). Until it does, production answers "Payments aren't open yet", including the ₦100 gift in [Try it](/docs/guide/try-it). The first real-mainnet walks follow: a ₦100 MTN airtime on production, and a loan on QIELend.
+VTpass hasn't switched on live API access for Todoku yet (requested 25 November 2026). Until it does, production delivers bills through VTpass's test system, and the app shows a **Test bills** chip and a **Test mode** note on every payment.
+
+| Real, on QIE mainnet | Test |
+| --- | --- |
+| Your QIE and QUSDC, the QIEDEX swap, the escrow, and every payment, release, refund and reclaim | The bill itself: VTpass's test system delivers it |
+| The free first bill: Todoku's wallet pays it into the escrow for you, and you own the order | The test line it goes to, MTN 0801 111 1111, which always delivers |
+| Todoku Bridge | |
+
+The [Try page](/docs/guide/try-it) also has 201000000000 (stays pending) and 500000000000 (always fails, refunded in seconds). Going live is a change of keys only.
 
 ## Built, switched off
 
@@ -45,4 +55,3 @@ Production is set up for VTpass's live system, but VTpass hasn't switched on liv
 - A refund path for a provider reversal after release.
 - Cancelling a pay link from the website (AI-made links can be cancelled from their card).
 - Receipt printing outside shop mode.
-- WalletConnect; QIE Wallet and browser wallets work today.

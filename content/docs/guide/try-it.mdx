@@ -1,24 +1,32 @@
 ---
 title: Try it from anywhere
-description: No Nigerian number needed. Gift ₦100 of airtime to the Todoku demo line and watch it land on QIE.
+description: No Nigerian number and no QIE needed. Your first bill is free, then three test numbers show every ending on QIE mainnet.
 icon: Sparkles
 ---
 
-Judges and QIE holders outside Nigeria can still see a real bill go through. **Try it from anywhere** ([/app/try](/app/try)) gifts ₦100 of airtime to the Todoku demo line, a real Nigerian SIM. It runs through the same price, caps and escrow as every other order, so you see the whole path: paid into the escrow, bought from the provider, released on QIE, and the receipt.
+Judges and QIE holders outside Nigeria can still watch a bill go through end to end. The Try page ([/app/try](/app/try)) runs through the same price, caps and escrow as every other order: paid into the escrow, bought from the provider, released or refunded on QIE, and the receipt.
 
-<Shot src="try" url="todokupay.xyz/app/try" alt="Try it from anywhere: the Todoku demo line card with Gift ₦100, three numbered steps, and See every outcome with three test numbers" caption="The test build adds three sandbox numbers that always deliver, stay pending, or fail." />
+<Shot src="try" url="todokupay.xyz/app/try" alt="The Try page on a desktop: Your first bill is on us with Send my free ₦100, Gift ₦100 to the demo line (MTN •••• 1111), What happens when you pay in three steps, and See every outcome with three MTN test numbers: Always delivers, Stays pending and Always fails" caption="The free bill, the demo line, and three numbers that always end the same way." />
 
-## How it goes
+## Your first bill is on us
+
+**Send my free ₦100** pays ₦100 of airtime to the Todoku test line (MTN •••• 1111). Todoku's own wallet pays it into the mainnet escrow for you, and you own the order: its receipt shows both transactions, the payment and the release. You don't need any QIE.
+
+Once per account and device; 30 a day from one internet address and 100 a day across Todoku. The offer only shows while Todoku's wallet can pay one. It is also the top line of the [Wallet](/docs/guide/get-qie).
+
+## Gift ₦100 yourself
+
+**Gift ₦100** sends ₦100 of airtime to the same demo line, paid from your own wallet like any bill:
 
 <Steps>
 <Step>
 
-**Gift ₦100.** Connect a QIE wallet and tap **Gift ₦100**. The review sheet opens like any bill, showing the demo line only as "MTN •••• 8218" on production.
+**Review and pay.** The review sheet opens like any bill. Your one signature pays the escrow; it swaps your QIE on QIEDEX for the exact QUSDC.
 
 </Step>
 <Step>
 
-**The escrow holds it.** Your one signature pays the escrow; it swaps your QIE on QIEDEX for the exact QUSDC.
+**The escrow holds it** while Todoku buys the airtime from the provider.
 
 </Step>
 <Step>
@@ -28,16 +36,23 @@ Judges and QIE holders outside Nigeria can still see a real bill go through. **T
 </Step>
 </Steps>
 
-## See every outcome (staging)
+## See every outcome
 
-Where Todoku runs on VTpass's sandbox, as [staging.todokupay.xyz/app/try](https://staging.todokupay.xyz/app/try) does on its own mainnet escrow, the page also offers three test numbers, so you can watch each ending on purpose. The payment and its release or refund are real QIE transactions; the airtime is VTpass test airtime:
+Production delivers through VTpass's test system today, so these numbers always end the same way. Pay any MTN airtime to them and watch each ending on purpose:
 
-| Card | What happens |
-| --- | --- |
-| Always delivers | Delivered, then released on QIE |
-| Stays pending | Watch Todoku keep asking the provider. It never settles on its own, so after the reclaim delay you can take your money back (or an operator reviews it after 24 hours) |
-| Always fails | Refunded in seconds, the money back on QIE |
+| Card | MTN number | What happens |
+| --- | --- | --- |
+| Always delivers | 0801 111 1111 (the test line) | Delivered, then released on QIE |
+| Stays pending | 201000000000 | Todoku keeps asking the provider. It never settles by itself, so after the reclaim delay you can take your money back (or an operator reviews it after 24 hours) |
+| Always fails | 500000000000 | Refunded in seconds, back to your wallet in QUSDC |
 
-<Callout type="warn" title="Opens with the mainnet escrow">
-  The gift button needs the escrow contract. Until it is deployed on QIE mainnet, production answers "Payments aren't open yet". One open gift per wallet at a time.
-</Callout>
+The payment, the swap, and the release or refund are real QIE mainnet transactions; the airtime is VTpass test airtime.
+
+## Production and staging
+
+| | Where | Escrow | Reclaim delay |
+| --- | --- | --- | --- |
+| Production | [todokupay.xyz/app/try](/app/try) | Its own `TodokuEscrow` on QIE mainnet | 24 hours |
+| Staging | [staging.todokupay.xyz/app/try](https://staging.todokupay.xyz/app/try) | Its own `TodokuEscrow` on QIE mainnet | 10 minutes |
+
+Both deliver through VTpass's test system. On staging, a "Stays pending" order can be taken back after 10 minutes, so the reclaim path is easy to watch end to end. The addresses are on [Status today](/docs/trust/status).

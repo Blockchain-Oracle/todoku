@@ -1,0 +1,50 @@
+---
+title: Todoku Bridge
+description: Bring money into QIE from ten chains and take it back out, at bridge.todokupay.xyz. No sign-in and no fee from Todoku.
+icon: ArrowLeftRight
+---
+
+[Todoku Bridge](https://bridge.todokupay.xyz) moves money into QIE and back out, from ten chains: **Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron and TON**. You don't sign in, and Todoku takes no fee. Routes go through Relay and QIE Bridge's own lanes: WQIE comes in from BNB Chain or Ethereum and is released on QIE as native QIE.
+
+<Phones>
+  <Phone src="bridge-card" alt="The bridge card on a phone: You send $10 with Pick token, You get QIE on QIE (pays gas there), and Connect wallet; below it, Moves through QIE's own bridge, Relay and QIEDEX. Todoku never holds your money and takes no fee" caption="Pick what you send and what you get" />
+  <Phone src="bridge" alt="Todoku Bridge's landing on a phone: Live on QIE mainnet, Bridge to QIE, and back, Open app and How it works, and Your transfer of USDC on Base to QIE in progress: Send 25 USDC on Base, Relay moves it to BNB Chain, Release 149.5 QIE, Native QIE lands on QIE" caption="USDC on Base into QIE, step by step" />
+</Phones>
+
+## Wallets, by chain
+
+| Chain | Wallet |
+| --- | --- |
+| Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, and QIE | Your EVM wallet. It stays connected the whole time: it receives on BNB Chain and signs QIE Bridge's release |
+| Solana | A Solana wallet, connected beside the EVM wallet only when Solana is the source |
+| Tron | A Tron wallet, connected beside it only when Tron is the source |
+| TON | A TON wallet through TON Connect, connected beside it only when TON is the source |
+
+Going out to Solana, Tron or TON, the money is paid to the wallet you connected on that chain, or to an address you paste for that chain.
+
+**No wallet on that chain?** Send from an exchange to a deposit address instead.
+
+## Into QIE from an EVM chain
+
+It takes two signatures, both from your EVM wallet:
+
+<Steps>
+<Step>
+
+**The send, through Relay.** You sign the send on your chain; Relay moves it to BNB Chain, where the same EVM wallet receives it.
+
+</Step>
+<Step>
+
+**The release, on QIE Bridge.** You sign QIE Bridge's release, and native QIE lands on QIE.
+
+</Step>
+</Steps>
+
+## No gas? Covered
+
+When someone arrives with no gas, a small fee-cover wallet sends them some, up to a cap.
+
+## Opened from Todoku
+
+The Wallet's **From another chain** (**Bring in** on a phone), **Receive**, and **Not enough QIE** on a payment all open the bridge. The link carries your own Todoku wallet as the recipient, so the QIE lands there, ready to pay bills. From **Not enough QIE**, the gap is already filled in.

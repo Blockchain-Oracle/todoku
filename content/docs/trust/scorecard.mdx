@@ -4,7 +4,7 @@ description: Every order paid in the last 30 days, delivered or refunded, with t
 icon: ChartColumn
 ---
 
-<Shot src="scorecard" url="todokupay.xyz/scorecard" alt="The scorecard on the test build: Delivered 72%, Time to deliver 9 s, Time to refund 15 s, Orders paid 58, and a 30-day chart" caption="The test build's scorecard, from its sandbox orders." />
+<Shot src="scorecard" url="todokupay.xyz/scorecard" alt="The production scorecard on 29 November 2026: No finished orders yet in this window, Delivered, Time to deliver and Time to refund still empty, Orders paid 0, an empty Last 30 days chart, By service with no orders yet, and the start of Checked against the escrow and Naira rate on QIE" caption="Production's scorecard on 29 November 2026, before its first finished orders in the window." />
 
 [/scorecard](/scorecard) is public and recomputed every minute.
 
@@ -21,4 +21,4 @@ icon: ChartColumn
 
 The page compares, for all time on the current escrow, how many orders Todoku's database says were released, refunded and taken back with how many `OrderReleased`, `OrderRefunded` (and refunded-to-pot) and `OrderReclaimed` events the escrow emitted. When all three match it says "Every finished order ended where it should". The events come from Todoku's own index of the escrow; anyone can recount them on the explorer.
 
-The page also shows the latest round of the naira rate feed on QIE, once it is deployed.
+The page also shows the latest round of the naira rate feed on QIE.

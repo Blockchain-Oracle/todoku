@@ -1,20 +1,33 @@
 ---
 title: Introduction
-description: Buy Nigerian airtime, data, power and TV with QIE. Delivered, or your money back.
+description: Pay Nigerian airtime, data, power, TV and exam PINs with QIE, and bring QIE in from ten chains. Delivered, or your money back.
 icon: House
 ---
 
-Todoku lets anyone holding **QIE** pay real Nigerian bills: airtime and data on all four networks, electricity on 12 DisCos, DStv, GOtv, StarTimes and Showmax, and WAEC and JAMB PINs. You pay from your own wallet, in one signature when you pay in QIE. An escrow contract on QIE holds the money until the bill arrives, then releases it to Todoku. If the bill fails, the money goes back to you. If nobody acts at all, you can take it back yourself.
+Todoku is two products on QIE mainnet (chain 1990):
+
+- **Bills**, at [todokupay.xyz/app](/app). Pay Nigerian airtime, data, electricity, TV and exam PINs with QIE or QUSDC, in one signature. QIEDEX swaps your QIE into the exact QUSDC inside the payment, and an escrow contract on QIE holds it until the bill arrives. Delivered: it goes to Todoku. Failed: it comes back to you in QUSDC. Still held after 24 hours: you can take it back yourself.
+- **Todoku Bridge**, at [bridge.todokupay.xyz](https://bridge.todokupay.xyz). Bring money into QIE from ten chains, or take it back out. No sign-in and no fee from Todoku.
 
 <Phones>
-  <Phone src="app-home" alt="Todoku home: balance in naira, test QIE and tQUSDC, and the Pay for grid" caption="Home: your balance and every bill" eager />
-  <Phone src="pay-review" alt="The Review payment sheet for ₦500 MTN airtime, with 58 seconds left on the 60-second hold" caption="One price, held for 60 seconds" eager />
-  <Phone src="order-delivered" alt="A delivered ₦500 MTN airtime receipt with Payment and Release links" caption="Delivered, with both transactions" eager />
+  <Phone src="app-home" alt="The Wallet on a phone: Your first bill is on us with Send my free ₦100, Total on QIE ₦0 with an NGN / USD switch, Ready to pay bills and Needs a step first, Receive, Bring in and Pay a bill, and an empty Assets list" caption="The Wallet, with your first bill on us" eager />
+  <Phone src="pay-review" alt="Review payment for ₦500 MTN airtime to 0801 111 1111: Todoku fee ₦0 with the rate +1%, Swap QIEDEX 0.31%, the QIE oracle price and its age, QIE back after delivery, You pay about 2.102 QIE at most 2.123, Pay with QIE or QUSDC, a QIE-backed loan, Not enough QIE with Bridge QIE in, and the Test mode note" caption="One price, held for 60 seconds" eager />
+  <Phone src="bridge" alt="Todoku Bridge on a phone: Live on QIE mainnet, Bridge to QIE, and back, and a transfer of 25 USDC on Base going through Relay to BNB Chain, a release of 149.5 QIE, and native QIE landing on QIE" caption="Todoku Bridge: into QIE and back out" eager />
 </Phones>
 
-<Callout title="These screens come from Todoku's test build">
-  Every screenshot in these docs is the real app running on a QIE test chain with VTpass's sandbox, so balances read "test QIE" and a TESTNET badge shows. On mainnet the same screens read QIE and QUSDC. The escrow is on QIE mainnet now: [Status today](/docs/trust/status) says what is live.
+<Callout title="Test bills">
+  VTpass hasn't switched on live API access for Todoku yet (requested 25 November 2026), so production delivers bills through VTpass's test system and the app shows a **Test bills** chip. The QIE, the escrow, the swaps and every release and refund are real QIE mainnet transactions. Going live is a change of keys only. [Status today](/docs/trust/status) has the details.
 </Callout>
+
+The screenshots in these docs were taken on production on 29 November 2026. A few older ones come from Todoku's earlier test build, show a TESTNET badge and test coins, and say so in their description.
+
+## Three doors
+
+| Door | Where | What it does |
+| --- | --- | --- |
+| **Pay bills** | [todokupay.xyz/app](/app) | Sign in with a passkey, a guest account or your wallet, then pay any bill below |
+| **Todoku Bridge** | [bridge.todokupay.xyz](https://bridge.todokupay.xyz) | QIE in from Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron and TON, and back out |
+| **AI apps** | [AI apps](/app/ai) in the app | Ask Claude, ChatGPT, Claude Code or Codex for a bill; you pay it in your own wallet |
 
 ## What you can pay
 
@@ -26,18 +39,20 @@ Todoku lets anyone holding **QIE** pay real Nigerian bills: airtime and data on 
 | TV | DStv, GOtv, StarTimes, Showmax | Smartcard, confirmed by the provider first (Showmax: the account's phone number, not checked) |
 | Exam PINs | WAEC result checker, JAMB UTME e-PIN | How many PINs, or your JAMB profile code |
 
-That is 26 services from 22 billers. No sign-up, no bank account and no naira needed.
+That is 26 services from 22 billers. No bank account and no naira needed.
 
 ## The promise, in one picture
 
-<Diagram name="payment" alt="Sequence: the payer asks for ₦500 MTN airtime, Todoku signs a price, the payer pays the escrow in one signature, the escrow swaps on QIEDEX, the worker buys from VTpass, VTpass confirms, Todoku releases" caption="A real order from the test build: paid at 7:55:45, delivered at 7:55:53, released at 7:55:55." />
+<Diagram name="payment" alt="Sequence: the payer asks for ₦500 MTN airtime, Todoku signs a price, the payer pays the escrow in one signature, the escrow swaps on QIEDEX, the worker buys from VTpass, VTpass confirms, Todoku releases" caption="A real order from the earlier test build: paid at 7:55:45, delivered at 7:55:53, released at 7:55:55." />
 
 ## Every way in
 
 <Cards>
-  <Card title="Pay your first bill" href="/docs/guide/quickstart" description="Connect QIE Wallet, pick a bill, sign once." />
-  <Card title="Try it from anywhere" href="/docs/guide/try-it" description="No Nigerian number? Gift ₦100 to the Todoku demo line." />
-  <Card title="Ask someone to pay" href="/docs/guide/pay-links" description="Make a bill link; anyone pays it with QIE." />
+  <Card title="Get started" href="/docs/guide/quickstart" description="Passkey, guest account or wallet. Your first bill is on us." />
+  <Card title="Try it from anywhere" href="/docs/guide/try-it" description="A free ₦100 to the test line, and three test numbers." />
+  <Card title="Todoku Bridge" href="/docs/guide/bridge" description="Bring QIE in from ten chains, or take it back out." />
+  <Card title="Pay without the app" href="/docs/guide/pay-without-the-app" description="Send QIE to a bill's own address from any wallet or exchange." />
+  <Card title="Ask someone to pay" href="/docs/guide/pay-links" description="Make a bill link; share it as a picture; anyone pays it with QIE." />
   <Card title="Sell for others" href="/docs/guide/shops" description="Shops sell at the agent price and print receipts." />
   <Card title="Airtime drops" href="/docs/guide/drops" description="Fund once; everyone claims with a signature, no gas." />
   <Card title="Borrow, don't sell" href="/docs/guide/borrow" description="Borrow the bill in QUSDC against your QIE on QIELend." />
@@ -47,4 +62,4 @@ That is 26 services from 22 billers. No sign-up, no bank account and no naira ne
 
 ## Built on QIE
 
-QIE Wallet, QIE ID, QIEDEX, QUSDC, QIELend and the QIE explorer, plus a naira rate feed Todoku publishes on QIE mainnet. [Built on QIE](/docs/qie) shows where each one works.
+QIE Wallet, QIE ID, QIEDEX, QUSDC, QIELend, QIE's own oracle and the QIE explorer, plus a naira rate feed Todoku publishes on QIE mainnet. [Built on QIE](/docs/qie) shows where each one works.

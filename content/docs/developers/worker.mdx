@@ -38,6 +38,7 @@ It reads the escrow's logs every 4 seconds in windows of up to 9,000 blocks, fro
 | Operator (worker) | `release`, `refund`, `claimFromPot`, `reclaimPot` | Only along the contract's three paths |
 | Feed key (worker) | Rate feed rounds | No |
 | Rewards (worker) | QIE transfers for rewards and gas drips, under daily caps | From its own small wallet |
+| Welcome | The free first bill's payment into the escrow (at most 100 a day) | From its own wallet |
 | Admin | Roles, limits, unpause | Never on the server |
 
 Each lane takes a database lock for its address, simulates the call, estimates gas (limit × 1.2), picks the nonce, signs, **stores the signed transaction**, then broadcasts and waits for the receipt. After a crash, stored transactions are re-sent first, oldest nonce first. A `(purpose, ref)` pair can only ever have one transaction, and before a release or refund the lane reads the order on chain to make sure it is still Held.

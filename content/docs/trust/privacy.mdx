@@ -24,4 +24,4 @@ icon: Lock
 - A pay link's note is stored as written; don't put a secret in it.
 - Receipts aren't indexed by search engines, and their link is separate from the order's id.
 
-Signing in is a single message your wallet signs; the session cookie is HTTP-only and lasts 7 days.
+Signing in runs on Privy, with a passkey or a wallet; no email and no password. Todoku's server checks Privy's identity token, and that the wallet is linked to it, before its own session names the wallet. That session cookie is HTTP-only and lasts 7 days.

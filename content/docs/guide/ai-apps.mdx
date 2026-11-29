@@ -14,9 +14,15 @@ Todoku is an MCP server. Add it to your AI app once, then ask in plain words: "T
 
 Chat apps that support MCP Apps draw the Todoku card. Every other app gets the same answers as text, with the pay link to open.
 
+## The AI apps page
+
+**AI apps** has its own place in the app ([/app/ai](/app/ai)): a chat that shows what asking for a bill looks like in Claude, ChatGPT, Claude Code and Codex, each app's setup step with the address to copy, **What your AI can do**, and the apps connected to your wallet, each with **Disconnect**.
+
+<Shot src="ai-apps" url="todokupay.xyz/app/ai" alt="The AI apps page on a desktop: a Claude chat asking to top up an MTN number with ₦500 and the Todoku card waiting for payment with Edit, Cancel, a QR and Open to pay; app tabs for Claude, ChatGPT, Claude Code and Codex; Add Todoku to Claude with the server URL to copy; and below, What your AI can do and Connected to your wallet" caption="Pick an app to see its chat and its setup step." />
+
 ## Add Todoku to your app
 
-The address is the same everywhere, and your **Account** page has it with a copy button under **AI apps**:
+The address is the same everywhere, and the AI apps page has it with a copy button in each app's setup step:
 
 ```text
 https://mcp.todokupay.xyz/mcp
@@ -84,10 +90,10 @@ On the card itself: **Open to pay**, **Copy link**, **Edit** (amount, number, pl
 Personal questions ("my orders", "top up Mum") ask you to connect once. The AI app opens Todoku's own page, where your wallet signs one message that names the app. It costs nothing and moves nothing.
 
 <Phones>
-  <Phone src="consent" alt="Connect Claude Code to Todoku: what it can do, It can't move money, and Allow with wallet" caption="Todoku's own sign-in page" />
+  <Phone src="consent" alt="An earlier test-build capture (TESTNET badge): Connect Claude Code to Todoku, what it can do, It can't move money, and Allow with wallet" caption="Todoku's own sign-in page (earlier test build)" />
 </Phones>
 
-What the app gets: your orders and where each stands, your saved numbers (the full number stays with Todoku), and pay links in your name. What it never gets: **it can't move money**. Every payment still needs your signature in your wallet. Disconnect any app in **Account → AI apps**.
+What the app gets: your orders and where each stands, your saved numbers (the full number stays with Todoku), and pay links in your name. What it never gets: **it can't move money**. Every payment still needs your signature in your wallet. Disconnect any app on the **AI apps** page, under the apps connected to your wallet.
 
 ## Agents with their own wallet
 

@@ -13,7 +13,7 @@ icon: Terminal
     <Folder name="worker" description="The worker's entry and jobs" />
     <Folder name="config" description="Constants, chain, services, env" />
   </Folder>
-  <Folder name="contracts" description="Foundry: TodokuEscrow, FiatRateFeed, tests, deploy scripts" />
+  <Folder name="contracts" description="Foundry: TodokuEscrow, PayInbox and PayInboxFactory, FiatRateFeed, tests, deploy scripts" />
   <Folder name="drizzle" description="SQL migrations, including the order state guard" />
   <Folder name="content/docs" description="These docs" />
   <File name="Dockerfile" description="Targets: web and worker" />
@@ -37,11 +37,11 @@ One image recipe, two targets: `web` (the Next.js standalone server, health at `
 
 | Group | Names |
 | --- | --- |
-| Build (public) | `NEXT_PUBLIC_APP_ENV`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_QIE_NETWORK`, `NEXT_PUBLIC_ESCROW_ADDRESS`, `NEXT_PUBLIC_TELEGRAM_BOT` |
+| Build (public) | `NEXT_PUBLIC_APP_ENV`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_QIE_NETWORK`, `NEXT_PUBLIC_ESCROW_ADDRESS`, `NEXT_PUBLIC_TELEGRAM_BOT`, `NEXT_PUBLIC_PRIVY_APP_ID`, `NEXT_PUBLIC_REOWN_PROJECT_ID` (WalletConnect) |
 | Database | `DATABASE_URL` |
-| Chain | `QIE_NETWORK`, `ESCROW_ADDRESS`, `ESCROW_DEPLOY_BLOCK`, `NGN_FEED_ADDRESS` |
-| Keys | `QUOTE_SIGNER_KEY` (web), `OPERATOR_KEY`, `FEED_KEY`, `REWARDS_KEY` (worker) |
-| Secrets | `SESSION_SECRET`, `PII_ENC_KEY` |
+| Chain | `QIE_NETWORK`, `ESCROW_ADDRESS`, `ESCROW_DEPLOY_BLOCK`, `NGN_FEED_ADDRESS`, `PAY_INBOX_FACTORY` |
+| Keys | `QUOTE_SIGNER_KEY` (web), `OPERATOR_KEY`, `FEED_KEY`, `REWARDS_KEY` (worker), `WELCOME_KEY` (the wallet that pays free first bills) |
+| Secrets | `SESSION_SECRET`, `PII_ENC_KEY`, `PRIVY_APP_SECRET` |
 | Providers | `VTPASS_ENV`, `VTPASS_API_KEY`, `VTPASS_PUBLIC_KEY`, `VTPASS_SECRET_KEY`; the `FONBNK_*` keys |
 | Optional | `OPS_WALLETS`, `DEMO_LINE`, `TELEGRAM_BOT_TOKEN` |
 
@@ -49,4 +49,4 @@ Secrets live only in the server's runtime settings, never in the repository.
 
 ## Contracts
 
-`contracts/script/Deploy.s.sol` deploys the escrow (limits: 100 QUSDC an order, 2,000 a payment, 5,000 a pot, 20 lines; `RECLAIM_DELAY_SECONDS` from the environment; a one-day delay on handing over the admin role) and the NGN/USD feed, and refuses any chain but 1990. They will be verified on QIE's Blockscout (`--verifier blockscout --verifier-url https://mainnet.qie.digital/api/`).
+`contracts/script/Deploy.s.sol` deploys the escrow (limits: 100 QUSDC an order, 2,000 a payment, 5,000 a pot, 20 lines; `RECLAIM_DELAY_SECONDS` from the environment; a one-day delay on handing over the admin role) and the NGN/USD feed, and refuses any chain but 1990. `contracts/script/DeployInbox.s.sol` deploys a `PayInboxFactory` for one escrow; the factory holds no money and has no owner. All are verified on QIE's Blockscout (`--verifier blockscout --verifier-url https://mainnet.qie.digital/api/`); the addresses are on [Status today](/docs/trust/status).

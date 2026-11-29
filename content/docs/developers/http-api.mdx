@@ -1,10 +1,10 @@
 ---
 title: HTTP API
-description: The routes behind the app. Public reads need nothing; private ones need the wallet's sign-in cookie; a few are operator-only.
+description: The routes behind the app. Public reads need nothing; private ones need the session cookie from signing in; a few are operator-only.
 icon: Braces
 ---
 
-**Auth:** none · **SIWE** (the `todoku_session` cookie from signing in with your wallet) · **ops** (SIWE plus an operator wallet) · **bearer** (an AI app's token).
+**Auth:** none · **session** (the `todoku_session` cookie: set by `POST /api/auth/privy` after a passkey or wallet sign-in on Privy, once the server has checked Privy's identity token and that the wallet is linked to it; SIWE through `/api/auth/nonce` and `/verify` also sets it) · **ops** (a session plus an operator wallet) · **bearer** (an AI app's token).
 
 ## Public
 
@@ -22,13 +22,17 @@ icon: Braces
 | `GET /api/identity/{address}` | QIE ID name, paid and verified |
 | `GET /api/demo-line` | The demo line's network and last four digits |
 | `GET, POST /api/pay-links[/{id}]` | Make or read a pay link (10 per 10 minutes per IP) |
+| `POST /api/inbox` | A bill's own address: send QIE there and the bill is paid; the price holds 30 minutes; anything that can't pay it goes to `refundTo` (10 per 10 minutes per IP) |
+| `GET /api/inbox/{orderId}` | That address's live status, polled while the person sends QIE |
+| `GET /api/wallet/{address}` | Every official QIE token the address holds, valued in dollars and naira |
+| `GET /api/trial` | Whether the free first bill is open, and whether this person has used theirs |
 | `GET /api/shops/{handle}` | A shop's page data |
 | `GET /api/swap`, `GET /api/loan` | A QUSDC → QIE swap transaction; a QIELend borrow plan (mainnet) |
 | `GET /api/search` | Docs search |
 
-## Signed in (SIWE)
+## Signed in (session)
 
-`/api/auth/nonce`, `/verify`, `/me`, `/logout` · `GET /api/orders` (history) and `/api/orders/export` (CSV) · `GET /api/orders/{id}/secret` (token or PINs, payer only) · tickets · saved numbers and `/api/prefill` · `/api/rewards` · `/api/quotes/bulk` (shops, 20 lines) · `/api/agent/*` · `/api/drops` (create, quote) · `/api/telegram` · `/api/account/connections`. Drop claims (`POST /api/drops/{id}/claim`) use the claimer's typed signature instead of a session.
+`/api/auth/privy`, `/nonce`, `/verify`, `/me`, `/logout` · `POST /api/trial` (send the free first bill: Todoku's welcome wallet pays the escrow, the person owns the order) · `GET /api/orders` (history) and `/api/orders/export` (CSV) · `GET /api/orders/{id}/secret` (token or PINs, payer only) · tickets · saved numbers and `/api/prefill` · `/api/rewards` · `/api/quotes/bulk` (shops, 20 lines) · `/api/agent/*` · `/api/drops` (create, quote) · `/api/telegram` · `/api/account/connections`. Drop claims (`POST /api/drops/{id}/claim`) use the claimer's typed signature instead of a session.
 
 ## Operators
 

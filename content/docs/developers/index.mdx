@@ -8,11 +8,12 @@ icon: Network
 
 | Part | What it is | What it does |
 | --- | --- | --- |
-| **Web app** | Next.js 16 (React 19, wagmi 3, viem, TanStack Query) | Pay screens, receipts, the scorecard, the docs, the HTTP API and the MCP endpoint. Signs prices with the quote key, which can't move money |
+| **Web app** | Next.js 16 (React 19, Privy, wagmi 3, viem, TanStack Query) | Pay screens, receipts, the scorecard, the docs, the HTTP API and the MCP endpoint. Signs prices with the quote key, which can't move money. Sign-in runs on Privy (passkey or wallet); the server checks Privy's identity token before its own session names the wallet |
 | **Worker** | The same code bundled for Node, pg-boss jobs | Reads every escrow event, buys bills, asks providers again, releases and refunds, pays rewards, publishes the rate, sends Telegram notices |
 | **Postgres** | Drizzle | Orders and their events, deliveries, chain events with the indexer's cursor, jobs. Phone, meter and smartcard numbers are encrypted |
 | **TodokuEscrow** | Solidity, on QIE mainnet at [`0x2a2f…E2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) (production) and [`0xff54…a783`](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783) (staging), verified | Holds each payment until release, refund or reclaim |
-| **FiatRateFeed** | Solidity, on QIE mainnet at [`0xd978…934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a), verified | Todoku's naira rate, public once deployed |
+| **PayInboxFactory** | Solidity, on QIE mainnet at [`0x48cd…aaff`](https://mainnet.qie.digital/address/0x48cdD08c7Ac1d116543946CFDEa2A89817Dcaaff) (production) and [`0x2FB9…e968`](https://mainnet.qie.digital/address/0x2FB95c2c28a810E4F65f4f62Fcb4Dc0855dde968) (staging), verified | Makes a bill's own address, a `PayInbox` (CREATE2, deployed only when used), that can only pay its order into the escrow or send everything to the refund address |
+| **FiatRateFeed** | Solidity, on QIE mainnet at [`0xd978…934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a), verified | Todoku's naira rate, published on QIE |
 
 ## One order service
 

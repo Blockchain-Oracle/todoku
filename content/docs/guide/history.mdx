@@ -1,21 +1,25 @@
 ---
-title: Orders and saved numbers
-description: Every bill you paid, grouped by day, filtered in a tap, exported to CSV with its transactions. Save a number once, reuse it everywhere.
+title: Activity and saved numbers
+description: Every bill you paid, filtered in a tap, with a running total and a CSV of every transaction. Save a number once, reuse it everywhere.
 icon: History
 ---
 
-<Shot src="orders-history" url="todokupay.xyz/app/orders" alt="Orders: All, In progress, Delivered, Refunded filters, All services, a CSV button, and orders grouped under Today and Yesterday" />
+<Shot src="orders-history" url="todokupay.xyz/app/orders" alt="Activity on a desktop: All, In progress, Delivered and Refunded filters, All services, an empty list (No bills yet, with Pay a bill), a So far panel with Delivered, On its way, Refunded and Paid for, and Download CSV, Find a token or PIN and Receipts on Telegram" caption="Activity before the first bill." />
 
-**Orders** is private to your wallet, so it asks you to sign in once ("Your orders, tokens and saved numbers stay private to your wallet"). A sign-in lasts 7 days.
+**Activity** ([/app/orders](/app/orders)) is every bill you paid, each with its receipt. It is private to your account.
 
 | | |
 | --- | --- |
 | Filters | **All · In progress · Delivered · Refunded** and **All services · Airtime · Data · Electricity · TV · Exam PINs**, kept in the address so the back button works |
 | List | Grouped by day with the day's total, 20 at a time as you scroll |
-| **CSV** | Downloads every order (up to 5,000) with the Lagos date, service, masked number, plan, amount, what you paid with, status, and the payment and settlement transactions |
+| **So far** | How many bills were **Delivered**, are **On its way** and were **Refunded**, and what you've **Paid for** in naira |
+| **Download CSV** | Every order (up to 5,000) with the Lagos date, service, masked number, plan, amount, what you paid with, status, and the payment and settlement transactions |
+| **Find a token or PIN** | Electricity tokens and exam PINs are on each order's receipt |
+
+With nothing paid yet, the list shows "No bills yet" and **Pay a bill**.
 
 ## Saved numbers
 
-Save a number, meter or smartcard from its delivered order (**Save number**). Because it is saved from your own finished order, the full number never travels back up from your browser. Saved numbers show on Home, as chips on the number, meter and smartcard steps, and in **Account**; tap one to start a bill already filled in. Up to 20 per wallet.
+Save a number, meter or smartcard from its delivered order (**Save number**). Because it is saved from your own finished order, the full number never travels back up from your browser. Saved numbers show as chips on the number, meter and smartcard steps, and in **Settings → Saved numbers**; tap one to start a bill already filled in. Up to 20 per wallet.
 
 Demo-line gifts and drop claims can't be saved.

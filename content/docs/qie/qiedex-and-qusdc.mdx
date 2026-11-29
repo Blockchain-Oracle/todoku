@@ -10,6 +10,7 @@ When you pay in QIE, Todoku first asks QIEDEX's Swap API (`api.dex.qie.digital/q
 
 - The review sheet shows the swap's cost from QIEDEX ("Swap: QIEDEX · 0.31%") and "at most …" QIE.
 - If QIEDEX says the amount moves the price too much, Todoku refuses: "This amount moves the QIE price too much".
+- The QIE price QIEDEX gives is checked against QIE's own oracle (QIE/USDT). A quote that moved too far from it is refused: "QIE's price on QIEDEX is far from QIE's oracle right now". The sheet shows the oracle's price and its age.
 - The price and the swap share one deadline: 60 seconds.
 
 ## Why QUSDC
@@ -17,10 +18,6 @@ When you pay in QIE, Todoku first asks QIEDEX's Swap API (`api.dex.qie.digital/q
 A bill is priced in naira. Holding QUSDC, QIE's dollar stablecoin, keeps the held amount steady while the bill is bought: a refund gives back the same QUSDC you paid, whatever QIE's price did in between. Refunds come back in QUSDC, not QIE.
 
 Paying in QUSDC directly skips the swap: approve the escrow (the amount plus 3%, so a re-price still fits), then pay.
-
-## QUSDC back to QIE
-
-**Get QIE** swaps QUSDC to QIE on QIEDEX (`/swap`), up to 1,000 QUSDC at a time, checked to call only the router and QUSDC.
 
 <Callout type="warn" title="One thing to know about QUSDC">
   QUSDC's admin can grant a role that may burn any holder's QUSDC, including the escrow's. Todoku keeps holds small and short. [Risks](/docs/trust/risks) explains it.

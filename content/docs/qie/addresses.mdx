@@ -8,27 +8,39 @@ QIE mainnet, chain id 1990 (`0x7c6`). RPC nodes `rpc1mainnet` to `rpc5mainnet.qi
 
 ## Todoku's contracts
 
+This deployment, read from the running app:
+
 <Contracts />
+
+Every Todoku contract on QIE mainnet, with verified source:
+
+| Contract | Address | Used for |
+| --- | --- | --- |
+| `TodokuEscrow`, production | [`0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5`](https://mainnet.qie.digital/address/0x2a2fD1193f51Bca1ABF85012316F3e835E6eE2a5) | Holds every payment; 24-hour reclaim |
+| `TodokuEscrow`, staging | [`0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783`](https://mainnet.qie.digital/address/0xff54634a5f27D7770Cd4C63dff46D3b0dce6a783) | The same, for staging; 10-minute reclaim |
+| `PayInboxFactory`, production | [`0x48cdD08c7Ac1d116543946CFDEa2A89817Dcaaff`](https://mainnet.qie.digital/address/0x48cdD08c7Ac1d116543946CFDEa2A89817Dcaaff) | Makes a bill's own address, a `PayInbox` ([Pay without the app](/docs/guide/pay-without-the-app)) |
+| `PayInboxFactory`, staging | [`0x2FB95c2c28a810E4F65f4f62Fcb4Dc0855dde968`](https://mainnet.qie.digital/address/0x2FB95c2c28a810E4F65f4f62Fcb4Dc0855dde968) | The same, for staging |
+| `FiatRateFeed` NGN / USD | [`0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a`](https://mainnet.qie.digital/address/0xd97837d5f7E0aAD0648E262FA0d374Ef9756934a) | Todoku's naira rate, published on QIE |
 
 ## QIE contracts Todoku uses
 
 | Contract | Address | Used for |
 | --- | --- | --- |
-| QIEDEX router | [`0x08cd2e72e156D8563B4351eb4065C262A9f553Ef`](https://mainnet.qie.digital/address/0x08cd2e72e156D8563B4351eb4065C262A9f553Ef) | The swap inside every QIE payment; QUSDC → QIE on Get QIE |
+| QIEDEX router | [`0x08cd2e72e156D8563B4351eb4065C262A9f553Ef`](https://mainnet.qie.digital/address/0x08cd2e72e156D8563B4351eb4065C262A9f553Ef) | The swap inside every QIE payment |
 | WQIE | [`0x0087904D95BEe9E5F24dc8852804b547981A9139`](https://mainnet.qie.digital/address/0x0087904D95BEe9E5F24dc8852804b547981A9139) | The swap path; QIELend collateral |
 | QUSDC (6 decimals) | [`0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`](https://mainnet.qie.digital/address/0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5) | What the escrow holds and refunds |
 | QIELend comptroller | [`0x69a31E3D361C69B37463aa67Ef93067dC760fBD4`](https://mainnet.qie.digital/address/0x69a31E3D361C69B37463aa67Ef93067dC760fBD4) | Collateral, loan health |
 | QIELend qWQIE | [`0x25A9bD97C90161A622a75A4Fd87ea0e7507324CA`](https://mainnet.qie.digital/address/0x25A9bD97C90161A622a75A4Fd87ea0e7507324CA) | Supplying QIE |
 | QIELend qQUSDC | [`0x3EcD3b3fa22Cc251301BA78F4Ba014f78B6FE542`](https://mainnet.qie.digital/address/0x3EcD3b3fa22Cc251301BA78F4Ba014f78B6FE542) | Borrowing QUSDC |
 | QIELend oracle | [`0x02D1D90247C030Cb69c6Db90e0d891d710c215E0`](https://mainnet.qie.digital/address/0x02D1D90247C030Cb69c6Db90e0d891d710c215E0) | QIE's price for loan health |
-| QIE Oracle QIE/USDT | [`0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17`](https://mainnet.qie.digital/address/0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17) | The feed's age on the loan sheet |
+| QIE Oracle QIE/USDT | [`0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17`](https://mainnet.qie.digital/address/0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17) | The check on every pay-with-QIE price; its age on the review and loan sheets |
 | QIE ID Metadata | [`0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED`](https://mainnet.qie.digital/address/0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED) | Is this `.qie` name paid (shops) |
 
 ## QIE services
 
 | Service | Address | Used for |
 | --- | --- | --- |
-| QIEDEX Swap API | `api.dex.qie.digital` | Exact-out quotes for payments; swap transactions for Get QIE |
+| QIEDEX Swap API | `api.dex.qie.digital` | Exact-out quotes for payments |
 | QIE ID API | `sdk-live.qie.digital` | Names, premium names, verified status (keyless, 30 requests a minute per IP) |
 | QIE ID app | [id.qie.digital](https://id.qie.digital) | Get a name, verify |
 | Explorer API | `mainnet.qie.digital/api` | Contract verification; the "funded each other" check on invites |

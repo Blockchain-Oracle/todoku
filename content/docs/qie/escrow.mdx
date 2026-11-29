@@ -37,7 +37,7 @@ Every order sits in one storage slot: payer, amount, paid time and status (None,
 
 ## Reclaim
 
-`RECLAIM_DELAY` is fixed when the contract is deployed: never under 10 minutes; planned at 24 hours for production, and 10 minutes on the test build. The app reads it from the contract, so the order page always shows the real time.
+`RECLAIM_DELAY` is fixed when the contract is deployed, and never under 10 minutes. The production escrow, deployed on 25 November 2026, has **24 hours**; the staging escrow has **10 minutes**. The app reads it from the contract, so the order page always shows the real time.
 
 ## Tested
 

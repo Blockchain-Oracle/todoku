@@ -1,10 +1,10 @@
 ---
 title: Review and pay
-description: One sheet for every bill. The naira amount first, the QIE price held for 60 seconds, and one signature.
+description: One sheet for every bill. The naira amount first, the QIE price held for 60 seconds and checked against QIE's oracle, and one signature.
 icon: ReceiptText
 ---
 
-<Shot src="pay-review" url="todokupay.xyz/app/pay/airtime" alt="Review payment for ₦500 MTN airtime: Our fee ₦0, Swap QIEDEX 0.31%, QIE back after delivery, You pay ₦500, Pay with test QIE or tQUSDC, Pay ₦500" />
+<Shot src="pay-review" url="todokupay.xyz/app/pay/airtime" alt="The Review payment panel on a desktop for ₦500 MTN airtime to 0801 111 1111, held 0:58: Todoku fee ₦0 with the rate +1%, Swap QIEDEX 0.31%, QIE oracle $0.1697 31 h ago, QIE back after delivery, You pay ₦500 about 2.102 QIE at most 2.123, Pay with QIE or QUSDC, Pay with a QIE-backed loan, Not enough QIE with Bridge QIE in, the Test mode note, the escrow note, Pay ₦500, and Pay from another wallet or an exchange" caption="On a computer the sheet opens from the right; on a phone, from the bottom." />
 
 ## What the sheet shows
 
@@ -12,17 +12,27 @@ icon: ReceiptText
 | --- | --- |
 | The bill | Who and what: the logo, the number (or the name the provider confirmed), the plan or meter |
 | **Held 0:58** | The price is held for 60 seconds. Todoku re-prices 5 seconds before it runs out; if it does run out, **Get a new price** |
-| Our fee | ₦0. Agents see "Agent price −₦…" instead |
+| Todoku fee | "₦0 · rate +1%": Todoku charges no fee; its 1% is in the rate, and the sheet says so. Agents see "Agent price −₦…" instead |
 | Swap | Paying in QIE: "QIEDEX · 0.31%", the swap's cost |
+| QIE oracle | QIE's price on QIE's own oracle and how old it is. The quote's QIE price is checked against it, and a quote that moved too far is refused |
 | QIE back after delivery | The cashback this bill earns, paid only once it arrives (see [Rewards](/docs/guide/rewards)) |
-| You pay | The naira amount, then "≈ 2.152 QIE · at most 2.173": the most your wallet can be charged |
+| You pay | The naira amount, then "≈ 2.102 QIE · at most 2.123": the most your wallet can be charged |
 | Pay with | **QIE** or **QUSDC**, each with your balance |
+| **Pay with a QIE-backed loan** | Borrow the bill in QUSDC on QIELend instead of selling QIE (see [Borrow, don't sell](/docs/guide/borrow)) |
+| **Not enough QIE** | "You have …; this needs …", with **Bridge QIE in**: Todoku Bridge opens with the gap filled in |
+| **Test mode** | "VTpass's test system delivers this bill. Your QIE and the escrow are real, on QIE mainnet." See [Status today](/docs/trust/status) |
+| The escrow note | Held in the escrow on QIE until it arrives; if it doesn't, it comes back as QUSDC; if it's ever stuck, you can take it back yourself after 24 hours |
+| **Pay from another wallet or an exchange** | Pay by sending QIE to the bill's own address instead (see below) |
 
 ## Paying
 
 - **In QIE**: one signature. The escrow swaps exactly what the bill needs on QIEDEX and sends any unused QIE straight back.
 - **In QUSDC**: two signatures: **Allow … QUSDC** (this order plus 3%), then **Pay ₦…**. The approval is skipped only when an earlier one still covers the bill.
 - The button walks you through it: "Checking…", "Confirm in wallet…", "Confirming on QIE…". You land on the order page.
+
+## Pay from another wallet or an exchange
+
+At the bottom of the sheet, **Pay from another wallet or an exchange** gives the bill its own QIE address. It asks where a refund should go (your wallet, filled in), then **Show the address**: a QR and the exact QIE to send. Any wallet or exchange can send it, and Todoku pays the bill into the same escrow as soon as enough arrives. The whole flow is in [Pay without the app](/docs/guide/pay-without-the-app).
 
 ## What stops a payment
 
@@ -31,10 +41,7 @@ icon: ReceiptText
 | **You just bought this** | The same amount went to this number in the last 24 hours. **Pay again anyway** if you meant it |
 | **An order for this number is on its way** | Another order to the same number is still being paid or delivered, whoever paid it |
 | **Over the limit** | 100 QUSDC per order; 300 QUSDC a day per wallet, 1,000 with a verified QIE ID |
-| **Not enough QIE** | Your balance is short; **Get QIE** helps. Paying in QUSDC still needs a little QIE for the network fee |
+| **Not enough QIE** | Your balance is short; **Bridge QIE in** fills the gap. Paying in QUSDC still needs a little QIE for the network fee |
+| **QIE's price on QIEDEX is far from QIE's oracle right now** | The quote's QIE price moved too far from QIE's oracle, so Todoku refuses it. Pay with QUSDC, or try again in a minute |
+| **This amount moves the QIE price too much** | QIEDEX says this swap would move QIE's price too much, so Todoku refuses the price |
 | **Paused for a moment** | An operator or an automatic check paused this bill, network or provider. Nothing was taken |
-| **Payments aren't open yet** | This deployment has no escrow contract yet |
-
-<Callout title="No QUSDC? Borrow it">
-  On mainnet, when your QUSDC is short the sheet can offer **Pay with a QIE-backed loan** on QIELend. See [Borrow, don't sell](/docs/guide/borrow).
-</Callout>

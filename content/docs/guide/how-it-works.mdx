@@ -19,15 +19,15 @@ Money the escrow owes can only go to three places: Todoku's treasury, the wallet
 
 ## Step by step
 
-1. **A price, signed.** Todoku prices the bill in QUSDC and signs it (EIP-712). The price holds for 60 seconds; the sheet re-prices just before it runs out.
-2. **One signature.** Paying in QIE calls `payWithQIE`: the escrow swaps on QIEDEX for the exact QUSDC the bill costs and sends any leftover QIE straight back to you. Paying in QUSDC is an approval, then `payWithQUSDC`.
+1. **A price, signed.** Todoku prices the bill in QUSDC and signs it (EIP-712). Paying in QIE, the quote's QIE price is checked against QIE's own oracle, and a quote that moved too far is refused. The price holds for 60 seconds; the sheet re-prices just before it runs out.
+2. **One signature.** Paying in QIE calls `payWithQIE`: the escrow swaps on QIEDEX for the exact QUSDC the bill costs and sends any leftover QIE straight back to you. Paying in QUSDC is an approval, then `payWithQUSDC`. Without the app, QIE sent to the bill's own address pays the same escrow ([Pay without the app](/docs/guide/pay-without-the-app)).
 3. **Held.** The escrow emits `OrderPaid`. Todoku's worker sees it within seconds and buys the bill from the provider (VTpass for Nigeria).
 4. **Delivered or not.** Only the provider's answer settles it. Delivered: `release`. Failed: `refund`. Still unsure: Todoku asks again after 15 seconds, then 1 minute later, then 5 minutes later, then every 15 minutes, and after 24 hours an operator reviews it.
-5. **Your fallback.** While the money is still held, the wallet that paid can call `reclaim` after the delay set in the contract when it is deployed: 24 hours planned for production, 10 minutes on the test build. The app reads the real value from the contract. The order page shows the exact time and a **Take back** button.
+5. **Your fallback.** While the money is still held, the wallet that paid can call `reclaim` after the contract's delay: 24 hours on the production escrow, 10 minutes on the staging escrow. The app reads the real value from the contract. The order page shows the exact time and a **Take back** button.
 
 ## What it costs
 
-There is no fee line: the review sheet shows **Our fee ₦0**. Todoku earns the provider's commission, and it prices QUSDC at 1% under the reference rate (Paycrest's USDC to naira), so the price carries a 1% margin. Paying in QIE adds the QIEDEX swap cost, shown on the sheet as a percentage. Refunds return the full QUSDC you paid.
+There is no fee: the review sheet shows **Todoku fee ₦0 · rate +1%**. Todoku earns the provider's commission, and it prices QUSDC at 1% under the reference rate (Paycrest's USDC to naira), so the price carries a 1% margin. Paying in QIE adds the QIEDEX swap cost, shown on the sheet as a percentage. Refunds return the full QUSDC you paid.
 
 <Cards>
   <Card title="The escrow contract" href="/docs/qie/escrow" description="Every function, who may call it, and what pause stops." />

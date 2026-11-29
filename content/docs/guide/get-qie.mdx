@@ -1,20 +1,51 @@
 ---
-title: Get QIE
-description: Bridge QIE in from any EVM chain with Todoku Bridge, buy it on an exchange, or swap QUSDC for QIE on QIEDEX.
+title: Your wallet
+description: The app's home. Your total in naira or dollars, your address to receive, every token you hold and what it can do, and the ways to add QIE.
 icon: Wallet
 ---
 
-You pay bills in QIE (or QUSDC), and every payment needs a little QIE for the network fee, which costs less than ₦1. **Get QIE** shows your address with a copy button and how to fill it:
+The Wallet is where the app opens: [/app](/app). The old `/app/wallet` and `/app/get-qie` addresses lead here too.
 
-- **Todoku Bridge** ([bridge.todokupay.xyz](https://bridge.todokupay.xyz)) comes first. Connect any EVM wallet, pick a token you hold on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon or Avalanche, and it lands as native QIE at the same address. Every route is priced before you sign; Todoku takes no fee and you don't sign in. From another chain it takes two signatures: the send on your chain, then the release on QIE's own bridge (it pays only the address that signs it, so that step is always yours). When a payment says **Not enough QIE**, its **Bridge QIE in** link opens the bridge with the gap already typed in dollars.
-- **Buy QIE on an exchange** from [QIE's own list](https://www.qie.digital/buy) (MEXC, XT, BingX and others), then withdraw it on the QIE network to your address. Check the exchange's minimum withdrawal first.
-- **Or QIE Bridge, with WQIE**, with no account: buy WQIE on PancakeSwap or Uniswap ([official addresses and pools](https://www.qie.digital/wqie)), then on [QIE Bridge](https://www.bridge.qie.digital/bridge) pick **WQIE** as the asset and QIE Mainnet as the destination. It arrives as QIE: Todoku's own wallets were funded this way. Bridging BNB or ETH itself gives WBNB or WETH on QIE, which can't pay fees.
-- **Swap QUSDC for QIE**: if your wallet holds QUSDC, swap it on QIEDEX right there: one button: **Approve & swap** (two wallet signatures) when QIEDEX says an approval is needed, otherwise **Swap**.
+<Shot src="app-home" url="todokupay.xyz/app" alt="The Wallet on a desktop: Your first bill is on us with Send my free ₦100; Total on QIE ₦0 with an NGN / USD switch, Ready to pay bills ₦0, Needs a step first Nothing, From another chain and Pay a bill; the Receive panel with a QR, the address in groups of four, Copy address, Share and Send on QIE Mainnet only; an empty Assets table with Show all 7 tokens on QIE; and the start of Add QIE" caption="A new guest account: nothing held yet, and the free bill on top." />
 
-Home warns you when you hold less than 1 QIE ("Add a little QIE to pay a bill.").
+## From the top
+
+| Part | What it shows |
+| --- | --- |
+| **Your first bill is on us** | The free ₦100 bill while it is yours to send (**Send my free ₦100**), or the bills on their way |
+| **Total on QIE** | What your tokens on QIE are worth, in ₦ or $. The switch is remembered, and the sidebar follows it |
+| **Ready to pay bills** | What can pay a bill right now: your QIE and QUSDC |
+| **Needs a step first** | Tokens that need an unwrap or a swap before they can pay |
+| **Receive** | Your address, to fill the wallet from anywhere on QIE |
+| **Assets** | The tokens you hold, and what each one can do |
+| **Add QIE** | From another chain, or from an exchange |
+
+Every empty place shows faint rows, a title, how it fills, and the action that fills it: an empty Assets table says "Nothing in this wallet yet" with **From another chain**.
+
+## Receive
+
+Your address in groups of four, a QR with the QIE mark, **Copy address**, **Share**, and "Send on QIE Mainnet only". QIE, QUSDC and every token on QIE arrive at this address. On a computer it sits beside your total; on a phone, **Receive** opens it as a sheet.
 
 <Phones>
-  <Phone src="get-qie" alt="Get test QIE: the wallet address with copy, Test QIE from QIE's faucet, and Claim 50 tQUSDC" caption="The test build's version: faucets instead of exchanges" />
+  <Phone src="get-qie" alt="The Receive sheet on a phone: Anyone can send you QIE on the QIE network with this, a QR with the QIE mark, the address in groups of four, Copy address and Share, Send on QIE Mainnet only, then From another chain and From an exchange" caption="Receive, on a phone" />
 </Phones>
 
-On the test build the same page offers QIE's testnet faucet and **Claim 50 tQUSDC** once an hour; those coins have no value.
+## Assets
+
+The tokens you hold, each with its balance, its price and its value in ₦ or $. **Show all 7 tokens on QIE** lists every one, held or not:
+
+| Token | What it can do |
+| --- | --- |
+| QIE | Pays bills |
+| QUSDC | Pays bills |
+| WQIE | **Unwrap** into QIE |
+| WBNB, WETH, wUSDC.eth, wUSDT.eth | **Swap** opens Todoku Bridge |
+
+## Add QIE
+
+You pay bills in QIE or QUSDC, and every payment needs a little QIE for the network fee.
+
+- **From another chain**: [Todoku Bridge](/docs/guide/bridge) brings USDC, ETH, BNB, SOL and more from ten chains, and it lands here as QIE. Opened from Todoku (the Wallet, **Receive**, or **Not enough QIE** on a payment), the bridge link carries your own Todoku wallet as the recipient, so the QIE lands in this wallet. On a phone this is the **Bring in** button.
+- **From an exchange**: withdraw QIE on the QIE network to your address. LBank and XT.COM withdraw on the QIE network; on MEXC and BingX, check that the network says QIE. Check the exchange's minimum withdrawal first.
+
+When a payment says **Not enough QIE**, its **Bridge QIE in** link opens the bridge with the gap already filled in.

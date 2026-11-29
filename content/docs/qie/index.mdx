@@ -10,17 +10,17 @@ icon: Hexagon
 | --- | --- | --- |
 | **QIE chain** (mainnet, chain 1990) | Where the escrow runs (deployed 25 November 2026); you pay and get refunds on it | Payment, release, refund and reclaim links on every receipt |
 | **QIE coin** | What you pay with, and what cashback is paid in | The QIE price under every amount; **QIE back** |
-| **[QIE Wallet](/docs/qie/qie-wallet)** | Found first and connected on its own inside its browser | "Recommended" in the connect sheet |
-| **[QIEDEX](/docs/qie/qiedex-and-qusdc)** | The escrow swaps your QIE for the exact QUSDC inside the payment; Get QIE swaps QUSDC back | "Swap: QIEDEX · 0.31%" on the review sheet |
+| **[QIE Wallet](/docs/qie/qie-wallet)** | One of the wallets you can sign in with; browser wallets are listed first | **Connect a wallet** on the sign-in page |
+| **[QIEDEX](/docs/qie/qiedex-and-qusdc)** | The escrow swaps your QIE for the exact QUSDC inside the payment | "Swap: QIEDEX · 0.31%" on the review sheet |
 | **[QUSDC](/docs/qie/qiedex-and-qusdc)** | What the escrow holds and refunds | "Paid with" and refunds in QUSDC |
 | **[QIE ID](/docs/qie/qie-id)** | Names on receipts, the cashback tier, who may open a shop, one drop claim per ID, invite codes | `jun.qie` and its badges everywhere |
 | **[QIELend](/docs/qie/qielend)** | Borrow the bill against QIE instead of selling it | "Pay with a QIE-backed loan" |
-| **QIE Oracle** | The age of QIE's QIE/USDT feed, shown on the loan sheet | "QIE price feed is … old" |
-| **[FiatRateFeed](/docs/qie/rate-feed)** | Todoku's naira rate on QIE for anyone to read, once the feed is deployed | The scorecard's "Naira rate on QIE" |
+| **QIE Oracle** | Every pay-with-QIE price is checked against its QIE/USDT feed; a quote that moved too far is refused | "QIE oracle" and its age on the review sheet; "QIE price feed is … old" on the loan sheet |
+| **[FiatRateFeed](/docs/qie/rate-feed)** | Todoku's naira rate on QIE for anyone to read | The scorecard's "Naira rate on QIE" |
 | **QIE explorer** | Every transaction a receipt mentions links to mainnet.qie.digital | **Payment ↗**, **Release ↗** |
 
 ## Our contracts
 
 <Contracts />
 
-The escrow and the feed are ready to deploy to QIE mainnet; until they are, the table above says so, and the app answers "Payments aren't open yet". Every QIE address Todoku calls is in [Addresses](/docs/qie/addresses).
+The escrow and the feed run on QIE mainnet, deployed on 25 November 2026 with verified source; the table above reads them from the running app. `PayInboxFactory`, which gives a bill its own address ([Pay without the app](/docs/guide/pay-without-the-app)), is on QIE mainnet too. Every QIE address Todoku calls is in [Addresses](/docs/qie/addresses).

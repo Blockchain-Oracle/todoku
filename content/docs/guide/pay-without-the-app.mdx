@@ -1,0 +1,57 @@
+---
+title: Pay without the app
+description: Every bill can have its own QIE address. Send the QIE from any wallet or exchange and the bill is paid into the escrow; anything that can't pay it goes back to your refund address.
+icon: QrCode
+---
+
+You don't need to connect anything to pay a bill. Any wallet or exchange that can send QIE on the QIE network can pay it, by sending QIE to that bill's own address.
+
+## Step by step
+
+<Steps>
+<Step>
+
+**Start from the bill.** On the review sheet, tap **Pay from another wallet or an exchange**. On a pay link, it is **Send QIE from any wallet or an exchange**.
+
+</Step>
+<Step>
+
+**Say where a refund should go.** The address of your wallet is filled in; change it to any QIE address you control. Anything that can't pay the bill goes back there.
+
+</Step>
+<Step>
+
+**Show the address.** You get a QR, **Send exactly** x QIE, **To this address**, and "QIE network only (chain 1990). Sending more is fine: the rest comes back".
+
+</Step>
+<Step>
+
+**Send it** from any wallet or exchange. The page shows "Watching for your QIE…" with a 30-minute timer.
+
+</Step>
+<Step>
+
+**Paid.** As soon as enough arrives, Todoku pays the bill into the escrow, and from there it is an order like any other: delivered and released, or refunded.
+
+</Step>
+</Steps>
+
+<Shot src="send-qie" url="todokupay.xyz/app/pay/airtime" alt="Review payment with the bill's own address: ₦500 MTN airtime to 0801 111 1111, a QR, Send exactly 2.1863 QIE, To this address 0x160d…ad39, QIE network only, Watching for your QIE with a 29:56 timer, and the refund address" caption="The bill's own address, on QIE mainnet" />
+
+## Too little, too much, too late
+
+| What happens | Where the QIE goes |
+| --- | --- |
+| You send exactly the amount, or more | The bill is paid at once; anything over goes to the refund address |
+| You send too little | The page asks you to "send x more" before the timer runs out |
+| The 30 minutes run out before enough arrives | What arrived goes back to the refund address |
+| The bill fails | The escrow's refund goes on to the refund address |
+| QIE arrives after the bill is paid, or a second deposit | Back to the refund address |
+
+## On a pay link
+
+Pay links (`/p/<id>`) offer the same address under **Send QIE from any wallet or an exchange**. On a phone with no wallet in the browser, **MetaMask**, **Trust**, **Coinbase** and **OKX** open the pay link inside that wallet app instead. See [Ask someone to pay](/docs/guide/pay-links).
+
+## The address itself
+
+The address is a small contract, `PayInbox`, made for this one order by `PayInboxFactory` with CREATE2: its address is known before it exists, so it can be shown as a QR, and it is only deployed when it is used. It can do two things: pay its own order into the escrow, or send everything it holds to the refund address. Nobody can move its money anywhere else. The factory's addresses are in [Addresses](/docs/qie/addresses).

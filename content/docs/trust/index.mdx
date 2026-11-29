@@ -28,4 +28,4 @@ icon: ShieldCheck
 
 ## The keys
 
-The admin key (roles, limits, unpause) stays off the server, and handing it over takes a one-day delay. The operator key can only release or refund along the contract's paths. The quote key only signs prices. The rewards key pays from its own small wallet under daily caps. Details: [The worker](/docs/developers/worker#signing-lanes).
+The admin key (roles, limits, unpause) stays off the server, and handing it over takes a one-day delay. The operator key can only release or refund along the contract's paths. The quote key only signs prices. The rewards key pays from its own small wallet under daily caps. The welcome key pays free first bills into the escrow from its own wallet, at most 100 a day. A bill's own address (`PayInbox`) can only pay its order into the escrow or send everything back to its refund address. Details: [The worker](/docs/developers/worker#signing-lanes).
