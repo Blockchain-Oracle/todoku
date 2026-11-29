@@ -18,6 +18,7 @@ import type { PayLinkView } from "@/server/pay-links";
 
 import { OperatorLogo } from "./pay/operator-logo";
 import { ReviewSheet } from "./pay/review-sheet";
+import { OpenInWallet } from "./open-in-wallet";
 import { SendQie } from "./pay/send-qie";
 import { useReview } from "./pay/use-review";
 
@@ -106,6 +107,7 @@ export function PayLinkScreen({ initial }: { initial: PayLinkView }) {
           >
             Send QIE from any wallet or an exchange
           </button>
+          <OpenInWallet />
         </div>
       ) : null}
 
