@@ -8,7 +8,7 @@ import { OpsActionError, orderAction } from "@/server/ops/console";
 
 const params = z.object({ id: z.string().uuid() });
 const body = z.object({
-  action: z.enum(["requery", "refund", "mark_delivered"]),
+  action: z.enum(["requery", "refund", "mark_delivered", "treasury_refunded"]),
   evidence: z.string().max(500).optional(),
 });
 

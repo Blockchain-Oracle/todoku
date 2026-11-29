@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { BILLS } from "@/config/constants";
 import type { ServiceEntry } from "@/config/services";
 import { useDebounced } from "@/hooks/use-debounced";
+import { useTestMode } from "@/hooks/use-test-mode";
 import { type MeterType, type VerifyResult, formatDay, isCompleteRecipient } from "@/lib/bills";
 import { formatNaira } from "@/lib/format";
-import { isTestnet } from "@/lib/network";
 import { formatNgPhone, isValidNgPhone, normalizeNgPhone } from "@/lib/phone";
-import { demoLineQuery, verifyQuery } from "@/lib/query-keys";
+import { verifyQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { radioKeys } from "@/lib/radio-keys";
 
@@ -22,12 +22,6 @@ import { radioKeys } from "@/lib/radio-keys";
  * card (C2: name, address, minimum, debt, due date, before anyone pays), the phone for the SMS, and a two-way
  * switch (prepaid / postpaid).
  */
-
-/** VTpass's test numbers are valid wherever this deployment runs on its sandbox (local, staging). */
-export function useVtpassSandbox(): boolean {
-  const demo = useQuery(demoLineQuery());
-  return isTestnet || Boolean(demo.data?.sandbox);
-}
 
 const SMS_PHONE_KEY = "todoku:sms-phone";
 
@@ -66,7 +60,7 @@ export function SmsPhoneField({
   label?: string;
 }) {
   const id = useId();
-  const sandbox = useVtpassSandbox();
+  const sandbox = useTestMode();
   const complete = phone.length >= 11;
   const invalid = complete && !isValidNgPhone(phone, { sandbox });
   return (
@@ -93,7 +87,7 @@ export function SmsPhoneField({
 }
 
 export function useSmsPhoneValid(phone: string): boolean {
-  const sandbox = useVtpassSandbox();
+  const sandbox = useTestMode();
   return isValidNgPhone(phone, { sandbox });
 }
 

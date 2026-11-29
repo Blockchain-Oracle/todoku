@@ -66,7 +66,7 @@ export interface TelegramNotifyJob {
 }
 
 export interface TelegramOpsJob {
-  kind: "needs_review" | "late_delivery" | "ticket" | "float_low";
+  kind: "needs_review" | "late_delivery" | "ticket" | "float_low" | "reversed";
   /** The order or ticket it is about. */
   ref?: string;
   /** One short line of detail. */

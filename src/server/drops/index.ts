@@ -21,6 +21,8 @@ import { enqueueOperator, enqueueVend } from "@/server/jobs/queues";
 import { GuardError, assertFloat, assertNotPaused, assertOrderCap, killSwitchKeys } from "@/server/orders/guards";
 import { type Tx, transitionOrder } from "@/server/orders/transition";
 import { getPlans } from "@/server/providers/vtpass/catalog";
+import { isVtpassConfigured } from "@/server/providers/vtpass/client";
+import { providerTestMode } from "@/server/providers/test-mode";
 import { currentRate, localToMicroQusdc } from "@/server/rates";
 
 /**
@@ -313,6 +315,10 @@ export async function createDrop(input: CreateDropInput): Promise<FundingQuote> 
   } catch (error) {
     fromGuard(error);
   }
+  // Never take a pot that can't turn into deliveries: the same open gate as a bill (orders/service.ts prepareLine).
+  if (!isVtpassConfigured() && serverEnv().APP_ENV !== "development") {
+    throw new DropError("not_configured", "Gifts open when bills do");
+  }
 
   const priced = await price(input.kind, input.network, input.amountLocal, input.planCode);
   await assertBudget(funder, priced.perClaimQusdc * BigInt(claims));
@@ -412,6 +418,10 @@ export async function claimDrop(input: ClaimInput): Promise<{ orderId: string; r
   if (!isAddress(input.wallet)) throw new DropError("bad_request", "Invalid wallet address");
   const wallet = getAddress(input.wallet);
   if (wallet.toLowerCase() === drop.funder) throw new DropError("own_drop", "You funded this drop, so you can’t claim from it");
+  // A claim turns into a delivery right away: never start one the provider can't send (the pot keeps the money).
+  if (!isVtpassConfigured() && serverEnv().APP_ENV !== "development") {
+    throw new DropError("not_configured", "Claims open again shortly");
+  }
 
   const sandbox = serverEnv().VTPASS_ENV === "sandbox";
   const phone = normalizeNgPhone(input.phone ?? "");
@@ -505,6 +515,7 @@ export async function claimDrop(input: ClaimInput): Promise<{ orderId: string; r
             commissionFlat: service.commissionFlat ?? null,
             // No cashback, invite or shop share on a drop: the funder paid, the claimer got a gift.
             drop: { id: drop.id, title: drop.title, claimer: wallet.toLowerCase() },
+            testMode: providerTestMode(service.provider),
           },
           quoteExpiresAt: new Date(Date.now() + DROP.claimOrderTtlSeconds * 1000),
           quoteSignature: input.signature,

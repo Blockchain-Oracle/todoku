@@ -18,6 +18,8 @@ import type { Prefill } from "@/server/beneficiaries";
 
 import { SavedChips } from "../saved-recipients";
 import { AmountStep } from "./amount-step";
+import { useTestMode } from "@/hooks/use-test-mode";
+
 import {
   Fact,
   NumberField,
@@ -27,7 +29,6 @@ import {
   useSmsPhone,
   useSmsPhoneValid,
   useVerify,
-  useVtpassSandbox,
 } from "./bill-parts";
 import { DISCOS, DiscoPicker } from "./disco-picker";
 import { PayHeader } from "./pay-header";
@@ -57,7 +58,7 @@ export function ElectricityFlow() {
   const router = useRouter();
   const home = useSaleHome();
   const review = useReview();
-  const sandbox = useVtpassSandbox();
+  const sandbox = useTestMode();
 
   const [step, setStep] = useStepParam(STEPS);
   const stepFocus = useStepFocus();

@@ -22,6 +22,8 @@ import { radioKeys } from "@/lib/radio-keys";
 import type { Prefill } from "@/server/beneficiaries";
 
 import { SavedChips } from "../saved-recipients";
+import { useTestMode } from "@/hooks/use-test-mode";
+
 import {
   CheckDot,
   Fact,
@@ -32,7 +34,6 @@ import {
   useSmsPhone,
   useSmsPhoneValid,
   useVerify,
-  useVtpassSandbox,
 } from "./bill-parts";
 import { TestIds } from "./electricity-flow";
 import { OperatorLogo } from "./operator-logo";
@@ -59,7 +60,7 @@ export function TvFlow() {
   const router = useRouter();
   const home = useSaleHome();
   const review = useReview();
-  const sandbox = useVtpassSandbox();
+  const sandbox = useTestMode();
 
   const [step, setStep] = useStepParam(STEPS);
   const stepFocus = useStepFocus();

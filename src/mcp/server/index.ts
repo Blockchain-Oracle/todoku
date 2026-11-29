@@ -640,6 +640,7 @@ async function orderStatus(orderId: string | undefined, payLinkId: string | unde
   const view = await orderView(order);
   return cardResult(await cardFromOrder(view), {
     state: view.status,
+    ...(view.testMode ? { testMode: "Delivered by VTpass’s test system (Todoku runs in Test mode until VTpass live access opens)" } : {}),
     paidAt: view.paidAt,
     deliveredAt: view.deliveredAt,
     transactions: view.tx,

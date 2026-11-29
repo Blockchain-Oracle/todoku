@@ -6,7 +6,7 @@ import { serviceById } from "@/config/services";
 import { decrypt } from "@/server/crypto/pii";
 import { db } from "@/server/db/client";
 import { deliveries, killSwitches, orders } from "@/server/db/schema";
-import { enqueueOperator, enqueueRequery, enqueueVend } from "@/server/jobs/queues";
+import { enqueueOperator, enqueueRequery, enqueueTelegramOps, enqueueVend } from "@/server/jobs/queues";
 import { type OrderRow, orderById, transitionOrder } from "@/server/orders/transition";
 import {
   type AirtimeCost,
@@ -503,6 +503,13 @@ export async function applyOutcome(deliveryId: string, outcome: VtpassOutcome): 
         // Rewards on an order that ends up refunded are voided, or taken back from the next payout if already sent.
         if (reversed) await (await import("@/server/rewards")).offsetRewards(order.id);
         console.error(`[delivery] order ${order.id} reversed after release: refund it from the treasury`);
+        if (reversed) {
+          await enqueueTelegramOps({
+            kind: "reversed",
+            ref: order.id,
+            detail: `Send ${Number(order.amountQusdc) / 1e6} QUSDC from the treasury to ${order.payer}, then record the tx in /ops.`,
+          }).catch(() => undefined);
+        }
         return;
       }
       const moved = await transitionOrder({

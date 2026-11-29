@@ -1,16 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, FlaskConical } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { type NgNetwork, SERVICES, type ServiceEntry } from "@/config/services";
+import { DEMO_LINE } from "@/config/constants";
+import { useTestMode } from "@/hooks/use-test-mode";
 import { formatNgPhone, isValidNgPhone, normalizeNgPhone } from "@/lib/phone";
-import { isTestnet } from "@/lib/network";
-import { demoLineQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { radioKeys } from "@/lib/radio-keys";
 
@@ -23,6 +22,9 @@ import { OperatorLogo } from "./operator-logo";
  */
 
 export const NETWORKS: readonly NgNetwork[] = ["mtn", "airtel", "glo", "9mobile"];
+
+/** VTpass's test line: in Test mode the only number its test system delivers to. */
+const TEST_LINE = DEMO_LINE.sandboxOutcomes[0].number;
 
 export function serviceFor(kind: "airtime" | "data", network: NgNetwork | null): ServiceEntry | null {
   if (!network) return null;
@@ -46,9 +48,9 @@ export function PhoneStep({
   onNetwork: (network: NgNetwork) => void;
   onContinue: () => void;
 }) {
-  // VTpass sandbox test numbers are valid wherever this deployment runs on the sandbox (local, staging).
-  const demo = useQuery(demoLineQuery());
-  const valid = isValidNgPhone(phone, { sandbox: isTestnet || Boolean(demo.data?.sandbox) });
+  // Test mode: VTpass's test numbers are valid, and only its test line receives airtime or data.
+  const testMode = useTestMode();
+  const valid = isValidNgPhone(phone, { sandbox: testMode });
   const service = serviceFor(kind, network);
   const showUnknown = phone.length >= 4 && !detected && !network;
   const input = useRef<HTMLInputElement>(null);
@@ -127,6 +129,29 @@ export function PhoneStep({
           ) : null}
         </div>
         {error?.field === "phone" ? <FormError id="phone-error">{error.text}</FormError> : null}
+        {testMode && phone !== TEST_LINE ? (
+          <div className="flex items-start gap-2 rounded-2xl bg-butter/60 px-3 py-2.5 text-sm">
+            <FlaskConical className="mt-0.5 size-4 shrink-0" />
+            <p className="flex-1">
+              <span className="font-semibold">Test mode:</span> VTpass’s test system only delivers to{" "}
+              <span className="amount font-semibold">{formatNgPhone(TEST_LINE)}</span>. Other numbers fail and are
+              refunded.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0 bg-background"
+              onClick={() => {
+                onPhone(TEST_LINE);
+                onNetwork("mtn");
+                setError(null);
+              }}
+            >
+              Use it
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <SavedPhoneChips

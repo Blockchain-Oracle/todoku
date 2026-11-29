@@ -248,7 +248,7 @@ function Review({ data }: { data: OpsOverview }) {
       {data.late.length === 0 ? (
         <p className="rounded-2xl bg-wash p-4 text-sm text-muted-foreground">No late deliveries or reversals.</p>
       ) : (
-        data.late.map((o) => <OrderLine key={o.id} order={o} />)
+        data.late.map((o) => (o.status === "reversed" ? <TreasuryRefundRow key={o.id} order={o} /> : <OrderLine key={o.id} order={o} />))
       )}
     </>
   );
@@ -270,6 +270,40 @@ function OrderLine({ order }: { order: OpsOrderRow }) {
       <Link href={`/app/orders/${order.id}`} className="shrink-0 font-semibold underline-offset-4 hover:underline">
         Open
       </Link>
+    </div>
+  );
+}
+
+/** A provider reversal after release: the treasury pays the payer back by hand; this records that transaction. */
+function TreasuryRefundRow({ order }: { order: OpsOrderRow }) {
+  const queryClient = useQueryClient();
+  const [tx, setTx] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const record = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/api/ops/orders/${order.id}`, { action: "treasury_refunded", evidence: tx.trim() });
+      await queryClient.invalidateQueries({ queryKey: ["ops"] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-2xl border border-destructive/30 p-3">
+      <OrderLine order={order} />
+      <p className="text-sm text-muted-foreground">
+        The provider reversed this after release. Send the payer {formatNaira(order.amountLocal)} worth of QUSDC from the
+        treasury, then paste that transaction here.
+      </p>
+      <Input value={tx} onChange={(e) => setTx(e.target.value)} aria-label="Treasury refund transaction" placeholder="0x…" className="rounded-full" />
+      <Button size="sm" onClick={record} loading={busy} disabled={busy}>
+        Mark refunded
+      </Button>
+      {error ? <FormError>{error}</FormError> : null}
     </div>
   );
 }

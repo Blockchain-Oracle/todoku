@@ -27,8 +27,14 @@ export const QUOTE = {
   ttlSeconds: 60,
   /** Slippage allowed on the QIE → QUSDC exact-out swap (maxAmountIn), in basis points. */
   swapSlippageBps: 100,
-  /** Refuse a quote when the QIEDEX price and the reference price differ by more than this. */
+  /** Refuse a quote when the QIEDEX price and QIE's oracle differ by more than this (oracle updated recently). */
   maxPriceDivergenceBps: 500,
+  /** The oracle counts as recent for this long… */
+  oracleFreshSeconds: 6 * 60 * 60,
+  /** …then the allowed gap widens to this… */
+  maxStaleDivergenceBps: 1_500,
+  /** …and past this age the oracle is too old to judge a live price by (it has gone 41 h between rounds). */
+  oracleIgnoreAfterSeconds: 72 * 60 * 60,
   /** Cache for the naira rate (D6). */
   rateCacheSeconds: 60,
   /** Margin over the reference NGN/USD rate, in basis points. */
@@ -144,6 +150,11 @@ export const PAY = {
    * timeout. Accepted only on test deployments.
    */
   vtpassSandboxNumbers: ["201000000000", "500000000000", "400000000000", "300000000000"] as const,
+  /**
+   * QIE kept back for the network fee when checking a balance (a payment or an approval costs well under 0.01 QIE
+   * on QIE: "less than ₦1"). Paying in QIE needs the price plus this; paying in QUSDC needs this in QIE.
+   */
+  gasReserveQieWei: 10_000_000_000_000_000n,
 } as const;
 
 // ── Electricity, TV and exam PINs (S06, C2, C14) ─────────────────────────────────────────────────

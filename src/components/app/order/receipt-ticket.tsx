@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- small local logos */
-import { ArrowUpRight, Check, Clock, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Check, Clock, FlaskConical, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { formatUnits } from "viem";
 
@@ -85,6 +85,11 @@ export function ReceiptTicket({
           </span>
           <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Todoku receipt</span>
         </div>
+        {view.testMode ? (
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-butter/70 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
+            <FlaskConical className="size-3" /> Test mode · delivered by VTpass’s test system
+          </p>
+        ) : null}
 
         <div className="mt-6 flex items-end justify-between gap-4">
           <div className="min-w-0">

@@ -8,6 +8,7 @@ import { serverEnv } from "@/config/env";
 import { type ServiceEntry, serviceById } from "@/config/services";
 import { decrypt, encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
 import { quoteQieForExactQusdc } from "@/server/chain/qiedex";
+import { type PriceCheck, checkQiePrice } from "@/server/chain/qie-oracle";
 import { signQuote } from "@/server/chain/quote-signer";
 import { db } from "@/server/db/client";
 import { orderEvents, orders, payLinks } from "@/server/db/schema";
@@ -20,6 +21,7 @@ import { getPlans, verifyRecipient } from "@/server/providers/vtpass/catalog";
 import { FONBNK_COUNTRIES, airtimeCost, airtimeLimits, isFonbnkCountry, normalizeIntlPhone } from "@/server/providers/fonbnk/airtime";
 import { isFonbnkConfigured } from "@/server/providers/fonbnk/client";
 import { isVtpassConfigured } from "@/server/providers/vtpass/client";
+import { providerTestMode } from "@/server/providers/test-mode";
 import { type RateCurrency, currentRate, localToMicroQusdc, rateFromCost } from "@/server/rates";
 import { localToQieWei, qiePerUsd } from "@/server/rates/qie";
 import { type Tier, cashbackLocal, commissionLocal, tierFor } from "@/server/rewards/math";
@@ -93,6 +95,7 @@ export type QuoteErrorCode =
   | "provider_unavailable"
   | "rate_unavailable"
   | "price_unavailable"
+  | "price_moved"
   | "not_configured"
   | "not_agent"
   | "link_closed";
@@ -126,6 +129,7 @@ export const QUOTE_ERROR_STATUS: Record<string, number> = {
   provider_unavailable: 503,
   rate_unavailable: 503,
   price_unavailable: 503,
+  price_moved: 409,
   not_configured: 503,
   not_agent: 403,
   link_closed: 410,
@@ -164,7 +168,11 @@ export interface QuoteResult {
   signature: Hex;
   holderMasked: string | null;
   planName: string | null;
-  rate: { localPerUsd: number; source: string };
+  rate: { localPerUsd: number; source: string; marginBps: number };
+  /** Test mode: the provider is VTpass's test system (said before signing and on the receipt). */
+  testMode: boolean;
+  /** QIE's oracle beside the QIEDEX price, for pay-with-QIE quotes (shown on the review sheet as proof). */
+  oracle: { usdPerQie: number; dexUsdPerQie: number; updatedAt: string } | null;
   /** QIE back after delivery: the estimate at today's price, with the QIE ID multiplier applied. */
   cashback: { local: number; qieWei: string | null; multiplier: number; tier: Tier } | null;
   /** An agent sale: the agent price. */
@@ -536,6 +544,7 @@ async function quoteLines(input: {
   let maxQieWei: bigint | null = null;
   let expectedQieWei: bigint | null = null;
   let swapCostPct: number | null = null;
+  let priceCheck: PriceCheck | null = null;
   if (asset === "QIE") {
     try {
       const q = await quoteQieForExactQusdc(totalQusdc);
@@ -546,6 +555,10 @@ async function quoteLines(input: {
     } catch (error) {
       if (error instanceof QuoteError) throw error;
       throw new QuoteError("price_unavailable", "QIE price unavailable, try again");
+    }
+    priceCheck = await checkQiePrice(totalQusdc, expectedQieWei!);
+    if (!priceCheck.ok) {
+      throw new QuoteError("price_moved", "QIE’s price on QIEDEX is far from QIE’s oracle right now. Pay with QUSDC, or try again in a minute");
     }
   }
 
@@ -616,6 +629,7 @@ async function quoteLines(input: {
         ...(shop ? { shop: { wallet: shop.wallet, share: AGENT.shopShare } } : {}),
         ...s.terms,
         swap: asset === "QIE" ? { maxQieWei: maxQieWei?.toString(), costPct: swapCostPct, lines: stored.length } : null,
+        testMode: providerTestMode(line.service.provider),
       };
       const [order] = await tx
         .insert(orders)
@@ -685,7 +699,11 @@ async function quoteLines(input: {
       signature,
       holderMasked: single?.line.holderMasked ?? null,
       planName: single?.line.planName ?? null,
-      rate: { localPerUsd: rate.localPerUsd, source: rate.source },
+      rate: { localPerUsd: rate.localPerUsd, source: rate.source, marginBps: rate.marginBps },
+      testMode: priced.some((p) => providerTestMode(p.line.service.provider)),
+      oracle: priceCheck?.oracle
+        ? { usdPerQie: priceCheck.oracle.usdPerQie, dexUsdPerQie: priceCheck.dexUsdPerQie, updatedAt: priceCheck.oracle.updatedAt.toISOString() }
+        : null,
       cashback:
         cashbackNaira > 0
           ? { local: cashbackNaira, qieWei: cashbackWei?.toString() ?? null, multiplier: tier.multiplier, tier: tier.tier }

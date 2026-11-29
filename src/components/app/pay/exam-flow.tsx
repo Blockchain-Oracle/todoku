@@ -15,6 +15,8 @@ import { plansQuery } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { radioKeys } from "@/lib/radio-keys";
 
+import { useTestMode } from "@/hooks/use-test-mode";
+
 import {
   CheckDot,
   NumberField,
@@ -23,7 +25,6 @@ import {
   useSmsPhone,
   useSmsPhoneValid,
   useVerify,
-  useVtpassSandbox,
 } from "./bill-parts";
 import { TestIds } from "./electricity-flow";
 import { OperatorLogo } from "./operator-logo";
@@ -217,7 +218,7 @@ function JambForm({
   onSmsPhone: (phone: string) => void;
   onReview: (plan: PlanView, profile: string, holder: string) => void;
 }) {
-  const sandbox = useVtpassSandbox();
+  const sandbox = useTestMode();
   const plans = useQuery(plansQuery(JAMB.id));
   const [code, setCode] = useState<string | null>(null);
   const plan = plans.data?.plans.find((p) => p.code === code) ?? plans.data?.plans[0] ?? null;

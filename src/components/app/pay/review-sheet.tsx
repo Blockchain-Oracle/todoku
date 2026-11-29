@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
+import { AlertTriangle, ChevronDown, FlaskConical, Fuel, Layers, Loader2, RotateCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { type Hex, erc20Abi, formatUnits } from "viem";
@@ -317,10 +317,11 @@ function ReviewBody({
     asset === "QUSDC" && q !== undefined && typeof allowance.data === "bigint" && allowance.data < BigInt(q.amountQusdc);
   const failure = quote.error instanceof QuoteFailure ? quote.error : null;
 
-  const need = q ? (asset === "QIE" ? BigInt(q.maxQieWei ?? "0") : BigInt(q.amountQusdc)) : 0n;
+  // Paying in QIE needs the price plus the network fee; paying in QUSDC needs the fee in QIE (PAY.gasReserveQieWei).
+  const need = q ? (asset === "QIE" ? BigInt(q.maxQieWei ?? "0") + PAY.gasReserveQieWei : BigInt(q.amountQusdc)) : 0n;
   const have = asset === "QIE" ? balances.qieWei : balances.qusdcMicro;
   const short = q !== undefined && !balances.isLoading && have < need;
-  const noGas = asset === "QUSDC" && !balances.isLoading && balances.qieWei === 0n;
+  const noGas = asset === "QUSDC" && !balances.isLoading && balances.qieWei < PAY.gasReserveQieWei;
   // Mainnet: bring the gap in through Todoku Bridge, prefilled in dollars. Testnet: the faucets on Get QIE.
   const gapUsd =
     asset === "QIE"
@@ -364,7 +365,17 @@ function ReviewBody({
               value={<span className="text-success-ink">−{formatNaira(discount, { kobo: true })}</span>}
             />
           ) : (
-            <Row label="Our fee" value={formatLocal(0, currency)} />
+            <Row
+              label="Todoku fee"
+              value={
+                <span>
+                  {formatLocal(0, currency)}
+                  {q ? (
+                    <span className="text-muted-foreground"> · rate +{(q.rate.marginBps / 100).toFixed(0)}%</span>
+                  ) : null}
+                </span>
+              }
+            />
           )}
           {q?.viaShop ? (
             <Row
@@ -388,6 +399,9 @@ function ReviewBody({
                 </span>
               }
             />
+          ) : null}
+          {q && asset === "QIE" && q.oracle ? (
+            <Row label="QIE oracle" value={<OracleValue oracle={q.oracle} />} />
           ) : null}
           {q?.cashback ? <Row label="QIE back after delivery" value={<CashbackValue cashback={q.cashback} />} /> : null}
           {!q && quote.isPending && address ? <Skeleton className="h-5 w-2/3" /> : null}
@@ -575,13 +589,23 @@ function ReviewBody({
             </label>
           ) : null}
 
+          {q?.testMode ? (
+            <p className="flex items-start gap-2 rounded-2xl bg-butter/60 px-3 py-2.5 text-sm">
+              <FlaskConical className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <span className="font-semibold">Test mode.</span> VTpass’s test system delivers this bill. Your{" "}
+                {asset === "QIE" ? qieSymbol : qusdcSymbol} and the escrow are real, on QIE mainnet.
+              </span>
+            </p>
+          ) : null}
+
           <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-ink" />
             <span>
               Held in the escrow on QIE until it arrives.{" "}
               {sale
-                ? "If it doesn’t, your money comes back on its own, so you can refund your customer."
-                : "If it doesn’t, it comes back to you on its own."}
+                ? `If it doesn’t, it comes back to your wallet by itself, as ${qusdcSymbol}, so you can refund your customer.`
+                : `If it doesn’t, it comes back to your wallet by itself, as ${qusdcSymbol}. If it’s ever stuck, you can take it back yourself after 24 hours.`}
             </span>
           </p>
 
@@ -664,8 +688,10 @@ function failureTitle(code: string, word: string): string {
     case "float_low":
     case "provider_unavailable":
       return "Paused for a moment";
+    case "price_moved":
+      return "QIE’s price is moving";
     case "not_configured":
-      return "Payments aren’t open yet";
+      return "This service isn’t open yet";
     case "not_agent":
       return "No agent price right now";
     case "signed_out":
@@ -725,6 +751,18 @@ function CashbackValue({ cashback }: { cashback: NonNullable<Quote["cashback"]> 
           {cashback.multiplier}×
         </span>
       ) : null}
+    </span>
+  );
+}
+
+/** QIE's oracle beside the QIEDEX price: "$0.1697 · 28 h ago" (proof the price was checked, R17). */
+function OracleValue({ oracle }: { oracle: NonNullable<Quote["oracle"]> }) {
+  const now = useNow(60_000);
+  const hours = Math.max(0, Math.round((now - new Date(oracle.updatedAt).getTime()) / 3_600_000));
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      ${oracle.usdPerQie.toFixed(4)}
+      <span className="text-muted-foreground">· {hours < 1 ? "just now" : `${hours} h ago`}</span>
     </span>
   );
 }

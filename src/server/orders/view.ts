@@ -45,6 +45,8 @@ export interface OrderView {
   payer: string;
   /** A gift to the Todoku demo line: no recipient to show, save or buy again. */
   demoLine: boolean;
+  /** Delivered by VTpass's test system (Test mode at quote time). */
+  testMode: boolean;
   recipientLast4: string;
   holderMasked: string | null;
   planName: string | null;
@@ -132,6 +134,8 @@ export async function orderView(order: OrderRow): Promise<OrderView> {
     escrow: getAddress(order.escrowAddress),
     payer: getAddress(order.payer),
     demoLine: order.surface === "demo_line",
+    /** Delivered by VTpass's test system (recorded at quote time; stays true after the switch to live). */
+    testMode: Boolean((order.terms as { testMode?: boolean } | null)?.testMode),
     recipientLast4: order.recipientLast4,
     holderMasked: order.holderMasked,
     planName: order.variationName,

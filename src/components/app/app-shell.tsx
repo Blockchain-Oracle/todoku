@@ -8,6 +8,7 @@ import { type ReactNode, Suspense } from "react";
 import { useSwitchChain } from "wagmi";
 
 import { useConnection } from "@/hooks/use-connection";
+import { useTestMode } from "@/hooks/use-test-mode";
 import { Wordmark } from "@/components/site/wordmark";
 import { Button } from "@/components/ui/button";
 import { appChain, isTestnet } from "@/lib/network";
@@ -71,11 +72,7 @@ function Header() {
       <div className="relative mx-auto flex max-w-6xl items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] sm:px-6">
         <Link href="/app" aria-label="Todoku home" className="flex items-center gap-2.5">
           <Wordmark />
-          {isTestnet ? (
-            <span className="rounded-full bg-butter px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
-              Testnet
-            </span>
-          ) : null}
+          <ModeChip />
         </Link>
         <Suspense fallback={<DesktopNavFrame pathname={null} />}>
           <DesktopNav />
@@ -85,6 +82,20 @@ function Header() {
         </div>
       </div>
     </header>
+  );
+}
+
+/** Testnet builds say so; mainnet says "Test mode" while bills run on VTpass's test system (the server decides). */
+function ModeChip() {
+  const testMode = useTestMode();
+  if (!isTestnet && !testMode) return null;
+  return (
+    <span
+      title={isTestnet ? undefined : "Bills go through VTpass’s test system until live access opens. Your QIE and the escrow are real, on QIE mainnet."}
+      className="rounded-full bg-butter px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em]"
+    >
+      {isTestnet ? "Testnet" : "Test mode"}
+    </span>
   );
 }
 

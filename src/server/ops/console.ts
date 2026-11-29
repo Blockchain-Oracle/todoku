@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { type Address, erc20Abi, getAddress } from "viem";
 
 import { DELIVERY, REFUND_REASON } from "@/config/constants";
@@ -119,7 +119,8 @@ export async function opsOverview() {
     db().select().from(providerFloat),
     db().select().from(killSwitches),
     orderRows(and(inArray(orders.status, ["needs_review"]))),
-    orderRows(and(inArray(orders.status, ["delivered_after_refund", "reversed"]), gte(orders.updatedAt, since))),
+    // A reversal stays on the list until the treasury refund is recorded; late deliveries age out after the audit window.
+    orderRows(or(eq(orders.status, "reversed"), and(eq(orders.status, "delivered_after_refund"), gte(orders.updatedAt, since)))),
     db()
       .select({ ticket: tickets, order: orders })
       .from(tickets)
@@ -214,10 +215,26 @@ export class OpsActionError extends Error {}
 /** needs_review actions: ask the provider again, refund, or mark delivered with evidence. */
 export async function orderAction(
   orderId: string,
-  action: "requery" | "refund" | "mark_delivered",
+  action: "requery" | "refund" | "mark_delivered" | "treasury_refunded",
   operator: string,
   evidence?: string,
 ): Promise<void> {
+  if (action === "treasury_refunded") {
+    // After a release the escrow can't refund (TodokuEscrow.sol release → Released): the treasury pays the payer back
+    // in QUSDC by hand, and this records that transaction so the order ends refunded with proof.
+    const tx = evidence?.trim() ?? "";
+    if (!/^0x[0-9a-fA-F]{64}$/.test(tx)) throw new OpsActionError("Paste the treasury refund transaction hash (0x…)");
+    const moved = await transitionOrder({
+      orderId,
+      from: ["reversed"],
+      to: "refunded",
+      actor: "ops",
+      detail: { operator, treasuryRefundTx: tx },
+    });
+    if (!moved) throw new OpsActionError("Only reversed orders are refunded from the treasury");
+    return;
+  }
+
   if (action === "requery") {
     const [delivery] = await db()
       .select({ id: deliveries.id })

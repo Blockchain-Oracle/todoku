@@ -92,6 +92,7 @@ function deliveredNotice(view: OrderView, autoReminder: boolean, forSomeoneElse:
   const kind = view.service.kind;
   const headline = kind === "electricity" ? "Token ready" : kind === "exam" ? "PINs ready" : kind === "tv" ? "Subscription paid" : "Delivered";
   const lines = [`${KIND_MARK[kind] ?? "✅"} <b>${headline}</b>`, orderLineHtml(view)];
+  if (view.testMode) lines.push("<i>Test mode: delivered by VTpass’s test system.</i>");
   if (view.hasToken) {
     lines.push(
       forSomeoneElse
@@ -372,6 +373,7 @@ const OPS_HEADLINE: Record<TelegramOpsJob["kind"], string> = {
   late_delivery: "🔴 <b>Delivered after a refund</b>",
   ticket: "🎫 <b>New support ticket</b>",
   float_low: "🪫 <b>Provider balance low</b>",
+  reversed: "🔴 <b>Reversed after release: refund it from the treasury</b>",
 };
 
 /** The `telegram.ops` job. Internal details only go to operators, and can't be forwarded. */
