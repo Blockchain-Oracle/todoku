@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Todoku bill</title>
+<script>window.TODOKU_BILL = __CARD_CONFIG__;</script>
 <style>
 /* Todoku's tokens (src/app/globals.css), light by default; the host's theme flips them through data-theme. */
 :root{
@@ -137,6 +138,33 @@ button[disabled]{opacity:.55;cursor:default}
 .qr{position:relative}
 .qr-mark{position:absolute;inset:0;margin:auto;width:30px;height:30px;padding:3px;border-radius:9px;background:#fff}
 .qr-mark svg{width:100%;height:100%}
+/* Three ways to pay, one open at a time. */
+.ways{display:grid;gap:12px;padding:12px;border-radius:14px;background:var(--soft)}
+.ways.dim{opacity:.4;filter:grayscale(1);pointer-events:none}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--chip)}
+.tabs button{min-height:36px;padding:0 8px;border-radius:9px;background:transparent;color:var(--body);font-size:13px}
+.tabs button[aria-selected="true"]{background:var(--bg);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0 / .12)}
+.way{display:flex;gap:14px;align-items:center}
+.way .pay-side{flex:1}
+.way.stack{display:grid;gap:10px}
+.way p{margin:0;color:var(--body);font-size:13px}
+.wallets{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:12px}
+.who-wallet{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.who-wallet img{width:26px;height:26px;border-radius:7px;flex:none}
+.who-wallet .grow{flex:1;min-width:0}
+.who-wallet b{display:block;font-size:13px}
+.who-wallet span{display:block;color:var(--mute);font-size:12px;font-family:ui-monospace,"Geist Mono",monospace}
+.who-wallet button{min-height:32px;padding:0 10px;font-size:12px;border-radius:999px}
+.busy{display:flex;align-items:center;gap:8px;color:var(--fg);font-size:13px;font-weight:600}
+.busy i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--live);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.addr{font:13px/1.4 ui-monospace,"Geist Mono",monospace;word-break:break-all;color:var(--fg);background:var(--bg);padding:8px 10px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.sendamt{font-size:20px;font-weight:680;font-variant-numeric:tabular-nums}
+.warn{margin:0;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:12px}
+.short{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:13px}
+.short button{justify-self:start;min-height:36px}
+.small{min-height:36px;padding:0 12px;font-size:13px}
+@media (max-width:400px){.way{flex-direction:column;align-items:stretch}.way .qr{margin:0 auto;width:168px;height:168px}}
 @media (max-width:400px){.pay{flex-direction:column;align-items:stretch}.qr{margin:0 auto;width:168px;height:168px}.actions button{flex:1}.tiles{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>

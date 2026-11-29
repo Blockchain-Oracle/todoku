@@ -91,7 +91,7 @@ export async function bridgeCatalog(): Promise<BridgeCatalog | null> {
 }
 
 /** Claude's sandbox for a connector: the first 32 hex of SHA-256(connector URL) at claudemcpcontent.com. */
-async function claudeDomain(connectorUrl: string): Promise<string> {
+export async function claudeDomain(connectorUrl: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(connectorUrl));
   return `${Buffer.from(digest).toString("hex").slice(0, 32)}.claudemcpcontent.com`;
 }

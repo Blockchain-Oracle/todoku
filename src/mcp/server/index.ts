@@ -14,7 +14,11 @@ import { statusLabel } from "@/lib/order-copy";
 import { describePlan } from "@/lib/plans";
 import { listBeneficiaries } from "@/server/beneficiaries";
 import { publicClient } from "@/server/chain/client";
-import { activeChainId, settlementToken } from "@/server/chain/network";
+import { QIE_NETWORKS } from "@/config/chain";
+import { bridgeLink, shortfallUsd } from "@/lib/bridge";
+import { activeChainId, activeNetwork, settlementToken } from "@/server/chain/network";
+import { InboxError, inboxView, openInbox } from "@/server/inbox";
+import { reportPayment } from "@/server/orders/report-payment";
 import { maskName } from "@/server/crypto/pii";
 import { orderHistory } from "@/server/orders/history";
 import { GuardError, QuoteError, createQuote } from "@/server/orders/service";
@@ -28,7 +32,7 @@ import { rateLimit } from "@/server/rate-limit";
 import { type RateCurrency, currentRate } from "@/server/rates";
 import { qiePerUsd } from "@/server/rates/qie";
 
-import { type BridgeCatalog, registerBridge } from "@/mcp/bridge";
+import { type BridgeCatalog, claudeDomain, registerBridge } from "@/mcp/bridge";
 import { mcpEndpoint } from "@/mcp/url";
 
 import { cardFromOrder, cardFromPayLink, cardText } from "./card";
@@ -46,7 +50,7 @@ const INSTRUCTIONS = [
   "Todoku pays Nigerian airtime, data, electricity, TV and exam PINs with the QIE coin. The money waits in an escrow on QIE until the bill arrives, and comes back on its own if it doesn't.",
   "Flow: list_services (pick a service; pass serviceId to see its plans) → verify_recipient (meters, smartcards and JAMB profiles: the holder's name, the minimum, what's due) → quote → order_status.",
   "quote returns a pay link for a person to open and pay. To pay from a wallet you control, pass `payer`: you get the unsigned transaction(s) to sign within the quote's lifetime instead.",
-  "Hosts that draw MCP Apps show quote and order_status as a Todoku card: the person can change the biller, amount, number, plan or note right on it before anyone pays (priced live in QIE), then pay from its QR or Open to pay, and it follows the bill to Delivered. When it shows, point the person to it instead of repeating the link.",
+  "Hosts that draw MCP Apps show quote and order_status as a Todoku card: the person can change the biller, amount, number, plan or note right on it before anyone pays (priced live in QIE), then pay right there: from their own wallet (scan the card's QR to connect, approve in the wallet), by sending QIE to the bill's own address from any wallet or exchange, or on Todoku's page. It follows the bill to Delivered. When it shows, point the person to it instead of repeating the link.",
   "To call off a pay link nobody has paid, use cancel_bill (or the card's Cancel).",
   "Signing in is optional. my_orders and my_recipients (and quote with savedRecipientId) ask the person to connect Todoku with their wallet first; after that, pay links are made in their name. A sign-in never moves money.",
   "No QIE yet? Todoku Bridge brings it from Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron or TON: call bridge_quote (for example 5 USDC on Base), and the Todoku Bridge card lets the person pick a route, connect their own wallet and sign. Then make the bill with quote as usual. bridge_status shows where a transfer (t_…) stands.",
@@ -68,6 +72,35 @@ const CARD_META = {
 const MCP_APP_MIME = "text/html;profile=mcp-app";
 
 const appOrigin = () => new URL(clientEnv.NEXT_PUBLIC_APP_URL).origin;
+
+/** WalletConnect (Reown), for paying from the person's own wallet inside the card. */
+const WALLETCONNECT_DOMAINS = [
+  "https://rpc.walletconnect.org",
+  "https://rpc.walletconnect.com",
+  "wss://relay.walletconnect.org",
+  "wss://relay.walletconnect.com",
+  "https://relay.walletconnect.org",
+  "https://relay.walletconnect.com",
+  "https://pulse.walletconnect.org",
+  "https://api.web3modal.org",
+  "https://keys.walletconnect.org",
+  "https://verify.walletconnect.org",
+  "https://verify.walletconnect.com",
+];
+const WALLETCONNECT_VERIFY = ["https://verify.walletconnect.org", "https://verify.walletconnect.com"];
+/** The EVM chains Todoku Bridge signs on, asked for with QIE so one connection serves both cards. */
+const BRIDGE_EVM_CHAINS = [1, 56, 8453, 42161, 10, 137, 43114];
+
+/** What the bill card needs to connect a wallet: never a secret (the Reown id is public). */
+function billCardConfig() {
+  const network = QIE_NETWORKS[activeNetwork()];
+  return {
+    origin: appOrigin(),
+    reownProjectId: clientEnv.NEXT_PUBLIC_REOWN_PROJECT_ID ?? "",
+    chain: { id: network.id, name: network.name, rpcUrls: [...network.rpcUrls], explorerUrl: network.explorerUrl },
+    chains: [network.id, ...BRIDGE_EVM_CHAINS],
+  };
+}
 
 /** Todoku's logo for hosts that show a server's icon. */
 function serverInfo() {
@@ -188,24 +221,28 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null, 
   // Todoku Bridge's tools and card (bridge_quote, bridge_status), passed through to the bridge's own MCP server.
   if (bridge) registerBridge(server, bridge, { ip, connectorUrl: mcpEndpoint(), forClaude });
 
-  // The card is a small page; its code (card.js) and the billers' logos load from Todoku's own origin. Everything it
-  // reads goes through tools, so it asks for no network access of its own.
-  const cardHtml = BILL_CARD_SHELL.replace("__CARD_SRC__", `${appOrigin()}/mcp-card/bill.js?v=${BILL_CARD_VERSION}`);
+  // The card is a small page; its code (bill.js, plus the wallet's chunk) and the billers' logos load from Todoku's own
+  // origin. Everything it reads goes through tools; the only other network it uses is WalletConnect's relay, for
+  // paying from the person's own wallet.
+  const cardHtml = BILL_CARD_SHELL.replace("__CARD_SRC__", `${appOrigin()}/mcp-card/bill.js?v=${BILL_CARD_VERSION}`).replace(
+    "__CARD_CONFIG__",
+    JSON.stringify(billCardConfig()).replace(/</g, "\\u003c"),
+  );
   for (const [i, cardUri] of [BILL_CARD_URI, ...OLD_CARD_URIS].entries()) {
     server.registerResource(
       i === 0 ? "bill-card" : `bill-card-${i}`,
       cardUri,
-      { title: "Todoku bill card", description: "A bill you can change in place, with its QR code, Open to pay and live progress", mimeType: MCP_APP_MIME },
-      async (uri) => ({
-        contents: [
-          {
-            uri: uri.href,
-            mimeType: MCP_APP_MIME,
-            text: cardHtml,
-            _meta: { ui: { prefersBorder: false, csp: { resourceDomains: [appOrigin()] }, permissions: { clipboardWrite: {} } } },
-          },
-        ],
-      }),
+      { title: "Todoku bill card", description: "A bill you can change in place and pay from your own wallet, by its own QIE address, or on Todoku's page", mimeType: MCP_APP_MIME },
+      async (uri) => {
+        const ui: Record<string, unknown> = {
+          prefersBorder: false,
+          csp: { connectDomains: [appOrigin(), ...WALLETCONNECT_DOMAINS], resourceDomains: [appOrigin()], frameDomains: WALLETCONNECT_VERIFY },
+          permissions: { clipboardWrite: {} },
+        };
+        // One sandbox for every Todoku card in Claude, so a wallet connected in the bridge card is still connected here.
+        if (forClaude) ui.domain = await claudeDomain(mcpEndpoint());
+        return { contents: [{ uri: uri.href, mimeType: MCP_APP_MIME, text: cardHtml, _meta: { ui } }] };
+      },
     );
   }
 
@@ -548,6 +585,120 @@ export function createTodokuMcpServer(ip: string, wallet: string | null = null, 
         const after = await payLinkView(payLinkId);
         return after ? cardResult(cardFromPayLink(after)) : failure("not_found: no such pay link");
       } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  // ── Paying right in the card (only the card calls these; hosts keep them out of the model's tool list) ──
+
+  server.registerTool(
+    "bill_pay_tx",
+    {
+      title: "Price a pay link for a wallet",
+      description:
+        "Used by the Todoku card's Pay from your wallet: prices the pay link for the connected wallet and returns the one transaction to send on QIE (the escrow's payWithQIE). The wallet approves it; Todoku never signs.",
+      inputSchema: z.object({
+        payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/),
+        payer: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: { ui: { resourceUri: BILL_CARD_URI, visibility: ["app"] } },
+    },
+    async ({ payLinkId, payer: raw }) => {
+      const payer = getAddress(raw);
+      if (
+        !rateLimit(`mcp-cardpay:${payLinkId}`, MCP.cardPaysPerLinkPerMinute, 60_000).ok ||
+        !rateLimit(`mcp-quote:payer:${payer.toLowerCase()}`, MCP.quotesPerPayerPerMinute, 60_000).ok ||
+        !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok
+      ) {
+        return failure("rate_limited: wait a minute");
+      }
+      try {
+        const quote = await createQuote({ serviceId: "", payer, asset: "QIE", surface: "pay_link", payLinkId });
+        const maxQieWei = BigInt(quote.maxQieWei ?? "0");
+        const balance = await publicClient().getBalance({ address: payer });
+        if (balance < maxQieWei) {
+          // Let the price go at once: it holds the payer's daily cap while it lives.
+          await transitionOrder({ orderId: quote.orderId, from: ["quoted"], to: "expired", actor: "mcp", detail: { reason: "not_enough_qie" } });
+          const perUsd = await qiePerUsd().catch(() => null);
+          const gap = Number(maxQieWei - balance) / 1e18;
+          const usd = shortfallUsd(gap, perUsd ? 1 / perUsd : null);
+          return result(
+            { notEnough: true, haveQie: Number(balance) / 1e18, needQie: Number(maxQieWei) / 1e18, bridgeUrl: bridgeLink({ usd, recipient: payer }) },
+            `not_enough_qie: ${payer} has ${(Number(balance) / 1e18).toFixed(3)} QIE; this bill needs up to ${(Number(maxQieWei) / 1e18).toFixed(3)} QIE.`,
+          );
+        }
+        const data = encodeFunctionData({
+          abi: todokuEscrowAbi,
+          functionName: "payWithQIE",
+          args: [
+            { payer, orderIds: [quote.chainOrderId as `0x${string}`], amounts: [BigInt(quote.amountQusdc)], expiry: BigInt(quote.expiry) },
+            quote.signature as `0x${string}`,
+          ],
+        });
+        return result({
+          orderId: quote.orderId,
+          expiresAt: new Date(quote.expiry * 1000).toISOString(),
+          maxQie: Number(maxQieWei) / 1e18,
+          tx: { to: getAddress(quote.escrow), data, value: maxQieWei.toString() },
+        });
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "bill_paid",
+    {
+      title: "Report a card payment",
+      description: "Used by the Todoku card once the wallet has sent the payment: Todoku reads that transaction from QIE (it never trusts the hash alone) and the card follows the order.",
+      inputSchema: z.object({ orderId: z.string().uuid(), txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: BILL_CARD_URI, visibility: ["app"] } },
+    },
+    async ({ orderId, txHash }) => {
+      if (!rateLimit(`mcp-report:${orderId}`, MCP.cardReportsPerOrderPerMinute, 60_000).ok) return failure("rate_limited: wait a minute");
+      try {
+        const reported = await reportPayment(orderId, txHash);
+        if (!reported.ok) return failure(`${reported.error}: this order can't take a payment report`);
+        return cardResult(await cardFromOrder(reported.order), { state: reported.order.status });
+      } catch (error) {
+        return failureFor(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "bill_address",
+    {
+      title: "A pay link's own QIE address",
+      description:
+        "Used by the Todoku card's Send QIE: opens this bill's own address on QIE. Sending QIE there from any wallet or exchange pays the bill; anything that can't pay it goes back to refundTo. With orderId instead, where that address stands (received so far, paid).",
+      inputSchema: z.object({
+        payLinkId: z.string().regex(/^[A-Za-z0-9_-]{8,32}$/).optional(),
+        refundTo: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(),
+        orderId: z.string().uuid().optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: { ui: { resourceUri: BILL_CARD_URI, visibility: ["app"] } },
+    },
+    async ({ payLinkId, refundTo, orderId }) => {
+      try {
+        if (orderId) {
+          if (!rateLimit(`mcp-status:${ip}`, MCP.statusChecksPerMinute, 60_000).ok) return failure("rate_limited: wait a minute");
+          const view = await inboxView(orderId);
+          return view ? result({ ...view }) : failure("not_found: no such address");
+        }
+        if (!payLinkId || !refundTo) return failure("bad_request: pass payLinkId and refundTo, or orderId");
+        if (!rateLimit(`mcp-address:${payLinkId}`, MCP.cardAddressesPerLinkPerTenMinutes, 10 * 60_000).ok || !rateLimit("mcp-quote:all", MCP.quotesPerMinuteAll, 60_000).ok) {
+          return failure("rate_limited: wait a few minutes");
+        }
+        const view = await openInbox({ serviceId: "", surface: "pay_link", payLinkId }, refundTo);
+        return result({ ...view });
+      } catch (error) {
+        if (error instanceof InboxError) return failure(`${error.code}: ${error.message}`);
         return failureFor(error);
       }
     },

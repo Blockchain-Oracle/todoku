@@ -2,16 +2,28 @@
  * The Todoku bill card: an MCP App (io.modelcontextprotocol/ui) that chat apps draw when `quote` or `order_status`
  * answers. The person who asked can change the bill in place before anyone pays: tap the biller, the amount, the
  * number, the plan or the note, and it opens right there (one at a time), priced live in QIE through `price_bill`.
- * One "Update link" commits the changes (`update_bill`, a fresh link); the QR waits, dimmed, until then. Paying
- * happens on Todoku's pay page (chat apps don't take purchases inside their cards); the card follows the bill to
- * Delivered by calling `order_status`.
+ * One "Update link" commits the changes (`update_bill`, a fresh link); paying waits, dimmed, until then.
  *
- * Built by scripts/build-widget.mjs into card.js (served from Todoku's origin) and a small page.
+ * Paying happens right in the card, three ways, one open at a time:
+ * - Wallet: scan the card's QR with a phone wallet (WalletConnect), and approve the one payment there
+ *   (`bill_pay_tx` prices it for that wallet; QIE is added to the wallet if it's missing).
+ * - Send QIE: the bill's own address on QIE (`bill_address`), as a QR any wallet or exchange can pay.
+ * - Link: Todoku's pay page, as before.
+ * Then the card follows the bill to Delivered by calling `order_status`.
+ *
+ * Built by scripts/build-widget.mjs into bill.js plus the wallet's chunk (served from Todoku's origin) and a small page.
  */
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import QRCode from "qrcode";
 
 import { type BillCard, EDIT_KEY_META, formatCardMoney } from "@/mcp/bill-card";
+
+import type { Connected, WalletConfig } from "./wallet";
+
+/** The wallet's code (WalletConnect) loads only when someone connects, or comes back to a session they have. */
+let walletCode: Promise<typeof import("./wallet")> | null = null;
+const loadWallet = () => (walletCode ??= import("./wallet"));
+const config = (window as unknown as { TODOKU_BILL?: WalletConfig }).TODOKU_BILL ?? null;
 
 type Plan = { planCode: string; name: string; amountNaira: number };
 type Biller = { serviceId: string; name: string; kind: string; country: string; logoUrl: string | null; choosesPlan: boolean; minimumNaira: number | null };
@@ -59,6 +71,27 @@ let lastOpen: Part | null = null;
 let lastDirty = false;
 /** Edit keys this chat received (from quote or update_bill), by pay link. */
 const editKeys = new Map<string, string>();
+
+// ── paying in the card ──
+type Way = "wallet" | "address" | "link";
+type Inbox = { orderId: string; address: string; sendWei: string; receivedWei: string; expiresAt: string; paymentUri: string; status: string; orderStatus: string };
+let way: Way = "wallet";
+let me: Connected | null = null;
+let wcUri = "";
+let wcQr = "";
+let connecting = false;
+let connectError = "";
+/** Where paying from the wallet stands. */
+let paying: "" | "pricing" | "adding" | "approve" | "sent" = "";
+let payError = "";
+let short: { haveQie: number; needQie: number; bridgeUrl: string } | null = null;
+let refund = "";
+let inbox: Inbox | null = null;
+let inboxQr = "";
+let opening = false;
+let addressError = "";
+/** An order this card started (a wallet payment or a bill address): followed by id until it's done. */
+let following: string | null = null;
 
 // ── small helpers ──
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -299,19 +332,105 @@ function dirtyBar(): string {
   return `<div class="dirty${lastDirty ? "" : " enter"}" role="status"><span><i></i>Edited</span><button class="ghost" data-act="reset"${saving ? " disabled" : ""}>Reset</button><button class="primary" data-act="update"${saving ? " disabled" : ""}>${saving ? "Updating…" : "Update link"}</button></div>`;
 }
 
-function payBlock(c: BillCard, dim: boolean): string {
+const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const qieText = (n: number) => `${n < 10 ? n.toFixed(3) : n.toFixed(2)} QIE`;
+const weiToQie = (wei: string) => Number(BigInt(wei || "0")) / 1e18;
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const qrOf = (value: string) => QRCode.toString(value, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#161617", light: "#ffffff" } });
+
+/** Three ways to pay, one open at a time: the wallet, the bill's own address, the pay page. */
+function waysBlock(c: BillCard, dim: boolean): string {
   if (c.stage !== "pay" || !c.payUrl) return "";
-  return `<section class="pay${dim ? " dim" : ""}" aria-disabled="${dim}">
+  const tab = (id: Way, label: string) => `<button role="tab" data-way="${id}" aria-selected="${way === id}">${label}</button>`;
+  const body = dim ? `<p class="hint">Update the link to pay the new bill.</p>` : way === "wallet" ? walletWay(c) : way === "address" ? addressWay() : linkWay(c);
+  return `<section class="ways${dim ? " dim" : ""}" aria-disabled="${dim}">
+      <div class="tabs" role="tablist" aria-label="How to pay">${tab("wallet", "Wallet")}${tab("address", "Send QIE")}${tab("link", "Link")}</div>
+      ${body}
+    </section>`;
+}
+
+function walletWay(c: BillCard): string {
+  if (!config?.reownProjectId || !tools()) {
+    return `<div class="way stack"><p>Wallets can’t connect inside this app. Send QIE to the bill’s own address, or open the link.</p></div>`;
+  }
+  if (me) {
+    const icon = me.icon ? `<img src="${esc(me.icon)}" alt="">` : "";
+    const busy: Record<string, string> = {
+      pricing: "Getting today’s price…",
+      adding: `Approve adding QIE in ${esc(me.name)}`,
+      approve: `Approve the payment in ${esc(me.name)}`,
+      sent: "Sent. Waiting for QIE to confirm it…",
+    };
+    const shortBlock = short
+      ? `<div class="short" role="alert"><span>This wallet has ${qieText(short.haveQie)}. The bill needs up to ${qieText(short.needQie)} (the rest comes back).</span><button class="primary small" data-act="bridge">Bring QIE in</button></div>`
+      : "";
+    return `<div class="way stack">
+        <div class="who-wallet">${icon}<div class="grow"><b>${esc(me.name)}</b><span>${shortAddr(me.address)}</span></div><button class="ghost" data-act="disconnect"${paying ? " disabled" : ""}>Disconnect</button></div>
+        ${shortBlock}
+        ${paying ? `<div class="busy" role="status"><i></i>${busy[paying]}</div>` : `<button class="primary" data-act="pay-wallet">Pay ${money(c.amountNaira)} with QIE</button>`}
+        <p class="form-error" role="alert">${esc(payError)}</p>
+        <p class="hint">One approval in your wallet. The escrow on QIE holds it until the bill arrives, or gives it back.</p>
+      </div>`;
+  }
+  if (connecting) {
+    if (!wcQr) return `<div class="way stack"><div class="busy" role="status"><i></i>Making a code…</div></div>`;
+    return `<div class="way">
+        <div class="qr" role="img" aria-label="QR code to connect your wallet">${wcQr}<span class="qr-mark">${MARK}</span></div>
+        <div class="pay-side">
+          <p>Scan with your phone’s wallet app: MetaMask, Trust, or any WalletConnect wallet. Then approve the connection.</p>
+          <div class="actions"><button class="ghost small" data-act="copy-wc">Copy code</button><button class="ghost small" data-act="cancel-connect">Cancel</button></div>
+        </div>
+      </div>`;
+  }
+  return `<div class="way stack">
+      <p>Scan a code with your phone’s wallet and approve the payment there. If your wallet doesn’t have QIE yet, it asks to add it.</p>
+      <p class="form-error" role="alert">${esc(connectError)}</p>
+      <button class="primary" data-act="connect">Connect wallet</button>
+    </div>`;
+}
+
+function addressWay(): string {
+  if (!tools()) return `<div class="way stack"><p>Open the link to get this bill’s own address.</p></div>`;
+  if (inbox) {
+    const send = weiToQie(inbox.sendWei);
+    const got = weiToQie(inbox.receivedWei);
+    const status =
+      got > 0 && got < send
+        ? `Received ${qieText(got)} of ${qieText(send)}. Send ${qieText(send - got)} more.`
+        : got >= send
+          ? "Received. Paying the bill…"
+          : `Waiting for QIE · the price holds until ${timeOf(inbox.expiresAt)}`;
+    return `<div class="way">
+        <div class="qr" role="img" aria-label="QR code of this bill's address and amount">${inboxQr}<span class="qr-mark">${MARK}</span></div>
+        <div class="pay-side">
+          <div class="sendamt">Send ${qieText(send)}</div>
+          <div class="addr">${esc(inbox.address)}</div>
+          <div class="actions"><button class="ghost small" data-act="copy-address">Copy address</button><button class="ghost small" data-act="copy-amount">Copy amount</button></div>
+          <div class="busy" role="status"><i></i>${esc(status)}</div>
+        </div>
+      </div>
+      <p class="warn">Only QIE, on the QIE network. Anything it can’t use goes back to ${shortAddr(refund)}.</p>`;
+  }
+  return `<div class="way stack">
+      <p>Send QIE to this bill’s own address from any wallet or exchange. If it can’t pay the bill, everything goes back to you.</p>
+      <label class="field"><span>Your QIE address, for anything that comes back</span><input data-refund autocomplete="off" spellcheck="false" placeholder="0x…" value="${esc(refund)}"></label>
+      <p class="form-error" role="alert">${esc(addressError)}</p>
+      <button class="primary" data-act="open-address"${opening ? " disabled" : ""}>${opening ? "Getting its address…" : "Get its address"}</button>
+    </div>`;
+}
+
+function linkWay(c: BillCard): string {
+  return `<div class="way">
       <div class="qr" role="img" aria-label="QR code of the pay link">${qrSvg}<span class="qr-mark">${MARK}</span></div>
       <div class="pay-side">
-        <p>${dim ? "Update the link to pay the new bill." : "Scan with your phone, or open it here. You pay with QIE in your own wallet."}</p>
+        <p>Scan with your phone, or open it here. You pay with QIE on Todoku’s page, in your own wallet.</p>
         <div class="actions">
           <button class="primary" data-act="open">Open to pay</button>
           <button class="ghost" data-act="copy">Copy link</button>
         </div>
-        <div class="link" id="link" hidden>${esc(c.payUrl)}</div>
+        <div class="link" id="link" hidden>${esc(c.payUrl ?? "")}</div>
       </div>
-    </section>`;
+    </div>`;
 }
 
 function cancelBlock(): string {
@@ -345,7 +464,7 @@ function render(): void {
       <div class="status">${c.stage === "delivered" ? TICK : ""}<span class="pill">${c.stage === "delivered" ? "" : "<i></i>"}${esc(c.status)}</span>${
         c.detail ? `<span class="detail">${esc(c.detail)}</span>` : ""
       }${flash ? `<span class="flash">${esc(flash)}</span>` : ""}${cancel}</div>
-      ${confirmingCancel ? cancelBlock() : payBlock(c, dirty)}${receipt}
+      ${confirmingCancel ? cancelBlock() : waysBlock(c, dirty)}${receipt}
     </article>`;
   painted = true;
   lastOpen = editable ? open : null;
@@ -366,7 +485,25 @@ function render(): void {
 }
 
 async function show(next: BillCard): Promise<void> {
+  // A wallet payment whose price ran out before it reached QIE: nothing was taken, so the bill is payable again.
+  if (following && next.orderId === following && next.stage === "expired") {
+    following = null;
+    paying = "";
+    payError = "That price ran out before it reached QIE. Nothing was taken. Try again.";
+    inbox = null;
+    const again = card?.payLinkId ? await call<BillCard>("order_status", { payLinkId: card.payLinkId }) : null;
+    const link = again?.ok ? asCard(again.data) : null;
+    if (link) next = link;
+  }
   const changedLink = !card || card.payLinkId !== next.payLinkId;
+  // A new link (edited) gets fresh ways to pay: an address or a price belongs to the old one.
+  if (changedLink && next.stage === "pay" && card?.stage === "pay") {
+    inbox = null;
+    inboxQr = "";
+    short = null;
+    payError = "";
+    paying = "";
+  }
   card = next;
   if (changedLink || !draft) {
     draft = freshDraft(next);
@@ -406,7 +543,16 @@ function schedule(): void {
 }
 async function poll(): Promise<void> {
   if (!card) return;
-  const args = card.payLinkId ? { payLinkId: card.payLinkId } : card.orderId ? { orderId: card.orderId } : null;
+  // The bill's own address: how much has arrived, until it pays (then the order is followed like any payment).
+  if (inbox && !following && card.stage === "pay") {
+    const r = await call<Inbox>("bill_address", { orderId: inbox.orderId });
+    if (r.ok) {
+      inbox = r.data;
+      if (!["awaiting", "partial"].includes(inbox.status)) following = inbox.orderId;
+      render();
+    }
+  }
+  const args = following ? { orderId: following } : card.payLinkId ? { payLinkId: card.payLinkId } : card.orderId ? { orderId: card.orderId } : null;
   if (!args) return;
   const r = await call<BillCard>("order_status", args);
   // While someone is editing, a check only matters if the bill moved on (someone paid).
@@ -522,6 +668,131 @@ async function cancelLink(): Promise<void> {
   tellModel(`The person cancelled the pay link in the Todoku card (${next.service.name}, ${next.recipient}, ${money(next.amountNaira)}). Nobody can pay it now; nothing is owed.`);
 }
 
+// ── paying in the card ──
+function walletGone(): void {
+  me = null;
+  paying = "";
+  render();
+}
+
+async function connectWallet(): Promise<void> {
+  if (!config || connecting) return;
+  connecting = true;
+  connectError = "";
+  wcUri = "";
+  wcQr = "";
+  render();
+  try {
+    const wallet = await loadWallet();
+    me = await wallet.connect(
+      config,
+      async (uri) => {
+        wcUri = uri;
+        wcQr = await qrOf(uri);
+        if (connecting) render();
+      },
+      walletGone,
+    );
+    connecting = false;
+    wcUri = "";
+    wcQr = "";
+    refund ||= me.address;
+    render();
+    tellModel(`The person connected the wallet ${me.address} in the Todoku card.`);
+  } catch (error) {
+    if (!connecting) return;
+    connecting = false;
+    wcUri = "";
+    wcQr = "";
+    const why = (await loadWallet()).walletError(error);
+    connectError = why.startsWith("You declined") ? "You declined the connection in your wallet." : "Your wallet didn’t connect. Try a new code.";
+    render();
+  }
+}
+
+type PayTx = { notEnough?: boolean; haveQie?: number; needQie?: number; bridgeUrl?: string; orderId?: string; tx?: { to: string; data: string; value: string } };
+
+/** QIE ready in the wallet, then a fresh price for exactly this wallet, then the one approval. */
+async function payFromWallet(): Promise<void> {
+  if (!card?.payLinkId || !me || !config || paying) return;
+  const payLinkId = card.payLinkId;
+  const from = me.address;
+  payError = "";
+  short = null;
+  const wallet = await loadWallet();
+  try {
+    paying = "pricing";
+    render();
+    await wallet.prepare(config, () => {
+      paying = "adding";
+      render();
+    });
+    paying = "pricing";
+    render();
+    const r = await call<PayTx>("bill_pay_tx", { payLinkId, payer: from });
+    if (!r.ok) throw new Error(r.error);
+    if (r.data.notEnough) {
+      paying = "";
+      short = { haveQie: r.data.haveQie ?? 0, needQie: r.data.needQie ?? 0, bridgeUrl: r.data.bridgeUrl ?? "" };
+      render();
+      return;
+    }
+    const { orderId, tx } = r.data;
+    if (!orderId || !tx) throw new Error("Todoku couldn’t price it. Try again.");
+    paying = "approve";
+    render();
+    const hash = await wallet.sendTransaction(config, from, tx);
+    paying = "sent";
+    following = orderId;
+    fastSince = Date.now();
+    render();
+    tellModel(`The person paid this bill from their wallet ${from} in the Todoku card (transaction ${hash} on QIE). It's followed with order_status { orderId: "${orderId}" }.`);
+    const reported = await call<BillCard>("bill_paid", { orderId, txHash: hash });
+    const next = reported.ok ? asCard(reported.data) : null;
+    if (next) await show(next);
+    schedule();
+  } catch (error) {
+    paying = "";
+    payError = error instanceof Error && !("code" in error) ? error.message : wallet.walletError(error);
+    render();
+  }
+}
+
+async function openAddress(): Promise<void> {
+  if (!card?.payLinkId || opening) return;
+  const to = refund.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(to)) {
+    addressError = "Enter a QIE wallet address (0x…) for anything that comes back.";
+    return render();
+  }
+  opening = true;
+  addressError = "";
+  render();
+  const r = await call<Inbox>("bill_address", { payLinkId: card.payLinkId, refundTo: to });
+  opening = false;
+  if (!r.ok) {
+    addressError = r.error;
+    return render();
+  }
+  inbox = r.data;
+  inboxQr = await qrOf(inbox.paymentUri);
+  fastSince = Date.now();
+  render();
+  schedule();
+  tellModel(`The person opened this bill's own QIE address in the Todoku card: send ${qieText(weiToQie(inbox.sendWei))} to ${inbox.address} on QIE (anything it can't use goes back to ${to}).`);
+}
+
+async function copyText(text: string, button: HTMLElement, label: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = label), 1600);
+  } catch {
+    button.textContent = "Couldn’t copy";
+    setTimeout(() => (button.textContent = label), 1600);
+  }
+}
+
 // ── events ──
 root.addEventListener("click", async (event) => {
   const target = event.target as HTMLElement;
@@ -543,8 +814,34 @@ root.addEventListener("click", async (event) => {
     render();
     return schedulePrice(0);
   }
+  const nextWay = target.closest<HTMLElement>("[data-way]")?.dataset.way as Way | undefined;
+  if (nextWay) {
+    way = nextWay;
+    if (way === "address" && me && !refund) refund = me.address;
+    return render();
+  }
   const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
   if (!act) return;
+  const button = target.closest<HTMLElement>("button");
+  if (act === "connect") return void connectWallet();
+  if (act === "cancel-connect") {
+    connecting = false;
+    wcQr = "";
+    return render();
+  }
+  if (act === "copy-wc" && wcUri && button) return void copyText(wcUri, button, "Copy code");
+  if (act === "disconnect") {
+    await (await loadWallet()).disconnect();
+    return walletGone();
+  }
+  if (act === "pay-wallet") return void payFromWallet();
+  if (act === "bridge" && short?.bridgeUrl) {
+    await app.openLink({ url: short.bridgeUrl }).catch(() => {});
+    return;
+  }
+  if (act === "open-address") return void openAddress();
+  if (act === "copy-address" && inbox && button) return void copyText(inbox.address, button, "Copy address");
+  if (act === "copy-amount" && inbox && button) return void copyText(String(weiToQie(inbox.sendWei)), button, "Copy amount");
   if (act === "open" && card.payUrl) {
     fastSince = Date.now();
     schedule();
@@ -607,9 +904,17 @@ root.addEventListener("input", (event) => {
     draft.note = input.value;
     render();
   }
+  if (input.dataset.refund !== undefined) {
+    refund = input.value.trim();
+    addressError = "";
+  }
 });
 
 root.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.target as HTMLElement).dataset?.refund !== undefined) {
+    event.preventDefault();
+    return void openAddress();
+  }
   if (event.key === "Enter" && (event.target as HTMLElement).tagName === "INPUT" && isDirty()) {
     event.preventDefault();
     void update();
@@ -669,4 +974,16 @@ if (context) app.onhostcontextchanged?.(context);
 if (card) {
   render();
   if (canEdit(card) && !preview) schedulePrice(0);
+}
+// A wallet this chat app's sandbox already connected (here or in the Todoku Bridge card) comes back without a new code.
+try {
+  if (config?.reownProjectId && Object.keys(localStorage).some((k) => k.startsWith("wc@2"))) {
+    me = await (await loadWallet()).restore(config, walletGone);
+    if (me) {
+      refund ||= me.address;
+      if (card) render();
+    }
+  }
+} catch {
+  // No storage in this chat app: connect fresh each time.
 }

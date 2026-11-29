@@ -447,6 +447,12 @@ export const MCP = {
    */
   editsPerLinkPerMinute: 20,
   pricesPerLinkPerMinute: 90,
+  /** The card's "Pay from your wallet": prices for one pay link per minute (each holds the payer's cap a minute). */
+  cardPaysPerLinkPerMinute: 6,
+  /** The card's "Send QIE to its address": fresh addresses for one pay link in ten minutes. */
+  cardAddressesPerLinkPerTenMinutes: 4,
+  /** The card's "I've paid" reports per order per minute (a hash is only read from the chain, never trusted). */
+  cardReportsPerOrderPerMinute: 10,
   verifiesPerLinkPerMinute: 12,
 } as const;
 
