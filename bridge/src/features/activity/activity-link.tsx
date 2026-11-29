@@ -1,5 +1,6 @@
 "use client";
 
+import { History } from "lucide-react";
 import { lazy, Suspense } from "react";
 
 import { WithWallet } from "@/features/wallets/with-wallet";
@@ -8,8 +9,9 @@ const ActivityLinkInner = lazy(() => import("./activity-link-inner"));
 
 function Plain() {
   return (
-    <a href="/activity" className="hit-44 inline-flex items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
-      Activity
+    <a href="/activity" aria-label="Activity" className="hit-44 inline-flex items-center rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground sm:px-3">
+      <History aria-hidden className="size-[18px] sm:hidden" />
+      <span className="max-sm:hidden">Activity</span>
     </a>
   );
 }

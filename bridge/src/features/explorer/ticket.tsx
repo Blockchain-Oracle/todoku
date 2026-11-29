@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { TokenLogo } from "@/components/ui/token-logo";
+import { LogoImage, TokenLogo } from "@/components/ui/token-logo";
 import { findChain } from "@/engine/chains";
 import { cn } from "@/lib/utils";
 
@@ -40,9 +40,12 @@ function End({ side, label, align = "left", big }: { side: RowSide; label: strin
       <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
         {label} · {findChain(side.chainId)?.name}
       </span>
-      <span className={cn("font-display font-bold leading-none tracking-[-0.04em]", big ? "text-[2.75rem] sm:text-[3.5rem]" : "text-[2rem] sm:text-[2.4rem]")}>{chainCode(side.chainId)}</span>
+      <span className={cn("flex items-center gap-2.5", align === "right" && "flex-row-reverse")}>
+        <LogoImage src={findChain(side.chainId)?.logo} symbol={findChain(side.chainId)?.name ?? "?"} size={big ? 44 : 34} className="shrink-0 rounded-full" />
+        <span className={cn("font-display font-bold leading-none tracking-[-0.04em]", big ? "text-[2.75rem] sm:text-[3.5rem]" : "text-[2rem] sm:text-[2.4rem]")}>{chainCode(side.chainId)}</span>
+      </span>
       <span className={cn("flex min-w-0 items-center gap-1.5 text-sm", align === "right" && "flex-row-reverse")}>
-        <TokenLogo logo={side.logo} symbol={side.symbol} size={18} wrapped={side.wrapped} />
+        <TokenLogo logo={side.logo} symbol={side.symbol} size={22} wrapped={side.wrapped} />
         <span className="truncate font-mono tabular-nums">
           {side.amount ? `${side.estimate ? "≈ " : ""}${side.amount}` : "—"} {side.symbol}
         </span>

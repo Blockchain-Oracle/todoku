@@ -3,7 +3,7 @@ import "server-only";
 import { formatUnits } from "viem";
 
 import { QIE_CHAIN_ID } from "@/config/qie";
-import { findChain } from "@/engine/chains";
+import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
 import { type RowStatus, STATUSES, transferRow, type TransferRowView } from "@/features/explorer/row";
 import type { ServerTransfer } from "@/features/flow/api";
 import { listRecent, publicTransfer, type TransferRow } from "@/server/transfers/store";
@@ -87,25 +87,32 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
+/**
+ * The explorer's totals. Money counts as moved only once it was delivered: a transfer still on its way (or waiting for
+ * its sender) hasn't moved anything yet. Each chain the bridge serves gets its count each way, used or not.
+ */
 export function ledgerTotals(entries: Entry[]) {
-  const otherChains = new Map<number, number>();
-  const qieTokens = new Map<string, { n: number; logo?: string; wrapped?: boolean }>();
+  const delivered = entries.filter((e) => e.status === "done");
+  const ended = entries.filter((e) => e.status !== "pending").length;
+  const chains = new Map<number, { into: number; out: number }>(EVM_SOURCE_CHAINS.map((c) => [c.id, { into: 0, out: 0 }]));
   for (const e of entries) {
-    const other = e.direction === "in" ? e.from : e.to;
-    const qie = e.direction === "in" ? e.to : e.from;
-    if (other.chainId !== QIE_CHAIN_ID) otherChains.set(other.chainId, (otherChains.get(other.chainId) ?? 0) + 1);
-    const seen = qieTokens.get(qie.symbol);
-    qieTokens.set(qie.symbol, { n: (seen?.n ?? 0) + 1, logo: qie.logo, wrapped: qie.wrapped });
+    const other = e.direction === "in" ? e.from.chainId : e.to.chainId;
+    if (other === QIE_CHAIN_ID) continue;
+    const seen = chains.get(other) ?? { into: 0, out: 0 };
+    if (e.direction === "in") seen.into += 1;
+    else seen.out += 1;
+    chains.set(other, seen);
   }
   return {
     transfers: entries.length,
+    delivered: delivered.length,
+    deliveredPct: ended ? Math.round((delivered.length / ended) * 100) : null,
     into: entries.filter((e) => e.direction === "in").length,
     out: entries.filter((e) => e.direction === "out").length,
-    moved: entries.reduce((sum, e) => sum + (e.usd ?? 0), 0),
-    qieDelivered: entries.reduce((sum, e) => sum + e.qieOut, 0),
+    moved: delivered.reduce((sum, e) => sum + (e.usd ?? 0), 0),
+    qieDelivered: delivered.reduce((sum, e) => sum + e.qieOut, 0),
     releaseMedian: median(entries.map((e) => e.releaseSeconds).filter((s): s is number => s !== null)),
-    otherChains: [...otherChains].map(([chainId, n]) => ({ chainId, n })).sort((a, b) => b.n - a.n),
-    qieTokens: [...qieTokens].map(([symbol, v]) => ({ symbol, ...v })).sort((a, b) => b.n - a.n),
+    chains: [...chains].map(([chainId, n]) => ({ chainId, ...n })),
   };
 }
 

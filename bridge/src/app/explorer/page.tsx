@@ -5,9 +5,11 @@ import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FlowStage } from "@/features/explorer/flow-stage";
 import { ExplorerList } from "@/features/explorer/list";
+import { ExplorerStats } from "@/features/explorer/stats";
 import { ExplorerToolbar } from "@/features/explorer/toolbar";
-import { formatAmount, formatUsd } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { getLedger, ledgerTotals, queryLedger, STATUSES } from "@/server/explorer";
 
 export const metadata: Metadata = {
@@ -17,11 +19,6 @@ export const metadata: Metadata = {
 
 type Search = Record<string, string | string[] | undefined>;
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-
-function seconds(s: number | null): string {
-  if (s === null) return "—";
-  return s < 120 ? `${s} s` : `${Math.round(s / 60)} min`;
-}
 
 /** Everyone's transfers, not one wallet's (that is Activity): read from the server's records, never from a browser. */
 async function Ledger({ searchParams }: { searchParams: Promise<Search> }) {
@@ -36,23 +33,10 @@ async function Ledger({ searchParams }: { searchParams: Promise<Search> }) {
     page: Number(one(asked.page)) || 1,
   });
   const totals = ledgerTotals(ledger.entries);
-  const stats = [
-    { term: "Transfers", value: String(totals.transfers) },
-    { term: "Moved", value: totals.moved ? formatUsd(totals.moved) : "$0" },
-    { term: "QIE landed", value: totals.qieDelivered ? formatAmount(totals.qieDelivered) : "0" },
-    { term: "Release time", value: seconds(totals.releaseMedian), hint: "Median, from the release signature to QIE landing" },
-  ];
-
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.term} title={stat.hint} className="rounded-3xl bg-card p-4 ring-1 ring-border sm:p-5">
-            <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{stat.term}</dt>
-            <dd className="mt-1.5 truncate font-display text-[1.75rem] font-semibold tabular-nums tracking-[-0.03em] sm:mt-2 sm:text-[2.4rem]">{stat.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <ExplorerStats totals={{ transfers: totals.transfers, delivered: totals.delivered, moved: totals.moved, qieDelivered: totals.qieDelivered, releaseMedian: totals.releaseMedian }} />
+      <FlowStage chains={totals.chains} landed={`${formatAmount(totals.qieDelivered)} landed`} />
       {ledger.entries.length ? (
         <>
           <ExplorerToolbar chains={result.chains} statuses={result.statuses} counts={result.counts} />
@@ -78,8 +62,8 @@ function LedgerSkeleton() {
           <Skeleton key={i} className="h-[6.75rem] rounded-3xl" />
         ))}
       </div>
+      <Skeleton className="h-[24rem] rounded-[2rem]" />
       <Skeleton className="h-12 rounded-2xl" />
-      <Skeleton className="h-64 rounded-3xl" />
     </div>
   );
 }

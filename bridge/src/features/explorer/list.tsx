@@ -25,10 +25,10 @@ function when(at: number, now: number) {
 /** One side: the token with its chain badged on, the amount, the chain under it. */
 function Side({ side }: { side: RowSide }) {
   return (
-    <span className="flex min-w-0 items-center gap-2.5">
-      <TokenLogo logo={side.logo} symbol={side.symbol} chain={findChain(side.chainId)} size={32} wrapped={side.wrapped} />
+    <span className="flex min-w-0 items-center gap-2">
+      <TokenLogo logo={side.logo} symbol={side.symbol} chain={findChain(side.chainId)} size={30} wrapped={side.wrapped} />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium tabular-nums leading-tight">
+        <span className="truncate text-[0.9375rem] font-medium tabular-nums leading-tight sm:text-base">
           {side.amount ? `${side.estimate ? "≈ " : ""}${side.amount}` : "—"} {side.symbol}
         </span>
         <span className="truncate text-xs text-muted-foreground">{findChain(side.chainId)?.name}</span>
@@ -49,22 +49,22 @@ export function TransferRows({ rows, className }: { rows: TransferRowView[]; cla
           <li key={row.id}>
             <Link
               href={`/t/${row.id}`}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 transition-colors hover:bg-secondary/50 sm:px-5 @2xl:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)_8.5rem_4.5rem] @5xl:grid-cols-[minmax(0,15rem)_1.5rem_minmax(0,15rem)_minmax(0,1fr)_8.5rem_4.5rem]"
+              className="grid grid-cols-1 items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-secondary/50 sm:px-5 @2xl:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)_8.5rem_4.5rem] @5xl:grid-cols-[minmax(0,15rem)_1.5rem_minmax(0,15rem)_minmax(0,1fr)_8.5rem_4.5rem]"
             >
-              <span className="flex min-w-0 items-center gap-3 @2xl:contents">
+              <span className="flex min-w-0 items-center gap-2 @2xl:contents">
                 <Side side={row.from} />
-                <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                 <Side side={row.to} />
                 <span className="hidden truncate font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground @5xl:block">{row.route}</span>
               </span>
-              <span className="flex flex-col items-end gap-0.5 @2xl:contents">
+              <span className="flex items-center justify-between gap-3 pl-[2.375rem] @2xl:contents">
                 <span className="flex items-center gap-1.5 text-sm font-medium @2xl:justify-start">
                   <span aria-hidden className={cn("size-2 rounded-full", status.dot, row.status === "pending" && "animate-pulse")} />
                   {status.label}
                 </span>
-                <span className="flex flex-col items-end font-mono text-xs tabular-nums text-muted-foreground">
+                <span className="flex items-baseline gap-1.5 font-mono text-xs tabular-nums text-muted-foreground @2xl:flex-col @2xl:items-end @2xl:gap-0">
                   <span>{at.time}</span>
-                  <span className="hidden @2xl:inline">{at.day}</span>
+                  <span>{at.day}</span>
                 </span>
               </span>
             </Link>

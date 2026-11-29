@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { clientEnv } from "@/config/env";
 
+import { ThemeToggle } from "./theme-toggle";
+
 /** GitHub's mark (lucide 1.x has no brand icons). */
 function GitHubMark({ className }: { className?: string }) {
   return (
@@ -21,6 +23,9 @@ export function SiteFooter() {
       <div className="wrap flex flex-col gap-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>Lands through QIE&apos;s own bridge. Todoku never holds your money and takes no fee.</p>
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <span className="sm:hidden">
+            <ThemeToggle />
+          </span>
           <Link className="hover:text-foreground" href="/explorer">
             Explorer
           </Link>

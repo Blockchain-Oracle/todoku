@@ -11,7 +11,9 @@ import { useConnection } from "wagmi";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TransferRows } from "@/features/explorer/list";
-import { transferRow } from "@/features/explorer/row";
+import { LogoImage } from "@/components/ui/token-logo";
+import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
+import { chainCode, transferRow } from "@/features/explorer/row";
 import { Ticket } from "@/features/explorer/ticket";
 import { isOpen, type ServerTransfer } from "@/features/flow/api";
 import { canContinue } from "@/features/track/transfer-steps";
@@ -59,14 +61,20 @@ function Lookup() {
 }
 
 /** Every chain the bridge brings QIE from, one after another. */
-const FROM_CODES = ["BASE", "ETH", "BSC", "ARB", "OP", "POL", "AVAX"];
+const FROM_CHAINS = EVM_SOURCE_CHAINS.map((c) => c.id);
 function CyclingCode() {
   const [i, setI] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setI((n) => (n + 1) % FROM_CODES.length), 2_000);
+    const id = setInterval(() => setI((n) => (n + 1) % FROM_CHAINS.length), 2_000);
     return () => clearInterval(id);
   }, []);
-  return <span className="font-display text-[2rem] font-bold leading-none tracking-[-0.04em] text-muted-foreground sm:text-[2.4rem]">{FROM_CODES[i]}</span>;
+  const chain = findChain(FROM_CHAINS[i]);
+  return (
+    <span className="flex items-center gap-2.5">
+      <LogoImage key={chain?.id} src={chain?.logo} symbol={chain?.name ?? "?"} size={34} className="shrink-0 rounded-full" />
+      <span className="font-display text-[2rem] font-bold leading-none tracking-[-0.04em] sm:text-[2.4rem]">{chainCode(FROM_CHAINS[i])}</span>
+    </span>
+  );
 }
 
 /** The last few transfers anyone made (the explorer's rows), so the page shows the bridge working. */
@@ -116,7 +124,10 @@ function NotConnected({ onConnect }: { onConnect: () => void }) {
               </div>
               <div className="flex flex-col items-end gap-1 text-right">
                 <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">To · QIE</span>
-                <span className="font-display text-[2rem] font-bold leading-none tracking-[-0.04em] sm:text-[2.4rem]">QIE</span>
+                <span className="flex items-center gap-2.5">
+                  <span className="font-display text-[2rem] font-bold leading-none tracking-[-0.04em] sm:text-[2.4rem]">QIE</span>
+                  <LogoImage src="/tokens/qie.webp" symbol="QIE" size={34} className="shrink-0 rounded-full" />
+                </span>
               </div>
             </div>
             <p className="text-[0.9375rem] text-muted-foreground">Connect the wallet you bridged with. Each transfer shows up here as a ticket you can pick up again.</p>
