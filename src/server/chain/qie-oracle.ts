@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getAddress } from "viem";
 
 import { QIE_CONTRACTS } from "@/config/chain";
