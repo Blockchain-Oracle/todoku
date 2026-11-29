@@ -1,9 +1,10 @@
 /**
  * The Todoku Bridge card, drawn in the chat by apps that show MCP Apps (bridge_quote and bridge_status open it).
+ * It is the bridge's own card: React with the bridge's components, theme and fonts (see "views" below and card.css).
  * The person changes the tokens or the amount, picks a route, connects their own wallet by QR and signs each step;
- * the card follows the transfer until the QIE lands. Every read and record goes through the bridge's own tools
- * (callServerTool), so the card holds no key and reads no chain itself. Sources whose wallets can't connect inside a
- * chat (Solana, Tron, TON) and multi-leg routes finish on Todoku Bridge's own page, opened with the amount filled in.
+ * Solana and Tron send by scanning a deposit address, TON by TON Connect; the card follows the transfer until the QIE
+ * lands. Every read and record goes through the bridge's own tools (callServerTool), so the card holds no key and reads
+ * no chain itself. Multi-leg routes and sends to someone else finish on Todoku Bridge's page, opened as priced.
  */
 import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import NumberFlow from "@number-flow/react";
