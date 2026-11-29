@@ -18,6 +18,11 @@ export interface LocalTransfer {
   fromLogo?: string;
   lane: "bsc" | "eth";
   quotedQie: string;
+  minQie: string;
+  fromToken: string;
+  fromUsd: number | null;
+  router: "relay" | "lifi";
+  requestId: string | null;
   /** Which of the router's source steps are done (by id). */
   doneSteps: string[];
   sourceTx?: string;

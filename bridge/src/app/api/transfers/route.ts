@@ -3,6 +3,7 @@ import { getAddress, isAddress, isHash } from "viem";
 import { z } from "zod";
 
 import { verifySourceTx } from "@/server/transfers/chain-reads";
+import { relayStatus } from "@/server/transfers/relay-status";
 import { getTransfer, insertTransfer, listForAddress, listRecent, publicTransfer } from "@/server/transfers/store";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
@@ -29,7 +30,15 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Bad transfer" }, { status: 400 });
   const b = parsed.data;
   const user = getAddress(b.user);
-  if (!(await verifySourceTx(b.from.chainId, b.sourceTx as `0x${string}`, user))) return Response.json({ error: "That transaction isn't yours or isn't on chain yet" }, { status: 422 });
+  // A wallet may replace the deposit (speed up, resubmit), so the hash it reported never lands. Relay's record of the
+  // request names the deposit that did: accept that one when it is the user's.
+  let sourceTx: string = b.sourceTx;
+  if (!(await verifySourceTx(b.from.chainId, sourceTx as `0x${string}`, user))) {
+    const status = b.requestId ? await relayStatus(b.requestId).catch(() => null) : null;
+    const seen = status?.inTx;
+    if (!seen || !(await verifySourceTx(b.from.chainId, seen as `0x${string}`, user))) return Response.json({ error: "That transaction isn't yours or isn't on chain yet" }, { status: 422 });
+    sourceTx = seen;
+  }
   await insertTransfer({
     id: b.id,
     userAddress: user.toLowerCase(),
@@ -44,7 +53,7 @@ export async function POST(request: Request): Promise<Response> {
     requestId: b.requestId,
     quotedQie: b.quotedQie,
     minQie: b.minQie,
-    sourceTx: b.sourceTx,
+    sourceTx,
   });
   const row = await getTransfer(b.id);
   return Response.json(row ? publicTransfer(row) : null, { status: 201 });

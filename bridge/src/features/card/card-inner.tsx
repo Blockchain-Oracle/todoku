@@ -3,7 +3,7 @@
 import NumberFlow from "@number-flow/react";
 import { useAppKit } from "@reown/appkit/react";
 import { ChevronDown } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
 import { useConnection } from "wagmi";
 
@@ -15,6 +15,7 @@ import { QIE_CHAIN_ID } from "@/config/qie";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
 import { isNative, QIE_FAMILY, type Token, tokenKey } from "@/engine/tokens";
 import { useEvmHoldings } from "@/features/balances/use-holdings";
+import { listLocal, type LocalTransfer } from "@/features/flow/local-store";
 import { ReviewSheet } from "@/features/flow/review-sheet";
 import { TokenPicker } from "@/features/picker/token-picker";
 import { RouteList, RouteSummary } from "@/features/routes/route-row";
@@ -53,6 +54,21 @@ export default function CardInner() {
   const [showRoutes, setShowRoutes] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [unfinished, setUnfinished] = useState<LocalTransfer | null>(null);
+  const [resuming, setResuming] = useState<LocalTransfer | null>(null);
+
+  // A transfer this browser started and didn't finish (a reload, a closed modal): offer to continue it (H5).
+  useEffect(() => {
+    if (!address) return;
+    let live = true;
+    void listLocal().then((all) => {
+      const open = all.find((t) => t.user.toLowerCase() === address.toLowerCase() && t.sourceTx && !["done", "refunded"].includes(t.state));
+      if (live) setUnfinished(open ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [address, reviewing, resuming]);
 
   const holding = useMemo(() => (from ? holdings.find((h) => tokenKey(h.token) === tokenKey(from)) : undefined), [from, holdings]);
   const raw = from ? parseAmount(amount, from.decimals) : null;
@@ -94,6 +110,19 @@ export default function CardInner() {
 
   return (
     <div className="w-full max-w-[30rem] rounded-[28px] border border-border bg-card p-2 shadow-[0_1px_0_rgba(0,0,0,0.02)]">
+      {unfinished && !resuming ? (
+        <button
+          type="button"
+          onClick={() => setResuming(unfinished)}
+          className="mb-1.5 flex w-full items-center gap-3 rounded-[22px] bg-butter px-4 py-3 text-left text-sm text-foreground"
+        >
+          <span aria-hidden className="size-2 animate-pulse rounded-full bg-live" />
+          <span className="flex-1">
+            1 transfer in progress · {formatAmount(Number(formatUnits(BigInt(unfinished.fromAmount), unfinished.fromDecimals)))} {unfinished.fromSymbol}
+          </span>
+          <span className="font-semibold">Continue</span>
+        </button>
+      ) : null}
       <section className="rounded-[22px] bg-secondary/60 p-4" aria-label="You send">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>You send</span>
@@ -162,6 +191,18 @@ export default function CardInner() {
         {button.label}
       </Button>
       {loading ? <p className="px-2 pt-2 text-center font-mono text-xs text-muted-foreground">Reading your balances…</p> : null}
+      {resuming ? (
+        <ReviewSheet
+          open
+          onOpenChange={(next) => {
+            if (!next) setResuming(null);
+          }}
+          amountText=""
+          rawAmount={0n}
+          requote={async () => undefined}
+          resumeLocal={resuming}
+        />
+      ) : null}
       {route && from && raw ? (
         <ReviewSheet
           open={reviewing}

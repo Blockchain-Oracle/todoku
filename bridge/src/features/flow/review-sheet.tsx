@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { useConnection } from "wagmi";
 
@@ -18,6 +18,7 @@ import { useQieName } from "@/features/wallets/use-qie-name";
 import { celebrate, unlockSound } from "@/lib/feedback";
 import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 
+import type { LocalTransfer } from "./local-store";
 import { StepList } from "./step-list";
 import { useRunner } from "./use-runner";
 
@@ -61,14 +62,17 @@ export function ReviewSheet({
   amountText,
   rawAmount,
   requote,
+  resumeLocal,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  route: Route;
-  from: Token;
+  route?: Route;
+  from?: Token;
   amountText: string;
   rawAmount: bigint;
   requote: () => Promise<Route | undefined>;
+  /** Continue a saved transfer instead of reviewing a new one. */
+  resumeLocal?: LocalTransfer;
 }) {
   const { address, connector } = useConnection();
   const name = useQieName(address);
@@ -77,8 +81,17 @@ export function ReviewSheet({
   const [pending, setPending] = useState<Route | null>(null);
   const [starting, setStarting] = useState(false);
   const qie = (r: Route) => formatAmount(Number(formatUnits(r.qieOut, 18)));
-  const feesUsd = route.costs.reduce((s, c) => s + c.usd, 0);
+  const feesUsd = route ? route.costs.reduce((s, c) => s + c.usd, 0) : 0;
   const busy = runner.phase === "running";
+
+  const resumed = useRef<string | null>(null);
+  useEffect(() => {
+    if (open && resumeLocal && resumed.current !== resumeLocal.id) {
+      resumed.current = resumeLocal.id;
+      unlockSound();
+      runner.resume(resumeLocal);
+    }
+  }, [open, resumeLocal, runner]);
 
   useEffect(() => {
     if (runner.phase === "done") celebrate("success");
@@ -86,12 +99,14 @@ export function ReviewSheet({
   }, [runner.phase]);
 
   async function startWith(r: Route) {
+    if (!from) return;
     unlockSound();
     setPending(null);
     runner.start(r, from, amountText, rawAmount);
   }
 
   async function onStart() {
+    if (!route) return;
     setStarting(true);
     try {
       const fresh = await requote();
@@ -113,7 +128,9 @@ export function ReviewSheet({
 
   return (
     <ResponsiveSheet open={open} onOpenChange={close} title={title}>
-      {runner.phase === "review" ? (
+      {runner.phase === "review" && resumeLocal ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">Picking up where you left off…</p>
+      ) : runner.phase === "review" && route && from ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 rounded-[22px] bg-secondary/60 p-4">
             <Amount label="You send" value={amountText} symbol={from.symbol} logo={from.logo} chainId={from.chainId} />

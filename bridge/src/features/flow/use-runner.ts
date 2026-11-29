@@ -1,13 +1,13 @@
 "use client";
 
-import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 import { useCallback, useRef, useState } from "react";
-import { BaseError, erc20Abi, formatUnits, UserRejectedRequestError } from "viem";
+import { BaseError, erc20Abi, formatUnits, type Hash, UserRejectedRequestError } from "viem";
 import { useConnection } from "wagmi";
+import { sendTransaction, switchChain, writeContract } from "wagmi/actions";
 
 import { COPY } from "@/config/copy";
 import { chainById, findChain } from "@/engine/chains";
-import { qieBridgeV1Abi } from "@/engine/lanes";
+import { BSC_LANE, ETH_LANE, qieBridgeV1Abi } from "@/engine/lanes";
 import { LANE_INFO, type Route } from "@/engine/route";
 import type { Token } from "@/engine/tokens";
 import { readClient } from "@/features/balances/clients";
@@ -20,7 +20,8 @@ import { type LocalTransfer, newTransferId, saveLocal } from "./local-store";
 /**
  * The step runner (fidelity flows §3.1): source signatures → Relay's fill → fee cover if needed → the user's burn →
  * QIE's release. Saved after every step. A decline or a revert stops at that step with its reason; "Try again"
- * resumes there. Nothing here holds funds: every leg pays the user's own address.
+ * resumes there and never re-sends a step that already has a transaction. Nothing here holds funds: every leg pays
+ * the user's own address.
  */
 
 export type StepState = "preview" | "active" | "progress" | "done" | "failed" | "skipped";
@@ -41,7 +42,10 @@ export type Phase = "review" | "running" | "done" | "refunded" | "failed";
 
 const POLL_MS = 3_000;
 const COVER_TIMEOUT_MS = 120_000;
-const BURN_ABI = [...qieBridgeV1Abi];
+const LANE_ADDR = {
+  bsc: { bridge: BSC_LANE.bscBridge, wqie: BSC_LANE.bscWqie },
+  eth: { bridge: ETH_LANE.vault, wqie: ETH_LANE.ethWqie },
+} as const;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -54,23 +58,57 @@ function reason(error: unknown): string {
   return error instanceof Error ? error.message.split("\n")[0] : String(error);
 }
 
-function stepLabel(id: string, from: Token, amount: string): string {
-  const chain = findChain(from.chainId)?.name ?? "";
-  if (id.startsWith("approve")) return `Allow ${from.symbol} on ${chain}`;
-  if (id.startsWith("deposit")) return `Send ${amount} ${from.symbol} on ${chain}`;
+function stepLabel(id: string, symbol: string, chainId: number, amount: string): string {
+  const chain = findChain(chainId)?.name ?? "";
+  if (id.startsWith("approve")) return `Allow ${symbol} on ${chain}`;
+  if (id.startsWith("deposit")) return `Send ${amount} ${symbol} on ${chain}`;
   return `Sign on ${chain}`;
+}
+
+function laterSteps(lane: "bsc" | "eth", fillEta: number): StepView[] {
+  const info = LANE_INFO[lane];
+  return [
+    { id: "fill", label: `Relay delivers WQIE on ${info.name}`, chainId: info.chainId, who: "wait", state: "preview", etaSeconds: fillEta },
+    { id: "cover", label: `Network fee on ${info.name}`, chainId: info.chainId, who: "wait", state: "preview" },
+    { id: "burn", label: `Burn WQIE on ${info.name} for QIE`, chainId: info.chainId, who: "you", state: "preview" },
+    { id: "release", label: "QIE's bridge pays QIE on QIE", chainId: 1990, who: "wait", state: "preview", etaSeconds: info.medianSeconds },
+  ];
 }
 
 export function initialSteps(route: Route, from: Token, amount: string): StepView[] {
   const lane = LANE_INFO[route.lane];
   return [
-    ...route.steps.map((s) => ({ id: s.id, label: stepLabel(s.id, from, amount), chainId: s.chainId, who: "you" as const, state: "preview" as StepState })),
-    { id: "fill", label: `Relay delivers WQIE on ${lane.name}`, chainId: lane.chainId, who: "wait", state: "preview", etaSeconds: Math.max(5, route.etaSeconds - lane.medianSeconds) },
-    { id: "cover", label: `Network fee on ${lane.name}`, chainId: lane.chainId, who: "wait", state: "preview" },
-    { id: "burn", label: `Burn WQIE on ${lane.name} for QIE`, chainId: lane.chainId, who: "you", state: "preview" },
-    { id: "release", label: "QIE's bridge pays QIE on QIE", chainId: 1990, who: "wait", state: "preview", etaSeconds: lane.medianSeconds },
+    ...route.steps.map((s) => ({ id: s.id, label: stepLabel(s.id, from.symbol, s.chainId, amount), chainId: s.chainId, who: "you" as const, state: "preview" as StepState })),
+    ...laterSteps(route.lane, Math.max(5, route.etaSeconds - lane.medianSeconds)),
   ];
 }
+
+/** Relay's own view of a request (keyless, CORS-open): which deposit it saw, and whether it filled. */
+async function relaySeen(requestId: string): Promise<{ inTx?: string; filled: boolean; refunded: boolean }> {
+  const response = await fetch(`https://api.relay.link/intents/status/v3?requestId=${requestId}`, { cache: "no-store" }).catch(() => null);
+  if (!response?.ok) return { filled: false, refunded: false };
+  const s = (await response.json()) as { status?: string; inTxHashes?: string[]; txHashes?: string[] };
+  return { inTx: s.inTxHashes?.[0], filled: s.status === "success" && Boolean(s.txHashes?.[0]), refunded: s.status === "refund" };
+}
+
+/**
+ * A deposit is done when its receipt lands, or when Relay has seen the user's deposit for this request: a wallet can
+ * replace the transaction (speed up, resubmit), and the first hash then never confirms (seen live 2026-11-29).
+ */
+async function waitDeposit(chainId: number, hash: Hash, requestId: string | null): Promise<Hash> {
+  const client = readClient(chainId);
+  for (;;) {
+    const receipt = await client.getTransactionReceipt({ hash }).catch(() => null);
+    if (receipt) return hash;
+    if (requestId) {
+      const seen = await relaySeen(requestId);
+      if (seen.inTx) return seen.inTx as Hash;
+    }
+    await sleep(POLL_MS);
+  }
+}
+
+type Ctx = { route: Route | null; from: Token | null; amount: string; local: LocalTransfer };
 
 export function useRunner() {
   const { address, chainId: walletChain, connector } = useConnection();
@@ -79,7 +117,7 @@ export function useRunner() {
   const [error, setError] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<ServerTransfer | null>(null);
   const running = useRef(false);
-  const ctx = useRef<{ route: Route; from: Token; amount: string; local: LocalTransfer } | null>(null);
+  const ctx = useRef<Ctx | null>(null);
 
   const patch = useCallback((id: string, next: Partial<StepView>) => setSteps((list) => list.map((s) => (s.id === id ? { ...s, ...next } : s))), []);
 
@@ -102,57 +140,66 @@ export function useRunner() {
     }
   }, []);
 
+  /** Make sure the server holds this transfer (idempotent: the id is the key). */
+  const ensureRecorded = useCallback(async (local: LocalTransfer) => {
+    const existing = await api.get(local.id).catch(() => null);
+    if (existing) return existing;
+    return api.create({
+      id: local.id,
+      user: local.user,
+      from: { chainId: local.fromChainId, token: local.fromToken, symbol: local.fromSymbol, decimals: local.fromDecimals, amount: local.fromAmount, usd: local.fromUsd },
+      router: local.router,
+      lane: local.lane,
+      requestId: local.requestId,
+      quotedQie: local.quotedQie,
+      minQie: local.minQie,
+      sourceTx: local.sourceTx,
+    });
+  }, []);
+
   const run = useCallback(async () => {
     const c = ctx.current;
     if (!c || !address || running.current) return;
     running.current = true;
     setPhase("running");
     setError(null);
-    const { route, from, local } = c;
-    const lane = LANE_INFO[route.lane];
+    const { route, local } = c;
+    const lane = LANE_INFO[local.lane];
     const wallet = connector?.name ?? "your wallet";
     let currentStep = "";
     try {
-      // 1. The router's steps on the source chain (approve, deposit).
-      for (const step of route.steps) {
-        if (local.doneSteps.includes(step.id) || !step.tx) continue;
-        currentStep = step.id;
-        patch(step.id, { state: "active", note: `Confirm in ${wallet}`, startedAt: Date.now() });
-        await ensureChain(step.chainId);
-        const hash = await sendTransaction(wagmiConfig, { to: step.tx.to, data: step.tx.data, value: BigInt(step.tx.value || "0"), chainId: step.chainId });
-        patch(step.id, { state: "progress", tx: hash, note: undefined });
-        if (step.id.startsWith("deposit") || step === route.steps.at(-1)) {
-          local.sourceTx = hash;
-          await saveLocal({ ...local, state: "started" });
-          const created = await api.create({
-            id: local.id,
-            user: address,
-            from: { chainId: from.chainId, token: from.address, symbol: from.symbol, decimals: from.decimals, amount: local.fromAmount, usd: route.usdIn },
-            router: route.router,
-            lane: route.lane,
-            requestId: route.requestId,
-            quotedQie: route.qieOut.toString(),
-            minQie: route.qieOutMin.toString(),
-            sourceTx: hash,
-          }).catch(async () => {
-            // The node may not have the tx yet: wait for the receipt, then record.
+      // 1. The router's steps on the source chain (approve, deposit), unless the deposit already went out.
+      if (route && !local.sourceTx) {
+        for (const step of route.steps) {
+          if (local.doneSteps.includes(step.id) || !step.tx) continue;
+          currentStep = step.id;
+          patch(step.id, { state: "active", note: `Confirm in ${wallet}`, startedAt: Date.now() });
+          await ensureChain(step.chainId);
+          const hash = await sendTransaction(wagmiConfig, { to: step.tx.to, data: step.tx.data, value: BigInt(step.tx.value || "0"), chainId: step.chainId });
+          patch(step.id, { state: "progress", tx: hash, note: undefined, startedAt: Date.now() });
+          const isDeposit = step.id.startsWith("deposit") || step === route.steps.at(-1);
+          if (isDeposit) {
+            local.sourceTx = hash;
+            await saveLocal({ ...local, state: "started" });
+            const landed = await waitDeposit(step.chainId, hash, local.requestId);
+            local.sourceTx = landed;
+            patch(step.id, { tx: landed });
+          } else {
             await readClient(step.chainId).waitForTransactionReceipt({ hash });
-            return api.create({ id: local.id, user: address, from: { chainId: from.chainId, token: from.address, symbol: from.symbol, decimals: from.decimals, amount: local.fromAmount, usd: route.usdIn }, router: route.router, lane: route.lane, requestId: route.requestId, quotedQie: route.qieOut.toString(), minQie: route.qieOutMin.toString(), sourceTx: hash });
-          });
-          setTransfer(created);
+          }
+          local.doneSteps.push(step.id);
+          await saveLocal(local);
+          patch(step.id, { state: "done" });
         }
-        await readClient(step.chainId).waitForTransactionReceipt({ hash });
-        local.doneSteps.push(step.id);
-        await saveLocal(local);
-        patch(step.id, { state: "done" });
       }
+      currentStep = "fill";
+      setTransfer(await ensureRecorded(local));
 
       // 2. Relay fills on the lane chain.
-      currentStep = "fill";
       patch("fill", { state: "progress", startedAt: Date.now() });
       const filled = await waitFor(local.id, (t) => t.state !== "started");
       if (filled.state === "refunded") {
-        patch("fill", { state: "failed", note: `Relay refunded you on ${findChain(from.chainId)?.name}`, tx: filled.tx.refund ?? undefined });
+        patch("fill", { state: "failed", note: `Relay refunded you on ${findChain(local.fromChainId)?.name}`, tx: filled.tx.refund ?? undefined });
         setPhase("refunded");
         await saveLocal({ ...local, state: "refunded" });
         return;
@@ -166,7 +213,7 @@ export function useRunner() {
         const client = readClient(lane.chainId);
         const need = ((await client.getGasPrice()) * lane.burnGas * 6n) / 5n;
         let balance = await client.getBalance({ address });
-        if (balance >= need) patch("cover", { state: "skipped", note: route.gasTopup ? "Came with Relay's fill" : "You have it" });
+        if (balance >= need) patch("cover", { state: "skipped", note: route?.gasTopup ? "Came with Relay's fill" : "You have it" });
         else {
           patch("cover", { state: "progress", note: "We cover this network fee", startedAt: Date.now() });
           await api.drip(local.id).catch((e: Error) => patch("cover", { note: e.message }));
@@ -182,18 +229,16 @@ export function useRunner() {
         // 4. The burn: exactly what this transfer brought, checked against a fresh balance and a fresh lane.
         currentStep = "burn";
         const lanes = await api.lanes();
-        if (route.lane === "bsc" && lanes.bsc.paused) throw new Error(COPY.lanePaused(lane.name));
+        if (local.lane === "bsc" && lanes.bsc.paused) throw new Error(COPY.lanePaused(lane.name));
         const arrived = BigInt(filled.wqieArrived ?? "0");
-        const wqie = route.lane === "bsc" ? "0x775AcF0Fae2B97789eA58e775789925ADE06b867" : "0xAC8d365ECc9074a679f75B3E6b2bbF303e466728";
-        const held = await client.readContract({ address: wqie, abi: erc20Abi, functionName: "balanceOf", args: [address] });
+        const held = await client.readContract({ address: LANE_ADDR[local.lane].wqie, abi: erc20Abi, functionName: "balanceOf", args: [address] });
         const amount = arrived < held ? arrived : held;
         if (amount <= 0n) throw new Error("No WQIE from this transfer is in your wallet");
-        const bridge = route.lane === "bsc" ? "0x5A9808d92a3EC9Cc20CF3f11243Ba64ADCd281Bc" : "0x81281e05F7Ad0e699CcF26b0aA7A1D17EF421CA7";
         patch("burn", { state: "active", note: `Confirm in ${wallet}`, label: `Burn ${formatAmount(Number(formatUnits(amount, 18)))} WQIE on ${lane.name} for QIE`, startedAt: Date.now() });
         await ensureChain(lane.chainId);
-        await client.simulateContract({ account: address, address: bridge, abi: BURN_ABI, functionName: "burn", args: [amount] });
-        const burnTx = await writeContract(wagmiConfig, { address: bridge, abi: BURN_ABI, functionName: "burn", args: [amount], chainId: lane.chainId });
-        patch("burn", { state: "progress", tx: burnTx, note: undefined });
+        await client.simulateContract({ account: address, address: LANE_ADDR[local.lane].bridge, abi: qieBridgeV1Abi, functionName: "burn", args: [amount] });
+        const burnTx = await writeContract(wagmiConfig, { address: LANE_ADDR[local.lane].bridge, abi: qieBridgeV1Abi, functionName: "burn", args: [amount], chainId: lane.chainId });
+        patch("burn", { state: "progress", tx: burnTx, note: undefined, startedAt: Date.now() });
         local.burnTx = burnTx;
         await saveLocal({ ...local, state: "burning" });
         await client.waitForTransactionReceipt({ hash: burnTx });
@@ -219,7 +264,7 @@ export function useRunner() {
     } finally {
       running.current = false;
     }
-  }, [address, connector, ensureChain, patch, waitFor]);
+  }, [address, connector, ensureChain, ensureRecorded, patch, waitFor]);
 
   /** Start a new transfer for this route. */
   const start = useCallback(
@@ -230,12 +275,17 @@ export function useRunner() {
         createdAt: Date.now(),
         user: address,
         fromChainId: from.chainId,
+        fromToken: from.address,
         fromSymbol: from.symbol,
         fromAmount: rawAmount.toString(),
         fromDecimals: from.decimals,
         fromLogo: from.logo,
+        fromUsd: route.usdIn,
+        router: route.router,
+        requestId: route.requestId,
         lane: route.lane,
         quotedQie: route.qieOut.toString(),
+        minQie: route.qieOutMin.toString(),
         doneSteps: [],
         state: "signing",
       };
@@ -244,6 +294,20 @@ export function useRunner() {
       void run();
     },
     [address, run],
+  );
+
+  /** Continue a saved transfer (after a reload or a closed modal) from where the server says it is. */
+  const resume = useCallback(
+    (local: LocalTransfer) => {
+      const amount = formatAmount(Number(formatUnits(BigInt(local.fromAmount), local.fromDecimals)));
+      ctx.current = { route: null, from: null, amount, local };
+      setSteps([
+        { id: "deposit", label: stepLabel("deposit", local.fromSymbol, local.fromChainId, amount), chainId: local.fromChainId, who: "you", state: local.sourceTx ? "done" : "failed", tx: local.sourceTx },
+        ...laterSteps(local.lane, 30),
+      ]);
+      void run();
+    },
+    [run],
   );
 
   /** Resume at the step that failed (a decline, a revert, a timeout). */
@@ -260,5 +324,5 @@ export function useRunner() {
     setTransfer(null);
   }, []);
 
-  return { steps, phase, error, transfer, start, retry, reset, transferId: ctx.current?.local.id ?? null };
+  return { steps, phase, error, transfer, start, resume, retry, reset };
 }

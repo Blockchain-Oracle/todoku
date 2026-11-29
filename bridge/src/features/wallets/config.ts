@@ -24,16 +24,8 @@ export const qie = defineChain({
 
 export const networks = [base, mainnet, bsc, arbitrum, optimism, polygon, avalanche, qie] as const;
 
-const MORE_RPCS: Record<number, readonly string[]> = {
-  8453: ["https://base-rpc.publicnode.com", "https://mainnet.base.org"],
-  42161: ["https://arbitrum-one-rpc.publicnode.com", "https://arb1.arbitrum.io/rpc"],
-  10: ["https://optimism-rpc.publicnode.com", "https://mainnet.optimism.io"],
-  137: ["https://polygon-bor-rpc.publicnode.com"],
-  43114: ["https://avalanche-c-chain-rpc.publicnode.com", "https://api.avax.network/ext/bc/C/rpc"],
-};
-
 export function rpcUrls(chainId: number): readonly string[] {
-  return RPC_URLS[chainId] ?? MORE_RPCS[chainId] ?? [];
+  return RPC_URLS[chainId] ?? [];
 }
 
 export const projectId = clientEnv.NEXT_PUBLIC_REOWN_PROJECT_ID ?? "";
