@@ -1,7 +1,7 @@
 # Todoku on QIE mainnet
 
 Every QIE mainnet transaction that touches Todoku's contracts and wallets, read from the [QIE explorer](https://mainnet.qie.digital).
-Generated 2026-11-29 11:41 UTC by `pnpm ledger` ([scripts/mainnet-ledger.mjs](scripts/mainnet-ledger.mjs)); run it again to add new activity.
+Generated 2026-11-29 19:02 UTC by `pnpm ledger` ([scripts/mainnet-ledger.mjs](scripts/mainnet-ledger.mjs)); run it again to add new activity.
 QIE mainnet is chain 1990.
 
 ## Contracts
@@ -16,7 +16,7 @@ QIE mainnet is chain 1990.
 
 | Role | Address | QIE now |
 | --- | --- | --- |
-| Operator (production) | [`0xAb7f32424A61A67a8B7710DD01BC50F91C303049`](https://mainnet.qie.digital/address/0xAb7f32424A61A67a8B7710DD01BC50F91C303049) | 6.9899 |
+| Operator (production) | [`0xAb7f32424A61A67a8B7710DD01BC50F91C303049`](https://mainnet.qie.digital/address/0xAb7f32424A61A67a8B7710DD01BC50F91C303049) | 6.9875 |
 | Operator (staging) | [`0x3A39BE2C629F37b069BB2fD2602F9D3f4b040336`](https://mainnet.qie.digital/address/0x3A39BE2C629F37b069BB2fD2602F9D3f4b040336) | 1 |
 | Rewards (cashback and invites) | [`0xD2Ab8637423196a0769851417c08352294BF60a9`](https://mainnet.qie.digital/address/0xD2Ab8637423196a0769851417c08352294BF60a9) | 1 |
 | Treasury (revenue) | [`0xb4d9538C9A2E6d67a6dE5602EB0E107563bFe704`](https://mainnet.qie.digital/address/0xb4d9538C9A2E6d67a6dE5602EB0E107563bFe704) | 0 |
@@ -26,10 +26,10 @@ The operators sign releases, refunds, drop claims and rate updates; they never h
 
 ## Summary
 
-- **Rate:** 19
-- **Deploy:** 3
+- **Rate:** 20
+- **Deploy:** 5
 - **Funding:** 6
-- **Network fees paid, all transactions above:** 0.010392 QIE
+- **Network fees paid, all transactions above:** 0.012774 QIE
 
 ## Every transaction
 
@@ -63,3 +63,6 @@ The operators sign releases, refunds, drop claims and rate updates; they never h
 | 2026-11-29 02:45:20 | Rate | Naira rate published on chain: ₦1,431.93 per US dollar (answer 69836) | [`0x388e36ff…6faba2`](https://mainnet.qie.digital/tx/0x388e36ffb8658b7fc7a81f9e6a8c99e8ca1f440631f1e5c0778403c5bc6faba2) |
 | 2026-11-29 08:45:20 | Rate | Naira rate published on chain: ₦1,432.42 per US dollar (answer 69812) | [`0x2d9d59f2…c82b71`](https://mainnet.qie.digital/tx/0x2d9d59f216504ae6fcc864de29e8885c1308ca1249b269ff2b1abdb529c82b71) |
 | 2026-11-29 09:38:36 | Funding | 2 QIE sent to Todoku Bridge fee cover so the bridge can cover the next step's network fee for people who arrive with none | [`0xd413137f…ca4ee4`](https://mainnet.qie.digital/tx/0xd413137fa30192f65d2e35e6d8fd06be9b2db5f6cbb1c4b24e8a2b90cfca4ee4) |
+| 2026-11-29 14:45:20 | Rate | Naira rate published on chain: ₦1,433.57 per US dollar (answer 69756) | [`0xfee7200f…9aaa32`](https://mainnet.qie.digital/tx/0xfee7200ffffde4861a1981c943bc74420c1b97a2c4c51d15719063a8419aaa32) |
+| 2026-11-29 16:00:35 | Deploy | Deployed PayInboxFactory: `0x48cd…aaff` | [`0x6eaaf4f1…036669`](https://mainnet.qie.digital/tx/0x6eaaf4f1ff13152b1a5d65673e5abfa923d7792226be68522080bc777d036669) |
+| 2026-11-29 16:01:00 | Deploy | Deployed PayInboxFactory: `0x2FB9…e968` | [`0xabd99ae7…8c3dd7`](https://mainnet.qie.digital/tx/0xabd99ae7078902d14179ee0dc6262a95c44fb59970f603dfccab9cb6d28c3dd7) |
