@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, isNotNull, ne, notInArray, or } from "drizzle-orm";
 import { type Address, type Hex, getAddress, isAddress } from "viem";
 
-import { AGENT, BILLS, DEMO_LINE, INBOX, LIMITS, QUOTE } from "@/config/constants";
+import { AGENT, BILLS, DEMO_LINE, LIMITS, QUOTE } from "@/config/constants";
 import { serverEnv } from "@/config/env";
 import { type ServiceEntry, serviceById } from "@/config/services";
 import { decrypt, encrypt, identifierHash, last4, maskName } from "@/server/crypto/pii";
