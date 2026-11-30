@@ -164,7 +164,7 @@ An agent with its own wallet can pass `payer` to `quote` and get the unsigned tr
 ## Demo video
 
 <p align="center">
-  <a href="https://todokupay.xyz/app">
+  <a href="https://todokupay.xyz/demo">
     <img src=".github/assets/demo-cover.png" width="960" alt="Watch the Todoku demo: a bill paid with QIE and held by an escrow on QIE, delivered or refunded" />
   </a>
 </p>

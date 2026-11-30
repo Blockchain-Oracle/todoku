@@ -1,7 +1,10 @@
 "use client";
 
 import { Check, Link2 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { transferRow } from "@/features/explorer/row";
@@ -52,7 +55,28 @@ export function TrackView({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (missing) return <p className="text-muted-foreground">No transfer with this link. It may have been started in another browser before it was sent.</p>;
+  if (missing) {
+    // The same not-found state as the site's 404, with the two ways on.
+    return (
+      <div className="flex flex-col items-start gap-5 py-10">
+        <h1 className="font-display text-[2.4rem] font-bold leading-[0.95] tracking-[-0.045em] sm:text-5xl">
+          No transfer <span className="text-second">here.</span>
+        </h1>
+        <p className="max-w-[48ch] text-muted-foreground">
+          Nothing was sent with this link. A transfer started in another browser shows here only once its first transaction is on chain; your wallet&apos;s
+          transfers are in Activity.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild className="h-12 rounded-full px-6">
+            <Link href="/app">Open the bridge</Link>
+          </Button>
+          <Button asChild variant="secondary" className="h-12 rounded-full px-6">
+            <Link href="/activity">Your transfers</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
   if (!t && unreachable)
     return <p className="rounded-[28px] bg-card p-6 text-muted-foreground ring-1 ring-border">Todoku Bridge&apos;s server didn&apos;t answer. Trying again every few seconds; the transfer itself carries on.</p>;
   if (!t) return <Skeleton className="h-72 w-full rounded-[28px]" />;

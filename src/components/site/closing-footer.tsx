@@ -26,6 +26,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
     title: "Todoku",
     links: [
       { href: "/#how", label: "How it works" },
+      { href: "/demo", label: "Demo" },
       { href: "https://bridge.todokupay.xyz", label: "Todoku Bridge" },
       { href: "/#ai", label: "AI apps" },
       { href: "/scorecard", label: "Scorecard" },
