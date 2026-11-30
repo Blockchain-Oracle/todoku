@@ -14,7 +14,7 @@
  * Built by scripts/build-widget.mjs into bill.js plus the wallet's chunk (served from Todoku's origin) and a small page.
  */
 import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Clock3, Copy, Loader2, RotateCcw, Search, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Clock3, Copy, Loader2, QrCode, RotateCcw, Search, ShieldCheck, Wallet, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -681,14 +681,14 @@ function PayArea({ c, dim }: { c: BillCard; dim: boolean }) {
     return (
       <div className="space-y-3">
         <SendPanel />
-        <button type="button" data-act="back-pay" className="min-h-11 w-full text-sm font-semibold underline-offset-4 hover:underline">
-          Pay from your wallet instead
-        </button>
+        <Button data-act="back-pay" variant="outline" size="lg" className="w-full bg-card">
+          <Wallet className="size-4" /> Pay from your wallet instead
+        </Button>
       </div>
     );
   }
   return (
-    <div className="space-y-1">
+    <div className="space-y-2.5">
       {me || connecting ? (
         <WalletPanel c={c} />
       ) : (
@@ -696,12 +696,12 @@ function PayArea({ c, dim }: { c: BillCard; dim: boolean }) {
           Pay {money(c.amountNaira)}
         </Button>
       )}
-      <button type="button" data-act="send-qie" className="min-h-11 w-full text-center text-sm font-semibold underline-offset-4 hover:underline">
-        Send QIE from any wallet or an exchange
-      </button>
-      <button type="button" data-act="open" className="min-h-9 w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-        Or open Todoku’s pay page
-      </button>
+      <Button data-act="send-qie" variant="outline" size="lg" className="h-auto min-h-12 w-full whitespace-normal bg-card py-3 text-center">
+        <QrCode className="size-4" /> Send QIE from any wallet or an exchange
+      </Button>
+      <Button data-act="open" variant="outline" size="sm" className="mx-auto flex bg-card">
+        Open Todoku’s pay page <ArrowUpRight className="size-3.5" />
+      </Button>
     </div>
   );
 }
@@ -746,20 +746,20 @@ function CancelConfirm() {
 function BillView() {
   if (failure) {
     return (
-      <div className="p-1">
+      <Frame>
         <p className="rounded-[22px] bg-danger-surface px-4 py-3 text-sm text-destructive" role="alert">
           {failure}
         </p>
-      </div>
+      </Frame>
     );
   }
   if (!card) {
     return (
-      <div className="space-y-4 p-1">
+      <Frame>
         <Skeleton className="h-3 w-28 rounded-full" />
         <Skeleton className="h-[9.5rem] w-full rounded-[30px]" />
         <Skeleton className="h-14 w-full rounded-full" />
-      </div>
+      </Frame>
     );
   }
   const c = card;
@@ -767,17 +767,24 @@ function BillView() {
   const dirty = editable && isDirty();
   const note = !editable && c.note ? c.note : null;
   return (
-    <div className="space-y-4 p-1">
+    <Frame>
       <header className="space-y-3">
-        <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-          <span>{eyebrow(c)}</span>
-          {c.testMode ? (
-            <span className="rounded-full bg-butter px-2 py-0.5 text-[10px] text-foreground" title="Bills go through VTpass’s test system until live access opens. Your QIE and the escrow are real, on QIE mainnet.">
-              Test bills
-            </span>
+        <div className="flex min-h-9 items-center justify-between gap-3 pl-1">
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            <span>{eyebrow(c)}</span>
+            {c.testMode ? (
+              <span className="rounded-full bg-butter px-2 py-0.5 text-[10px] text-foreground" title="Bills go through VTpass’s test system until live access opens. Your QIE and the escrow are real, on QIE mainnet.">
+                Test bills
+              </span>
+            ) : null}
+            {flash ? <span className="text-success-ink normal-case tracking-normal">{flash}</span> : null}
+          </p>
+          {editable && !confirmingCancel && !dirty ? (
+            <Button data-act="cancel-ask" variant="outline" size="sm" className="shrink-0 bg-card text-muted-foreground">
+              <X className="size-3.5" /> Cancel link
+            </Button>
           ) : null}
-          {flash ? <span className="text-success-ink normal-case tracking-normal">{flash}</span> : null}
-        </p>
+        </div>
         {note ? <p className="w-fit max-w-full rounded-[22px] rounded-tl-md bg-card px-4 py-3 text-[15px] shadow-sm ring-1 ring-border">{note}</p> : null}
       </header>
 
@@ -812,17 +819,19 @@ function BillView() {
         </>
       )}
 
-      <div className="flex items-start justify-between gap-3 px-1">
-        <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-ink" />
-          Held in an escrow on QIE until it arrives. If it doesn’t, the money goes back to whoever paid.
-        </p>
-        {editable && !confirmingCancel && !dirty ? (
-          <button type="button" data-act="cancel-ask" className="shrink-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-            Cancel link
-          </button>
-        ) : null}
-      </div>
+      <p className="flex items-start gap-2 border-t border-border px-1 pt-3 text-sm text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-ink" />
+        Held in an escrow on QIE until it arrives. If it doesn’t, the money goes back to whoever paid.
+      </p>
+    </Frame>
+  );
+}
+
+/** The card's own box, so it reads as Todoku's card and not as part of the chat: the app's page colour, framed. */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="p-px">
+      <article className="space-y-4 rounded-[32px] border border-border bg-background p-4">{children}</article>
     </div>
   );
 }

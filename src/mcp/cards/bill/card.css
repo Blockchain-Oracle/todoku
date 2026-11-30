@@ -33,3 +33,17 @@ body {
   margin: 0;
   scroll-padding-top: 0;
 }
+
+/* Focus: a ring for the keyboard and nothing for a tap. Without this the chat's frame draws the browser's white box
+   around a plain button after it is clicked. In the base layer, so the app's own button styles still win. */
+@layer base {
+  button:focus,
+  a:focus {
+    outline: none;
+  }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--ring) 55%, transparent);
+    outline-offset: 2px;
+  }
+}

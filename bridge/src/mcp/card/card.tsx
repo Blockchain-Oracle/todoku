@@ -8,7 +8,7 @@
  */
 import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import NumberFlow from "@number-flow/react";
-import { ArrowDownUp, ArrowRight, ArrowUpDown, Check, ChevronLeft, Copy, Info, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
+import { ArrowDownUp, ArrowRight, ArrowUpDown, ArrowUpRight, Check, ChevronLeft, Copy, Info, QrCode, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -1200,11 +1200,6 @@ function MainView() {
             askingLabel={out() ? "Asking QIE's bridge and Relay…" : "Asking Relay and QIE's bridge…"}
             updating={stale}
           />
-          {action.secondary ? (
-            <button type="button" data-act={action.secondary.act} className="mt-2 w-full px-2 text-left text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-              {action.secondary.label}
-            </button>
-          ) : null}
         </div>
 
         {isTon(from.chainId) && ton ? (
@@ -1218,10 +1213,16 @@ function MainView() {
           </div>
         ) : null}
 
-        <div className="p-1 pt-3">
+        <div className="space-y-2 p-1 pt-3">
           <Button data-act={action.act} className="h-14 w-full rounded-[1.4rem] text-base" disabled={action.disabled}>
             <span className="truncate">{action.label}</span>
           </Button>
+          {action.secondary ? (
+            <Button data-act={action.secondary.act} variant="outline" className="h-12 w-full rounded-[1.4rem] bg-card">
+              <QrCode aria-hidden className="size-4" />
+              <span className="truncate">{action.secondary.label}</span>
+            </Button>
+          ) : null}
         </div>
       </Shell>
       {quoteError ? <Note tone="error">{quoteError}</Note> : action.note ? <Note tone={action.note.tone}>{action.note.text}</Note> : null}
@@ -1583,9 +1584,10 @@ function RunView() {
 
         {page ? (
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
-            <button type="button" data-act="page" className="truncate underline-offset-2 hover:text-foreground hover:underline">
-              /t/{t?.id ?? run?.id}
-            </button>
+            <Button data-act="page" variant="outline" size="sm" className="min-w-0 bg-card font-mono text-xs">
+              <span className="truncate">/t/{t?.id ?? run?.id}</span>
+              <ArrowUpRight aria-hidden className="size-3.5" />
+            </Button>
             <CopyButton act="copy-page" what="page" label="Copy link" />
           </div>
         ) : null}
