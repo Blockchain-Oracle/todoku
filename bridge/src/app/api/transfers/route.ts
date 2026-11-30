@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { getAddress, isAddress, isHash } from "viem";
 import { z } from "zod";
 
-import { vmOf } from "@/engine/vm";
+import { isVmAddress, vmOf } from "@/engine/vm";
 
 import { verifySourceTx } from "@/server/transfers/chain-reads";
 import { relayStatus } from "@/server/transfers/relay-status";
@@ -23,7 +23,8 @@ const createBody = z.object({
   /** "deposit": paid to a Relay deposit address from any wallet or exchange (A3): checked against Relay's record. */
   via: z.enum(["deposit"]).optional(),
   deliver: z.enum(["qie", "wqie"]).default("qie"),
-  recipient: z.string().refine(isAddress).nullable().optional(),
+  /** Where it lands, in the destination chain's own format: an EVM, Solana, Tron or TON address (checked below). */
+  recipient: z.string().min(26).max(128).nullable().optional(),
   /** Every route that isn't "anything → native QIE": the target token and the legs, in order. */
   kind: z.enum(["lane", "plan"]).default("lane"),
   to: z.object({ chainId: z.number().int(), token: z.string().max(64), symbol: z.string().max(24), decimals: z.number().int().min(0).max(36) }).optional(),
@@ -45,6 +46,17 @@ export async function POST(request: Request): Promise<Response> {
   const b = parsed.data;
   const user = getAddress(b.user);
   if (b.kind === "plan" && (!b.to || !b.legs?.length)) return Response.json({ error: "Bad transfer" }, { status: 400 });
+  // Out of QIE to Solana, Tron or TON the recipient is that chain's address, not an EVM one: check it by the
+  // destination's own format, and keep it exactly as written (those formats are case-sensitive).
+  const destVm = b.kind === "plan" && b.to ? vmOf(b.to.chainId) : "evm";
+  if (b.recipient && !isVmAddress(destVm, b.recipient)) return Response.json({ error: "That address isn't one for the chain it lands on" }, { status: 400 });
+  const recipient = !b.recipient
+    ? null
+    : destVm === "evm"
+      ? b.recipient.toLowerCase() !== user.toLowerCase()
+        ? getAddress(b.recipient).toLowerCase()
+        : null
+      : b.recipient.trim();
   // A wallet may replace the deposit (speed up, resubmit), so the hash it reported never lands. Relay's record of the
   // request names the deposit that did: accept that one when it is the user's.
   let sourceTx: string = b.sourceTx;
@@ -75,7 +87,7 @@ export async function POST(request: Request): Promise<Response> {
     minQie: b.minQie,
     sourceTx,
     deliver: b.deliver,
-    recipient: b.recipient && b.recipient.toLowerCase() !== user.toLowerCase() ? getAddress(b.recipient).toLowerCase() : null,
+    recipient,
     kind: b.kind,
     ...(b.kind === "plan" && b.to && b.legs
       ? {

@@ -3,6 +3,7 @@ import "server-only";
 import { type Address, erc20Abi, type Hash, zeroAddress } from "viem";
 
 import { BSC_LANE } from "@/engine/lanes";
+import { vmOf } from "@/engine/vm";
 import { publicClient } from "@/server/chain/clients";
 import type { PlanLegRecord } from "@/server/db/schema";
 import type { LaneId } from "@/engine/routers/types";
@@ -60,13 +61,21 @@ async function advancePlan(t: TransferRow): Promise<void> {
     if (s.state !== "filled") return;
   }
   if (!leg.target || leg.before === undefined) return; // nothing to measure against: the browser reports the arrival
-  const user = (t.recipient && i === legs.length - 1 ? t.recipient : t.userAddress) as Address;
+  const last = i === legs.length - 1;
+  if (vmOf(leg.target.chainId) !== "evm") {
+    // Out to Solana, Tron or TON: no balance read from here. Relay's own "filled" (checked above) is the arrival, at
+    // what Relay quoted for it; a leg that isn't Relay's is left for the browser to report.
+    if (leg.kind !== "relay" || !requestId) return;
+    const next = legs.map((l, n) => (n === i ? { ...l, state: "landed" as const, arrived: l.expect ?? l.arrived } : l));
+    await patchTransfer(t.id, { legs: next, ...(last ? { state: "done", releasedQie: leg.expect ?? null } : t.state === "started" ? {} : { state: "started" }) });
+    return;
+  }
+  const user = (t.recipient && last ? t.recipient : t.userAddress) as Address;
   const now = await balanceAt(leg.target, user);
   const before = BigInt(leg.before);
   const floor = before + (leg.expect ? (BigInt(leg.expect) * 97n) / 100n : 1n);
   if (now < floor || now <= before) return;
   const arrived = (now - before).toString();
-  const last = i === legs.length - 1;
   const next = legs.map((l, n) => (n === i ? { ...l, state: "landed" as const, arrived } : l));
   await patchTransfer(t.id, { legs: next, ...(last ? { state: "done", releasedQie: arrived } : t.state === "started" ? {} : { state: "started" }) });
 }
