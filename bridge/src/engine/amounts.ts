@@ -7,7 +7,10 @@ export function feeText(wei: bigint): string {
   const value = Number(formatEther(wei));
   if (value <= 0) return "0";
   const scale = 10 ** (Math.floor(Math.log10(value)) - 1);
-  return String(Number((Math.ceil(value / scale) * scale).toPrecision(2)));
+  // value / scale can land a hair above a whole number (0.0004 / 0.00001 = 40.000000000000004): drop that float
+  // noise before rounding up, or an exact fee shows one step higher than it is.
+  const units = Number((value / scale).toPrecision(12));
+  return String(Number((Math.ceil(units) * scale).toPrecision(2)));
 }
 
 /** A most-you-can-send figure: four significant digits, rounded down (a maximum never rounds up). */

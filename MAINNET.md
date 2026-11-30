@@ -1,7 +1,7 @@
 # Todoku on QIE mainnet
 
 Every QIE mainnet transaction that touches Todoku's contracts and wallets, read from the [QIE explorer](https://mainnet.qie.digital).
-Generated 2026-11-29 19:02 UTC by `pnpm ledger` ([scripts/mainnet-ledger.mjs](scripts/mainnet-ledger.mjs)); run it again to add new activity.
+Generated 2026-11-30 19:44 UTC by `pnpm ledger` ([scripts/mainnet-ledger.mjs](scripts/mainnet-ledger.mjs)); run it again to add new activity.
 QIE mainnet is chain 1990.
 
 ## Contracts
@@ -16,9 +16,9 @@ QIE mainnet is chain 1990.
 
 | Role | Address | QIE now |
 | --- | --- | --- |
-| Operator (production) | [`0xAb7f32424A61A67a8B7710DD01BC50F91C303049`](https://mainnet.qie.digital/address/0xAb7f32424A61A67a8B7710DD01BC50F91C303049) | 6.9875 |
+| Operator (production) | [`0xAb7f32424A61A67a8B7710DD01BC50F91C303049`](https://mainnet.qie.digital/address/0xAb7f32424A61A67a8B7710DD01BC50F91C303049) | 6.5674 |
 | Operator (staging) | [`0x3A39BE2C629F37b069BB2fD2602F9D3f4b040336`](https://mainnet.qie.digital/address/0x3A39BE2C629F37b069BB2fD2602F9D3f4b040336) | 1 |
-| Rewards (cashback and invites) | [`0xD2Ab8637423196a0769851417c08352294BF60a9`](https://mainnet.qie.digital/address/0xD2Ab8637423196a0769851417c08352294BF60a9) | 1 |
+| Rewards (cashback and invites) | [`0xD2Ab8637423196a0769851417c08352294BF60a9`](https://mainnet.qie.digital/address/0xD2Ab8637423196a0769851417c08352294BF60a9) | 0.9969 |
 | Treasury (revenue) | [`0xb4d9538C9A2E6d67a6dE5602EB0E107563bFe704`](https://mainnet.qie.digital/address/0xb4d9538C9A2E6d67a6dE5602EB0E107563bFe704) | 0 |
 | Todoku Bridge fee cover | [`0xdA5e9DD839F057E3AA68c0B15dACC681Be32B8c1`](https://mainnet.qie.digital/address/0xdA5e9DD839F057E3AA68c0B15dACC681Be32B8c1) | 2 |
 
@@ -26,10 +26,13 @@ The operators sign releases, refunds, drop claims and rate updates; they never h
 
 ## Summary
 
-- **Rate:** 20
+- **Payment:** 1
+- **Release:** 1
+- **Reward:** 1
+- **Rate:** 24
 - **Deploy:** 5
 - **Funding:** 6
-- **Network fees paid, all transactions above:** 0.012774 QIE
+- **Network fees paid, all transactions above:** 0.01346 QIE
 
 ## Every transaction
 
@@ -66,3 +69,10 @@ The operators sign releases, refunds, drop claims and rate updates; they never h
 | 2026-11-29 14:45:20 | Rate | Naira rate published on chain: ₦1,433.57 per US dollar (answer 69756) | [`0xfee7200f…9aaa32`](https://mainnet.qie.digital/tx/0xfee7200ffffde4861a1981c943bc74420c1b97a2c4c51d15719063a8419aaa32) |
 | 2026-11-29 16:00:35 | Deploy | Deployed PayInboxFactory: `0x48cd…aaff` | [`0x6eaaf4f1…036669`](https://mainnet.qie.digital/tx/0x6eaaf4f1ff13152b1a5d65673e5abfa923d7792226be68522080bc777d036669) |
 | 2026-11-29 16:01:00 | Deploy | Deployed PayInboxFactory: `0x2FB9…e968` | [`0xabd99ae7…8c3dd7`](https://mainnet.qie.digital/tx/0xabd99ae7078902d14179ee0dc6262a95c44fb59970f603dfccab9cb6d28c3dd7) |
+| 2026-11-29 20:45:25 | Rate | Naira rate published on chain: ₦1,433.42 per US dollar (answer 69763) | [`0xc8eba3cb…e37ddb`](https://mainnet.qie.digital/tx/0xc8eba3cb68a00075596cf20f4a4200a376c7a5c2648d1927ce38b1eb04e37ddb) |
+| 2026-11-30 02:45:28 | Rate | Naira rate published on chain: ₦1,433.42 per US dollar (answer 69763) | [`0xfc2dd694…accebb`](https://mainnet.qie.digital/tx/0xfc2dd694b187f13bd24bd653c0a66706c83c43744aa5012e9ead8bc3dcaccebb) |
+| 2026-11-30 08:45:29 | Rate | Naira rate published on chain: ₦1,433.42 per US dollar (answer 69763) | [`0xc1535e4a…471654`](https://mainnet.qie.digital/tx/0xc1535e4a1b1f8379892de81489a6fb3cefbfcecedc712091dd0ed60f4d471654) |
+| 2026-11-30 14:45:30 | Rate | Naira rate published on chain: ₦1,442.92 per US dollar (answer 69304) | [`0x0600fed0…c483c0`](https://mainnet.qie.digital/tx/0x0600fed0133059e2017e96eb83ccde5814d5b08c1c9f61c609620fe3c9c483c0) |
+| 2026-11-30 19:42:17 | Payment | Bill paid in QIE, swapped on QIEDEX and held in the production escrow (0.070199 QUSDC) | [`0x64f7a7d0…5fe610`](https://mainnet.qie.digital/tx/0x64f7a7d0a602fb2e18db04a1c0e1efeeb416eb3796f805d308634104615fe610) |
+| 2026-11-30 19:42:28 | Release | Bill delivered: released to the treasury from the production escrow (0.070199 QUSDC) | [`0x61472b13…b9f21f`](https://mainnet.qie.digital/tx/0x61472b13a1edde1b27b611933231aafaafe8d3d638a8ff6aa27c82602cb9f21f) |
+| 2026-11-30 19:42:31 | Reward | Cashback or invite reward paid: 0.003115 QIE to `0x089f…a68e` | [`0x0166ff63…e9dc2f`](https://mainnet.qie.digital/tx/0x0166ff63c8b0663fb3de009e04532c3d0db4e0f30900e490b823915a48e9dc2f) |

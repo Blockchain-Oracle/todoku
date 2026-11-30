@@ -10,7 +10,7 @@
     "build:worker": "node scripts/build-worker.mjs",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "node scripts/build-widget.mjs && tsc --noEmit",
+    "typecheck": "node scripts/build-widget.mjs && next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "contracts:build": "cd contracts && forge build",
