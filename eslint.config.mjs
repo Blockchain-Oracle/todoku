@@ -25,6 +25,11 @@ const eslintConfig = defineConfig([
     ".claude/**",
     "video/**",
   ]),
+  // CommonJS files (scripts/server-entry.cjs runs beside Next's standalone server.js) load modules with require().
+  {
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 ]);
 
 export default eslintConfig;

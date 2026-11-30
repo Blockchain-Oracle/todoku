@@ -26,11 +26,15 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+# Wraps server.js so a deploy drains the old container instead of refusing requests (see the file).
+COPY --from=build --chown=node:node /app/scripts/server-entry.cjs ./server-entry.cjs
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+# Coolify's own probe replaces this one; keep its interval × retries short (2 s × 3) so a draining container
+# leaves Traefik's routing within seconds. server-entry.cjs counts the same 3 failures.
+HEALTHCHECK --interval=2s --timeout=3s --start-period=30s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
-CMD ["node", "server.js"]
+CMD ["node", "server-entry.cjs"]
 
 FROM base AS worker
 ENV NODE_ENV=production TODOKU_PROCESS=todoku-worker MIGRATIONS_DIR=/app/drizzle
