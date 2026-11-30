@@ -264,6 +264,9 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
     const sign = `${i}-sign`;
     const land = `${i}-land`;
     const lands = landsIn(leg);
+    // Only an EVM chain's balance can be read from here. A Relay leg landing on Solana, Tron or TON counts what Relay
+    // was quoted to deliver once Relay says it filled (the server's watcher does the same).
+    const readable = vmOf(lands.chainId) === "evm";
     // Where this leg's arrival is measured: the recipient's address when this leg pays them, else the person's own.
     const owner: Address = (leg.kind === "relay" && leg.toRecipient) || leg.kind === "send" ? (run.recipient ?? h.user) : h.user;
     const rec = record?.legs?.[i];
@@ -304,7 +307,8 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
             if (i === 0) await gasFor(leg.from.chainId, leg.from.address, sign);
             else await coverGas(leg.from.chainId, run.id, h, sign);
           }
-          before = await balanceOf(lands, owner);
+          if (!readable && expect <= 1n && last) expect = run.quotedOut;
+          before = readable ? await balanceOf(lands, owner) : 0n;
           h.patch(sign, { state: "active", startedAt: Date.now() });
           // Solana, Tron or TON: that chain's wallet sends it; Relay's record of the deposit is this leg's tx.
           const vmSteps = steps.filter((st) => st.svm || st.tvm || st.ton);
@@ -486,7 +490,7 @@ export async function runPlan(run: PlanRun, h: PlanHooks): Promise<{ arrived: bi
         }
       }
       // Without a "before" (an old record), count no more than the leg was quoted to bring and the wallet holds.
-      const arrived = before !== null ? await waitArrival(lands, owner, before, expect) : lesser(expect, await balanceOf(lands, owner));
+      const arrived = !readable ? (expect > 1n ? expect : run.quotedOut) : before !== null ? await waitArrival(lands, owner, before, expect) : lesser(expect, await balanceOf(lands, owner));
       carry = arrived;
       h.patch(land, { state: "done", note: `${amountText(arrived, lands)} ${lands.symbol} arrived` });
       await report(i, { tx, arrived: arrived.toString(), final: last });
