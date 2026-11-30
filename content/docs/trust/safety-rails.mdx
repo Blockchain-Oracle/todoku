@@ -35,8 +35,8 @@ Todoku buys bills from a naira float at the provider. Before every price it subt
 
 ## Paying twice
 
-- **Same bill twice in a day**: the same amount to the same number and service in the last 24 hours shows "You just bought this", and needs **Pay again anyway**.
-- **Same number in flight**: while an order for the same service to that number is being paid, held, delivered or reviewed, a new one is refused until it finishes: "An order for this number is on its way".
+- **Same number in flight**: while your own order for the same service to that number is being paid, held, delivered or reviewed, a second one from you is refused until it finishes: "An order for this number is on its way". Only your own orders count: other people paying the same number (everyone shares VTpass's test number) never block you, and a VTpass "likely duplicate" for two buys close together is retried by delivery.
+- **Same bill again**: paying the same amount to a number after the last bill arrived is never blocked; the wallet's approval is the confirmation. In a bulk sale, the same number listed twice asks **Keep both** first, as it is usually a typo.
 - **Pay links**: one payer at a time; a second payment that slips through is refunded without buying.
 - Numbers are compared by a keyed hash, so the check never needs the number in the clear.
 

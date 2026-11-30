@@ -177,37 +177,27 @@ export async function assertDailyCap(payer: string, amountMicro: bigint, verifie
 }
 
 /**
- * - An order to the same recipient that is still in flight blocks a new one (VTpass 019 and double vends).
- * - The same recipient, service and amount paid in the last 24 h needs an explicit "pay again".
+ * This person's own order to the same recipient that is still in flight blocks a second one (a double tap, or a
+ * payment sent twice). Only their own: someone else paying the same number (everyone shares VTpass's test number)
+ * never blocks them, and VTpass's 019 for two buys close together is retried by delivery, as for demo-line gifts.
+ * A repeat of a bill that already arrived is never blocked: the wallet's own approval is the confirmation.
  */
-export async function assertNotDuplicate(input: {
-  recipientHash: string;
-  serviceId: string;
-  amountLocal: number;
-  confirmRepeat: boolean;
-}): Promise<void> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const recent = await db()
-    .select({ status: orders.status, amountLocal: orders.amountLocal })
+export async function assertNotInFlight(input: { person: string; recipientHash: string; serviceId: string }): Promise<void> {
+  const [open] = await db()
+    .select({ id: orders.id })
     .from(orders)
     .where(
       and(
+        sql`coalesce(${orders.owner}, ${orders.payer}) = ${input.person.toLowerCase()}`,
         eq(orders.recipientHash, input.recipientHash),
         eq(orders.serviceId, input.serviceId),
-        gte(orders.createdAt, since),
-        sql`${orders.status} not in ('quoted', 'expired')`,
+        gte(orders.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
+        // awaiting_payment counts: a payment already sent for this recipient must not be followed by a second one.
+        inArray(orders.status, ["awaiting_payment", "held", "delivering", "needs_review"]),
       ),
-    );
-  // awaiting_payment counts: a payment already sent for this recipient must not be followed by a second one.
-  if (recent.some((o) => ["awaiting_payment", "held", "delivering", "needs_review"].includes(o.status))) {
-    throw new GuardError("in_flight", "An order to this recipient is still being delivered");
-  }
-  const sameAmountDelivered = recent.some(
-    (o) => ["delivered", "released"].includes(o.status) && Number(o.amountLocal) === input.amountLocal,
-  );
-  if (sameAmountDelivered && !input.confirmRepeat) {
-    throw new GuardError("possible_duplicate", "The same amount went to this recipient in the last 24 hours");
-  }
+    )
+    .limit(1);
+  if (open) throw new GuardError("in_flight", "An order to this recipient is still being delivered");
 }
 
 /**

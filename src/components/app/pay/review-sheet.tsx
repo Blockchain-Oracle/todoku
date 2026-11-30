@@ -548,21 +548,11 @@ function ReviewBody({
           {needsSignIn ? (
             <SignInCard compact title="Sign in to sell" body="The agent price is for your shop’s wallet. One signature, no fee." />
           ) : failure?.code === "possible_duplicate" ? (
-            <Notice
-              tone="warning"
-              icon={AlertTriangle}
-              title={failure.line !== null ? `Line ${failure.line + 1}: bought already?` : "You just bought this"}
-            >
-              <p>
-                {failure.line !== null
-                  ? `${failure.message}.`
-                  : service.recipient === "none"
-                    ? "You bought the same PINs in the last 24 hours."
-                    : `The same amount went to this ${word} in the last 24 hours.`}{" "}
-                Pay again only if you meant to.
-              </p>
+            // Only a bulk sale that lists the same number twice: a bill that already arrived is never blocked.
+            <Notice tone="warning" icon={AlertTriangle} title={`Line ${(failure.line ?? 0) + 1}: listed twice?`}>
+              <p>{failure.message}. Keep both only if you meant to.</p>
               <Button variant="outline" size="sm" className="mt-2 bg-background" onClick={() => setConfirmRepeat(true)}>
-                Pay again anyway
+                Keep both
               </Button>
             </Notice>
           ) : failure ? (

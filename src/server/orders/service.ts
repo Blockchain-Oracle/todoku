@@ -32,7 +32,7 @@ import {
   assertDailyCap,
   assertFloat,
   assertNoOpenGift,
-  assertNotDuplicate,
+  assertNotInFlight,
   assertNotPaused,
   assertOrderCap,
   killSwitchKeys,
@@ -547,12 +547,7 @@ async function quoteLines(input: {
           throw new GuardError("possible_duplicate", `Line ${i + 1} repeats line ${earlier + 1}`);
         }
         seen.set(key, i);
-        await assertNotDuplicate({
-          recipientHash: line.recipientHash,
-          serviceId: line.service.id,
-          amountLocal: line.amountLocal,
-          confirmRepeat: line.confirmRepeat,
-        });
+        await assertNotInFlight({ person, recipientHash: line.recipientHash, serviceId: line.service.id });
       });
     }
   }

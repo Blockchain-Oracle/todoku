@@ -171,9 +171,6 @@ function failure(message: string) {
 }
 
 function failureFor(error: unknown) {
-  if (error instanceof GuardError && error.code === "possible_duplicate") {
-    return failure(`possible_duplicate: ${error.message}. If this repeat is intended, call quote again with confirmRepeat: true.`);
-  }
   if (error instanceof QuoteError || error instanceof GuardError) return failure(`${error.code}: ${error.message}`);
   console.error("[mcp] unexpected error", error);
   return failure("Something went wrong on Todoku's side. Try again in a moment.");
@@ -208,7 +205,7 @@ const billFields = {
   subscriptionType: z.enum(["renew", "change"]).optional().describe("TV: renew the current bouquet, or change to planCode"),
   quantity: z.number().int().min(1).max(12).optional().describe("TV months, or number of exam PINs"),
   contactPhone: z.string().max(20).optional().describe("Nigerian phone the provider texts the token or PIN to (needed for meters, TV and exams)"),
-  confirmRepeat: z.boolean().optional().describe("Set true when the same amount to the same recipient within 24 hours is intended"),
+  confirmRepeat: z.boolean().optional().describe("Not needed: paying the same recipient again is never blocked. Accepted so older calls keep working"),
 };
 
 /**
