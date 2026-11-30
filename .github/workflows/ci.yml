@@ -23,6 +23,8 @@ jobs:
         env:
           NEXT_PUBLIC_APP_ENV: development
           NEXT_PUBLIC_APP_URL: http://localhost:3010
+          # Public by design (it ships in the site's JavaScript); the app's pages need it to render. The secret stays out.
+          NEXT_PUBLIC_PRIVY_APP_ID: cmx22oljf004y0hjnhkk7h1yg
       - run: pnpm build:worker
 
   bridge:
