@@ -179,7 +179,7 @@ export function McpHome({ appUrl, mcpUrl }: { appUrl: string; mcpUrl: string }) 
             </div>
           </div>
           <figure className="mx-auto w-full max-w-[520px]">
-            <Themed name="bill-quote" alt="The Todoku card in a chat: MTN airtime, ₦500 to a phone, priced in QIE, with its QR code and Open to pay" className="w-full drop-shadow-[0_24px_48px_rgba(22,22,23,0.12)]" />
+            <Themed name="bill-quote" alt="The Todoku card in a chat: MTN airtime, ₦500 to a phone, with Pay ₦500, Send QIE from any wallet or an exchange, and the escrow line" className="w-full drop-shadow-[0_24px_48px_rgba(22,22,23,0.12)]" />
           </figure>
         </section>
 
@@ -256,10 +256,10 @@ export function McpHome({ appUrl, mcpUrl }: { appUrl: string; mcpUrl: string }) 
               {[
                 {
                   eyebrow: "Bills",
-                  title: "Change it, then pay from the QR",
-                  text: "Tap the biller, the amount, the number, the plan or the note to change it right on the card, priced live in QIE. Scan the QR or Open to pay; the card follows the bill to Delivered.",
-                  src: "bill-quote",
-                  alt: "The bill card with its QR code, waiting for payment",
+                  title: "Change it, then pay right there",
+                  text: "Tap the biller, the amount, the number, the plan or the note to change it right on the card, priced live in QIE. Pay scans your phone's wallet in; or send QIE to the bill's own address. The card follows the bill to Delivered.",
+                  src: "bill-pay",
+                  alt: "The bill card's Pay: a wallet code to scan, then Send QIE from any wallet or an exchange",
                 },
                 {
                   eyebrow: "Bridge",
