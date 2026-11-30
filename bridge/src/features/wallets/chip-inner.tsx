@@ -1,54 +1,68 @@
 "use client";
 
-import { useAppKit } from "@reown/appkit/react";
+import { useAppKitAccount } from "@reown/appkit/react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
-import { findChain } from "@/engine/chains";
-import { SOLANA_CHAIN_ID, TON_CHAIN_ID, TRON_CHAIN_ID } from "@/engine/vm";
 import { shortAddress } from "@/lib/format";
 
+import { watchConnectErrors } from "./kit";
 import { useQieName } from "./use-qie-name";
-import { useVmAccounts } from "./use-vm-accounts";
+import { ChainLogo, FAMILIES, WalletsSheet, useFamilyConnections } from "./wallet-sheet";
+import { openWallets } from "./wallet-sheet-store";
 
-/** Each other wallet that's connected, as its chain's logo stacked before the EVM name. */
-const VM_CHAIN = { svm: SOLANA_CHAIN_ID, tvm: TRON_CHAIN_ID, ton: TON_CHAIN_ID } as const;
+/** "Restoring…" at most this long after load: a reconnect that hangs mustn't hide Connect. */
+const RESTORE_MS = 5_000;
 
-/** The header's wallet control: Connect, Restoring… after a reload, or the connected wallet by its .qie name. */
+/**
+ * The header's wallet control. It always opens "Your wallets", where each chain family (EVM, Solana, Tron, TON) connects
+ * on its own: someone starting from TON never has to go through an EVM wallet first. Nothing connected: Connect.
+ * Anything connected: the logo of each connected family and the EVM wallet by its .qie name. "Restoring…" while AppKit
+ * reconnects after a reload. It also renders "Your wallets" once per page, and makes failed connects say why.
+ */
 export default function ChipInner() {
   const { address, status } = useConnection();
-  const { open } = useAppKit();
+  const kit = useAppKitAccount({ namespace: "eip155" });
   const name = useQieName(address);
-  const vms = useVmAccounts();
-  const others = (Object.keys(VM_CHAIN) as (keyof typeof VM_CHAIN)[]).filter((vm) => vms[vm]).map((vm) => ({ vm, chain: findChain(VM_CHAIN[vm]), address: vms[vm]! }));
-  if (status === "reconnecting" || status === "connecting") {
-    return (
-      <Button variant="secondary" className="h-10 rounded-full px-4" disabled>
-        Restoring…
-      </Button>
-    );
-  }
-  if (!address) {
-    return (
-      <Button className="h-10 rounded-full px-5" onClick={() => void open({ view: "Connect", namespace: "eip155" })}>
-        Connect
-      </Button>
-    );
-  }
+  const connected = useFamilyConnections();
+  const families = FAMILIES.filter((f) => connected[f.vm]);
+
+  useEffect(() => watchConnectErrors((text) => toast.error(text, { duration: 10_000 })), []);
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setFresh(false), RESTORE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const restoring = fresh && !families.length && (status === "reconnecting" || kit.status === "reconnecting");
   return (
-    <Button variant="secondary" className="h-10 rounded-full px-4 font-mono text-sm" onClick={() => void open({ view: "Account" })}>
-      {others.length ? (
-        <span className="flex -space-x-1.5" aria-label={`Also connected: ${others.map((o) => `${o.chain?.name} ${shortAddress(o.address)}`).join(", ")}`}>
-          {others.map((o) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={o.vm} src={o.chain?.logo} alt="" width={18} height={18} title={`${o.chain?.name} · ${shortAddress(o.address)}`} className="size-[18px] rounded-md ring-2 ring-secondary" />
-          ))}
-        </span>
+    <>
+      {restoring ? (
+        <Button variant="secondary" className="h-10 rounded-full px-4" disabled>
+          Restoring…
+        </Button>
+      ) : !families.length ? (
+        <Button className="h-10 rounded-full px-5" onClick={openWallets}>
+          Connect
+        </Button>
       ) : (
-        <span aria-hidden className="size-2 rounded-full bg-success" />
+        <Button
+          variant="secondary"
+          className="h-10 gap-2 rounded-full pl-1.5 pr-4 font-mono text-sm"
+          aria-label={`Your wallets: ${families.map((f) => `${f.name} ${shortAddress(connected[f.vm]!.address)}`).join(", ")}`}
+          onClick={openWallets}
+        >
+          <span className="flex -space-x-2">
+            {families.map((f) => (
+              <ChainLogo key={f.vm} chainId={f.chainId} size={26} className="ring-2 ring-secondary" />
+            ))}
+          </span>
+          {address ? (name ?? shortAddress(address)) : families.length === 1 ? shortAddress(connected[families[0].vm]!.address) : `${families.length} wallets`}
+        </Button>
       )}
-      {name ?? shortAddress(address)}
-    </Button>
+      <WalletsSheet />
+    </>
   );
 }
-

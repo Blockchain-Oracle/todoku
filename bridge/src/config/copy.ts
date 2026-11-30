@@ -28,14 +28,6 @@ export const COPY = {
   activityUnread: "Todoku Bridge's server didn't answer, so your transfers can't be listed right now. Your money is where each transfer left it.",
   strandedOn: (chain: string) => `waiting on ${chain} · one tap finishes it`,
   otherWallet: (who: string) => `That transfer was sent from ${who}. Connect that wallet to continue it.`,
-  vmConnectFailed: (chain: string, wallet: string | null, why: string | undefined) => {
-    const who = wallet ?? "Your wallet";
-    const reason = why ? ` (${why.trim().replace(/\.$/, "").slice(0, 140)})` : "";
-    const metaMask = chain === "Solana" && (!wallet || /metamask/i.test(wallet));
-    return metaMask
-      ? `${who} didn't connect for Solana${reason}. In MetaMask, only an account made from your recovery phrase has a Solana address; an imported account has none. Switch to such an account in MetaMask, or use Phantom or Solflare, then connect again.`
-      : `${who} didn't connect for ${chain}${reason}. Connect again, or pick another wallet.`;
-  },
   twoWallets: (vm: string) => `Your ${vm} wallet sends it; your EVM wallet receives it on BNB Chain and signs QIE's release.`,
   destWallet: (vm: string) => `It lands in your ${vm} wallet: connect it so Relay pays that address.`,
   pickerEmpty: (q: string) => `No token matches “${q}”. Todoku moves tokens on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron, TON and QIE.`,

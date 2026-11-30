@@ -4,7 +4,12 @@ import { type AppKitNetwork, solana, tronMainnet } from "@reown/appkit/networks"
 import { createAppKit } from "@reown/appkit/react";
 import { SolanaAdapter } from "@reown/appkit-adapter-solana/react";
 import { TronAdapter } from "@reown/appkit-adapter-tron";
+import { BinanceWalletAdapter } from "@tronweb3/tronwallet-adapter-binance";
+import { BitKeepAdapter } from "@tronweb3/tronwallet-adapter-bitkeep";
+import { MetaMaskAdapter as MetaMaskTronAdapter } from "@tronweb3/tronwallet-adapter-metamask-tron";
+import { OkxWalletAdapter } from "@tronweb3/tronwallet-adapter-okxwallet";
 import { TronLinkAdapter } from "@tronweb3/tronwallet-adapter-tronlink";
+import { TrustAdapter } from "@tronweb3/tronwallet-adapter-trust";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect } from "react";
@@ -13,6 +18,7 @@ import { WagmiProvider } from "wagmi";
 import { clientEnv } from "@/config/env";
 
 import { networks, projectId, qie, wagmiAdapter, wagmiConfig } from "./config";
+import { setTonTheme } from "./ton";
 
 /**
  * The wallet layer, loaded after first paint (see with-wallet.tsx). `createAppKit` runs once, at module scope, as
@@ -26,7 +32,18 @@ import { networks, projectId, qie, wagmiAdapter, wagmiConfig } from "./config";
  * AppKit's TON adapter can't connect remotely.
  */
 const solanaAdapter = new SolanaAdapter();
-const tronAdapter = new TronAdapter({ walletAdapters: [new TronLinkAdapter({ openUrlWhenWalletNotFound: false, checkTimeout: 3000 })] });
+// Every Tron wallet Reown lists an adapter for (installation#tron): TronLink alone left MetaMask, Trust, OKX, Bitget and
+// Binance users with nothing to pick on Tron.
+const tronAdapter = new TronAdapter({
+  walletAdapters: [
+    new TronLinkAdapter({ openUrlWhenWalletNotFound: false, checkTimeout: 3000 }),
+    new MetaMaskTronAdapter(),
+    new TrustAdapter({ openUrlWhenWalletNotFound: false }),
+    new OkxWalletAdapter({ openUrlWhenWalletNotFound: false }),
+    new BitKeepAdapter({ openUrlWhenWalletNotFound: false }),
+    new BinanceWalletAdapter({ openUrlWhenWalletNotFound: false }),
+  ],
+});
 
 /** Payday Paper's ink is the action colour, so AppKit's accent follows it in each theme. */
 const ACCENT = { light: "#161617", dark: "#F2EFE9" } as const;
@@ -45,6 +62,11 @@ export const appKit = createAppKit({
   },
   chainImages: { [qie.id]: "/tokens/qie.webp" },
   features: { analytics: false, email: false, socials: false, swaps: false, onramp: false, history: false, send: false, receive: false },
+  // The bridge switches chains itself, step by step; AppKit's own network list mixed EVM chains with Solana and TRON and
+  // left people unsure what was connected where. Todoku's "Your wallets" shows each family instead.
+  enableNetworkSwitch: false,
+  // A wallet sitting on a chain the bridge doesn't list (Linea, zkSync…) is fine: no "switch network" dialog.
+  allowUnsupportedChain: true,
   enableWalletGuide: false,
   themeVariables: {
     "--apkt-font-family": "var(--font-funnel-sans), system-ui, sans-serif",
@@ -79,6 +101,7 @@ function ThemeSync() {
     const mode = resolvedTheme === "dark" ? "dark" : "light";
     appKit.setThemeMode(mode);
     appKit.setThemeVariables({ "--apkt-accent": ACCENT[mode] });
+    setTonTheme(mode);
   }, [resolvedTheme]);
   return null;
 }

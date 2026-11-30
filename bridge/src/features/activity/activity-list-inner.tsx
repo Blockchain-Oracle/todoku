@@ -1,6 +1,5 @@
 "use client";
 
-import { useAppKit } from "@reown/appkit/react";
 import { ArrowRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { COPY } from "@/config/copy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TransferRows } from "@/features/explorer/list";
+import { connectFamily } from "@/features/wallets/wallet-sheet-store";
 import { LogoImage } from "@/components/ui/token-logo";
 import { EVM_SOURCE_CHAINS, findChain } from "@/engine/chains";
 import { chainCode, transferRow } from "@/features/explorer/row";
@@ -151,12 +151,11 @@ function NotConnected({ onConnect }: { onConnect: () => void }) {
 /** Your transfers, from the server's record (any browser), newest first, as tickets; yours to sign lead to the card. */
 export default function ActivityListInner() {
   const { address } = useConnection();
-  const { open } = useAppKit();
   const { transfers, loading, error, refetch } = useActivity(address);
   const now = useNow(30_000);
   const groups = useMemo(() => groupsOf(transfers, now), [transfers, now]);
 
-  if (!address) return <NotConnected onConnect={() => void open({ view: "Connect", namespace: "eip155" })} />;
+  if (!address) return <NotConnected onConnect={() => void connectFamily("evm")} />;
   if (loading) return <Skeleton className="h-44 rounded-[28px]" />;
   if (error) {
     return (

@@ -1,11 +1,12 @@
 "use client";
 
-import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
+import { useAppKitAccount } from "@reown/appkit/react";
 import { useConnection } from "wagmi";
 
 import type { Vm } from "@/engine/vm";
 
-import { connectTon, useTonAddress } from "./ton";
+import { useTonAddress } from "./ton";
+import { connectFamily } from "./wallet-sheet-store";
 
 /**
  * Every wallet the person has connected, one per VM: the EVM wallet receives on BNB Chain and signs QIE's
@@ -24,11 +25,7 @@ export function useVmAccounts(): Record<Vm, string | undefined> {
   };
 }
 
-/** Open the right wallet list for a VM (AppKit for EVM, Solana and Tron; TON Connect for TON). */
+/** Connect a VM's wallet: AppKit's own wallet list for EVM, Solana or Tron; TON Connect's for TON. */
 export function useConnectVm(): (vm: Vm) => void {
-  const { open } = useAppKit();
-  return (vm) => {
-    if (vm === "ton") return void connectTon();
-    void open({ view: "Connect", namespace: vm === "evm" ? "eip155" : vm === "svm" ? "solana" : "tron" });
-  };
+  return (vm) => void connectFamily(vm);
 }
