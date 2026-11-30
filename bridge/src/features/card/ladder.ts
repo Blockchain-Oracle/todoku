@@ -61,16 +61,19 @@ const SHORT: Record<ConditionId, string> = {
 
 export function ladder(i: LadderInput): Rung {
   if (i.wallet === "restoring") return { label: "Restoring your wallet…", disabled: true, tone: "idle" };
+  // Sending from Solana, Tron or TON: that wallet first (it's where the money starts), then the EVM wallet that receives
+  // on BNB Chain and signs QIE's release.
+  const fromOther = Boolean(i.source && i.source.vm !== "evm");
+  if (i.source && fromOther && !i.source.connected)
+    return { label: `Connect a ${VM_NAME[i.source.vm]} wallet to send`, act: { kind: "connect", vm: i.source.vm }, tone: "primary", note: { tone: "info", text: COPY.twoWallets(VM_NAME[i.source.vm]) } };
   if (i.wallet === "none") {
+    if (fromOther) return { label: "Connect an EVM wallet to receive", act: { kind: "connect" }, tone: "primary", note: { tone: "info", text: COPY.evmReceives } };
     const note = i.from && i.raw && !i.route && i.minimum && !i.stale ? { tone: "info" as const, text: COPY.belowMin(i.minimum.amount, i.from.symbol) } : undefined;
     return { label: "Connect wallet", act: { kind: "connect" }, tone: "primary", note };
   }
   if (!i.walletOk) return { label: "This wallet can't use QIE's bridge", disabled: true, tone: "idle", note: { tone: "error", text: COPY.contractWallet } };
   if (!i.from) return { label: "Pick a token to send", act: { kind: "pick", label: "Pick a token to send", side: "from" }, tone: "fix" };
   if (!i.to) return { label: "Pick what you get", act: { kind: "pick", label: "Pick what you get", side: "to" }, tone: "fix" };
-  // Two wallets: the chain you send from, and (always) the EVM wallet that receives on BNB Chain and signs the release.
-  if (i.source && i.source.vm !== "evm" && !i.source.connected)
-    return { label: `Connect a ${VM_NAME[i.source.vm]} wallet to send`, act: { kind: "connect", vm: i.source.vm }, tone: "primary", note: { tone: "info", text: COPY.twoWallets(VM_NAME[i.source.vm]) } };
   if (i.dest && i.dest.vm !== "evm" && !i.dest.address)
     return { label: `Connect a ${VM_NAME[i.dest.vm]} wallet to receive`, act: { kind: "connect", vm: i.dest.vm }, tone: "primary", note: { tone: "info", text: COPY.destWallet(VM_NAME[i.dest.vm]) } };
   if (!i.raw || i.raw === 0n) return { label: "Enter an amount", disabled: true, tone: "idle" };

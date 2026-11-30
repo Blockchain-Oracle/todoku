@@ -60,6 +60,9 @@ export function watchConnectErrors(say: (text: string) => void): void {
     if (data?.event !== "CONNECT_ERROR") return;
     const ns = appKit.getActiveChainNamespace();
     if (ns !== "solana" && ns !== "tron") return;
+    // Only a connect the person is in the middle of (AppKit's window open on a wallet). A WalletConnect code nobody
+    // scanned expires on its own ("Proposal expired"): that isn't a failure to report.
+    if (!appKit.isOpen() || /expired|timed? ?out/i.test(data.properties?.message ?? "")) return;
     const wallet = appKit.getState().connectingWallet?.name ?? null;
     forgetFamily(ns);
     void appKit.close();

@@ -60,6 +60,14 @@ export function setTonTheme(next: "light" | "dark"): void {
   });
 }
 
+/** Close TON Connect's window if it's open (before AppKit's opens: never two wallet windows at once). */
+export function closeTonModal(): void {
+  if (!ui) return;
+  void ui.then((instance) => {
+    if (instance.modalState.status === "opened") instance.closeModal();
+  });
+}
+
 export async function disconnectTon(): Promise<void> {
   if (!ui) return;
   await (await ui).disconnect();

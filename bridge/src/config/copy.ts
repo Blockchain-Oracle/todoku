@@ -29,6 +29,7 @@ export const COPY = {
   strandedOn: (chain: string) => `waiting on ${chain} · one tap finishes it`,
   otherWallet: (who: string) => `That transfer was sent from ${who}. Connect that wallet to continue it.`,
   twoWallets: (vm: string) => `Your ${vm} wallet sends it; your EVM wallet receives it on BNB Chain and signs QIE's release.`,
+  evmReceives: "Your EVM wallet receives it on BNB Chain and signs QIE's release.",
   destWallet: (vm: string) => `It lands in your ${vm} wallet: connect it so Relay pays that address.`,
   pickerEmpty: (q: string) => `No token matches “${q}”. Todoku moves tokens on Ethereum, BNB Chain, Base, Arbitrum, Optimism, Polygon, Avalanche, Solana, Tron, TON and QIE.`,
   noPair: "No route between these two tokens",

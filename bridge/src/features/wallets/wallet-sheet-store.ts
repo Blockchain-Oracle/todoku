@@ -38,10 +38,12 @@ export function useWalletsOpen(): boolean {
 /** Connect one family: AppKit's own wallet list for EVM, Solana or Tron; TON Connect's for TON. */
 export async function connectFamily(vm: Vm): Promise<void> {
   closeWallets();
+  const [{ appKit }, ton] = await Promise.all([import("./wallet-root"), import("./ton")]);
+  // One wallet window at a time.
   if (vm === "ton") {
-    const { connectTon } = await import("./ton");
-    return connectTon();
+    if (appKit.isOpen()) await appKit.close();
+    return ton.connectTon();
   }
-  const { appKit } = await import("./wallet-root");
+  ton.closeTonModal();
   await appKit.open({ view: "Connect", namespace: vm === "evm" ? "eip155" : vm === "svm" ? "solana" : "tron" });
 }

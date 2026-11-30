@@ -32,6 +32,9 @@ describe("the card's button ladder (one missing thing at a time, from the graph)
   it("reaches Review, the only primary button besides Connect", () => {
     expect(ladder(base)).toMatchObject({ label: "Review", tone: "primary", act: { kind: "review" } });
     expect(ladder({ ...base, wallet: "none" })).toMatchObject({ label: "Connect wallet", tone: "primary" });
+    // From TON (or Solana, Tron): the sending wallet first, then the EVM wallet that receives.
+    expect(ladder({ ...base, wallet: "none", source: { vm: "ton", connected: false } })).toMatchObject({ label: "Connect a TON wallet to send", act: { kind: "connect", vm: "ton" } });
+    expect(ladder({ ...base, wallet: "none", source: { vm: "ton", connected: true } })).toMatchObject({ label: "Connect an EVM wallet to receive", act: { kind: "connect" } });
   });
   it("never says 'Not enough' while the balance is unknown", () => {
     expect(ladder({ ...base, balance: { state: "loading", raw: 0n, text: "" } }).label).toBe("Reading your balance…");

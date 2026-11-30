@@ -23,12 +23,15 @@ import { closeWallets, connectFamily, useWalletsOpen } from "./wallet-sheet-stor
  * which knows one family at a time. Connect opens AppKit's own wallet list for that family (TON Connect's for TON).
  */
 
-export const FAMILIES: { vm: Vm; name: string; does: string; chainId: number }[] = [
-  { vm: "evm", name: "EVM", does: "Ethereum, Base, BNB Chain, QIE and 4 more", chainId: 1 },
-  { vm: "svm", name: "Solana", does: "SOL, USDC and USDT on Solana", chainId: SOLANA_CHAIN_ID },
-  { vm: "tvm", name: "Tron", does: "TRX and USDT on Tron", chainId: TRON_CHAIN_ID },
-  { vm: "ton", name: "TON", does: "TON and USDT on TON", chainId: TON_CHAIN_ID },
+export const FAMILIES: { vm: Vm; name: string; chainId: number }[] = [
+  { vm: "evm", name: "EVM", chainId: 1 },
+  { vm: "svm", name: "Solana", chainId: SOLANA_CHAIN_ID },
+  { vm: "tvm", name: "Tron", chainId: TRON_CHAIN_ID },
+  { vm: "ton", name: "TON", chainId: TON_CHAIN_ID },
 ];
+
+/** The EVM chains one EVM wallet covers here, shown as logos under "EVM". */
+const EVM_CHAINS = [1, 8453, 56, 42161, 10, 137, 43114, 1990];
 
 export interface FamilyConnection {
   address: string;
@@ -75,7 +78,6 @@ export function WalletsSheet() {
   return (
     <ResponsiveSheet open={open} onOpenChange={(next) => (next ? undefined : closeWallets())} title={FAMILIES.some((f) => connected[f.vm]) ? "Your wallets" : "Connect a wallet"}>
       <div className="flex flex-col gap-2 pb-2">
-        <p className="pb-1 text-sm text-muted-foreground">One wallet for each kind of chain. Connect the one you send from; QIE&apos;s side needs an EVM wallet.</p>
         <ul className="flex flex-col gap-2">
           {FAMILIES.map((f) => {
             const c = connected[f.vm];
@@ -96,7 +98,15 @@ export function WalletsSheet() {
                     <span className="font-semibold">{f.name}</span>
                     {c?.wallet ? <span className="truncate text-sm text-muted-foreground">· {c.wallet}</span> : null}
                   </span>
-                  <span className={cn("block truncate text-sm", c ? "font-mono text-foreground/80" : "text-muted-foreground")}>{c ? shortAddress(c.address) : f.does}</span>
+                  {c ? (
+                    <span className="block truncate font-mono text-sm text-foreground/80">{shortAddress(c.address)}</span>
+                  ) : f.vm === "evm" ? (
+                    <span className="mt-1 flex -space-x-1" aria-label="Ethereum, Base, BNB Chain, Arbitrum, Optimism, Polygon, Avalanche and QIE">
+                      {EVM_CHAINS.map((id) => (
+                        <ChainLogo key={id} chainId={id} size={18} className="ring-2 ring-secondary" />
+                      ))}
+                    </span>
+                  ) : null}
                 </span>
                 {c ? (
                   <Button
