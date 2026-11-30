@@ -13,7 +13,7 @@ import type { Token } from "@/engine/tokens";
 import { publicClient } from "@/server/chain/clients";
 import { rateLimit } from "@/server/rate-limit";
 import { popularTokens, searchTokens } from "@/server/tokens";
-import { relayStatus } from "@/server/transfers/relay-status";
+import { relayByDepositAddress, relayStatus } from "@/server/transfers/relay-status";
 
 import { bridgeApi } from "./api";
 import { BRIDGE_CARD_SHELL, BRIDGE_CARD_VERSION } from "./generated/bridge-card-html";
@@ -302,16 +302,17 @@ export function createBridgeMcpServer(ip: string, connectorUrl: string, forClaud
     "bridge_relay_seen",
     {
       title: "Has the deposit arrived",
-      description: "Internal to the Todoku Bridge card: what Relay has seen of a request (the deposit and the fill).",
-      inputSchema: z.object({ requestId: z.string().max(100) }),
+      description: "Internal to the Todoku Bridge card: what Relay has seen of a request (the deposit and the fill). With depositAddress, an open address's own request is found by the address (its id comes back as requestId).",
+      inputSchema: z.object({ requestId: z.string().max(100), depositAddress: z.string().min(20).max(64).optional() }),
       annotations: { readOnlyHint: true },
       _meta: APP_ONLY,
     },
-    async ({ requestId }) => {
+    async ({ requestId, depositAddress }) => {
       // Per caller (a new requestId each time can't get around it), and per request.
       if (!rateLimit(`mcp-relay:${ip}`, 120, 60_000).ok || !rateLimit(`mcp-relay:${requestId}`, 60, 60_000).ok) return failure("Busy. Try again in a minute.");
-      const status = await relayStatus(requestId).catch(() => null);
-      return result({ state: status?.state ?? "unknown", inTx: status?.inTx ?? null, fillTx: status?.fillTx ?? null, refundTx: status?.refundTx ?? null }, "ok");
+      let status: (Awaited<ReturnType<typeof relayStatus>> & { requestId?: string }) | null = await relayStatus(requestId).catch(() => null);
+      if (depositAddress && !status?.inTx) status = (await relayByDepositAddress(depositAddress).catch(() => null)) ?? status;
+      return result({ requestId: status?.requestId ?? requestId, state: status?.state ?? "unknown", inTx: status?.inTx ?? null, fillTx: status?.fillTx ?? null, refundTx: status?.refundTx ?? null }, "ok");
     },
   );
 

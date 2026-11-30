@@ -63,6 +63,8 @@ type ItemData = z.infer<typeof itemData>;
 const isSign = (d: ItemData | null | undefined): d is z.infer<typeof signData> => Boolean(d && "sign" in d);
 
 export const relayQuoteSchema = z.object({
+  /** /quote/v3 names the request here (its steps carry none); the keyless /quote names it on each step. */
+  requestId: z.string().nullish(),
   steps: z.array(stepSchema),
   fees: z.object({ gas: amountUsd, relayer: amountUsd, app: amountUsd }).partial(),
   details: z.object({
@@ -119,7 +121,12 @@ export function parseRelayQuote(json: unknown, lane: LaneId, origin = 0): Router
     swapImpactPct: q.details.swapImpact?.percent ?? null,
     totalImpactPct: q.details.totalImpact?.percent ?? null,
     steps,
-    requestId: q.steps.find((s) => s.requestId)?.requestId ?? null,
+    // The request to follow: on the steps (keyless /quote), at the top (/quote/v3), or in a step's status check.
+    requestId:
+      q.steps.find((s) => s.requestId)?.requestId ??
+      q.requestId ??
+      q.steps.map((s) => s.check?.endpoint ?? s.items?.find((i) => i.check)?.check?.endpoint).find(Boolean)?.match(/requestId=(0x[0-9a-fA-F]+)/)?.[1] ??
+      null,
     depositAddress: (() => {
       const d = q.steps.find((s) => s.depositAddress)?.depositAddress;
       return typeof d === "string" ? d : (d?.address ?? null);

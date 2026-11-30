@@ -470,6 +470,17 @@ async function relaySaw(requestId: string, waitMs: number): Promise<string> {
   }
   throw new Error("Relay hasn’t seen it yet. If it went out, it will show up: try again in a minute.");
 }
+/** A deposit address's money arriving: Relay's request for it (an open address makes its own), and the deposit. */
+async function depositSaw(requestId: string, address: string, waitMs: number): Promise<{ requestId: string; inTx: string }> {
+  const until = Date.now() + waitMs;
+  while (Date.now() < until) {
+    const r = await call<{ requestId: string; state: string; inTx: string | null }>("bridge_relay_seen", { requestId, depositAddress: address });
+    if (r.ok && r.data.inTx) return { requestId: r.data.requestId || requestId, inTx: r.data.inTx };
+    if (r.ok && r.data.state === "refunded") throw new Error("Relay sent it back on the chain it came from.");
+    await sleep(POLL_MS);
+  }
+  throw new Error("Relay hasn’t seen it yet. If it went out, it will show up: try again in a minute.");
+}
 /** Gas on a chain before a signature: what the wallet holds, or Todoku's fee cover, waited for. */
 async function haveGas(chainId: number, need: bigint, ask: () => Promise<{ ok: boolean; error?: string }>): Promise<"held" | "covered"> {
   const read = async () => {
@@ -794,7 +805,9 @@ async function watchDeposit(mine: Run): Promise<void> {
   if (!mine.requestId) return;
   const sent = mine.from;
   try {
-    mine.sourceTx = await relaySaw(mine.requestId, 60 * 60_000);
+    const seen = deposit ? await depositSaw(mine.requestId, deposit.address, 60 * 60_000) : { requestId: mine.requestId, inTx: await relaySaw(mine.requestId, 60 * 60_000) };
+    mine.requestId = seen.requestId;
+    mine.sourceTx = seen.inTx;
   } catch (error) {
     if (run !== mine) return;
     runError = (error as Error).message;
