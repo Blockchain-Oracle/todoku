@@ -21,7 +21,9 @@ export interface DemoFilm {
  * embedding off), /demo shows the cover marked "Demo video · coming soon".
  */
 export const FILM: DemoFilm = {
-  videoId: null,
+  // https://youtu.be/ibc-3TZ_pL8. While YouTube calls it private (or embedding is off), /demo shows the cover; it plays
+  // here within five minutes of being made public or unlisted (the oEmbed check in src/server/demo-film.ts).
+  videoId: "ibc-3TZ_pL8",
   title: "Todoku on QIE mainnet",
   length: "",
   blurb: "A Nigerian bill paid with QIE and held in the escrow until it arrives, and coins bridged into QIE from another chain.",

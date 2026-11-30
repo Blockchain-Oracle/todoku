@@ -27,7 +27,7 @@ Todoku
 | LinkedIn profile | Your own profile URL |
 | Project website | `https://todokupay.xyz` |
 | GitHub repo | `https://github.com/Blockchain-Oracle/todoku` (make it public first) |
-| Product video | The YouTube link of the demo |
+| Product video | `https://youtu.be/ibc-3TZ_pL8` (or `https://todokupay.xyz/demo`, which plays it with the transactions under it). Set it to Unlisted or Public, with embedding on |
 
 ## Step 3 · Social (optional)
 

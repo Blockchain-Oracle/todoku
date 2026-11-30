@@ -169,6 +169,8 @@ An agent with its own wallet can pass `payer` to `quote` and get the unsigned tr
   </a>
 </p>
 
+<p align="center"><b>▶ <a href="https://youtu.be/ibc-3TZ_pL8">Watch the demo on YouTube</a></b> · or on <a href="https://todokupay.xyz/demo">todokupay.xyz/demo</a>, with the mainnet transactions it shows</p>
+
 Follow the proof yourself:
 
 1. [Try it](https://todokupay.xyz/app): a guest account, your free ₦100, the receipt with its two mainnet transactions.
@@ -313,7 +315,7 @@ QIE Hackathon 3.0's Commerce & Real World track asks builders to "Bring blockcha
 | **Open-source smart contracts** | Three contracts, MIT, with 49 Foundry tests: unit, invariant, the bill address, the feed, a fork of QIE mainnet through the real QIEDEX router, and the QIE testnet | [`contracts/src`](contracts/src) · [`contracts/test`](contracts/test) |
 | **Live public app** | The site, the app, the scorecard and the docs, and Todoku Bridge | [todokupay.xyz](https://todokupay.xyz) · [bridge.todokupay.xyz](https://bridge.todokupay.xyz) |
 | **Public repository** | This repository, MIT | — |
-| **Demo video** | A guest's free bill delivered, a refund in seconds, a bill paid by sending QIE to its address, an AI card, the bridge | [Demo video](#demo-video) |
+| **Demo video** | A guest's free bill delivered, a refund in seconds, a bill paid by sending QIE to its address, an AI card, the bridge | [YouTube](https://youtu.be/ibc-3TZ_pL8) · [todokupay.xyz/demo](https://todokupay.xyz/demo) |
 | **Documentation** | 49 pages in four tabs (Guide, QIE, Developers, Trust), captured on mainnet production, with `llms.txt` and a Markdown copy of every page | [todokupay.xyz/docs](https://todokupay.xyz/docs) |
 | **Team presentation** | The problem, the idea, one real order, QIE, the business and the team | [todokupay.xyz/deck](https://todokupay.xyz/deck) · [PDF](.github/submission/todoku-deck.pdf) |
 | **Innovation (30%)** | Bills that settle on delivery: the provider's answer decides where the money goes, and the payer can always take it back. A bill gets its own address any wallet or exchange can pay. QIE becomes an exact stable amount inside the payment, so neither side carries QIE's price risk. AI apps price bills but never hold money | [`TodokuEscrow.sol`](contracts/src/TodokuEscrow.sol) · [`PayInbox.sol`](contracts/src/PayInbox.sol) |
