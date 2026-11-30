@@ -199,6 +199,16 @@ export default function CardInner() {
     const ns = kitState.activeChain;
     if (ns !== "solana" && ns !== "tron") return;
     void close();
+    // Forget the attempt, so AppKit doesn't try that wallet again for this chain on every load (a request left
+    // pending in MetaMask makes its next connect, the EVM one included, fail as "a previous request is still active").
+    try {
+      localStorage.removeItem(`@appkit/${ns}:connected_connector_id`);
+      if (ns === "solana") localStorage.removeItem("@appkit/solana_wallet");
+      const kept = (localStorage.getItem("@appkit/connected_namespaces") ?? "").split(",").filter((n) => n && n !== ns);
+      localStorage.setItem("@appkit/connected_namespaces", kept.join(","));
+    } catch {
+      // Storage blocked (private mode): nothing was remembered either.
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- answering an event from AppKit, outside React
     setNotice({ text: COPY.vmConnectFailed(ns === "solana" ? "Solana" : "Tron", kitState.connectingWallet?.name ?? null, data.properties?.message) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per AppKit event
