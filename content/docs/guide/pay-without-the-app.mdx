@@ -26,7 +26,7 @@ You don't need to connect anything to pay a bill. Any wallet or exchange that ca
 </Step>
 <Step>
 
-**Send it** from any wallet or exchange. The page shows "Watching for your QIE…" with a 30-minute timer.
+**Scan it with your phone, or send it** from any wallet or exchange. The page shows "Watching for your QIE…" with a 30-minute timer.
 
 </Step>
 <Step>
@@ -37,6 +37,16 @@ You don't need to connect anything to pay a bill. Any wallet or exchange that ca
 </Steps>
 
 <Shot src="send-qie" url="todokupay.xyz/app/pay/airtime" alt="Review payment with the bill's own address: ₦500 MTN airtime to 0801 111 1111, a QR, Send exactly 2.1863 QIE, To this address 0x160d…ad39, QIE network only, Watching for your QIE with a 29:56 timer, and the refund address" caption="The bill's own address, on QIE mainnet" />
+
+## Scanning with a phone
+
+The QR opens Todoku's page for this address (`todokupay.xyz/send/<order>`), not a bare payment link. A QR can't add a network to a wallet: a payment link that names chain 1990 fails in any wallet that doesn't have QIE yet. A page open inside the wallet can ask it to, so:
+
+| You scan with | What happens |
+| --- | --- |
+| A wallet app's scanner (MetaMask and others) | The page opens in the wallet's own browser. **Pay x QIE from this wallet** asks the wallet to add the QIE network if it isn't there, switches to it, and sends what's still owed |
+| The phone's camera | The page opens in the phone's browser. **MetaMask**, **Trust**, **Coinbase** and **OKX** reopen it inside that wallet app, where the button above pays |
+| An exchange, or a wallet with no browser | Copy **Send exactly** and **To this address** instead. **Add the QIE network to your wallet yourself** lists the network name, RPC URL, chain ID 1990, symbol QIE and explorer for a wallet's Add network form |
 
 ## Too little, too much, too late
 

@@ -4,7 +4,7 @@ import { and, eq, gt, inArray, lt } from "drizzle-orm";
 import { type Address, type Hex, encodeFunctionData, getAddress, isAddress } from "viem";
 
 import { INBOX } from "@/config/constants";
-import { serverEnv } from "@/config/env";
+import { clientEnv, serverEnv } from "@/config/env";
 import { payInboxFactoryAbi } from "@/lib/abi/pay-inbox-factory";
 import { publicClient } from "@/server/chain/client";
 import { activeChainId } from "@/server/chain/network";
@@ -55,6 +55,12 @@ export interface InboxView {
   chainId: number;
   /** EIP-681 payment request for wallets that read it (MetaMask Mobile with QIE added): `ethereum:<addr>@1990?value=`. */
   paymentUri: string;
+  /**
+   * What the QR holds: Todoku's page for this address (`/send/<orderId>`). A phone camera opens it, and a wallet's
+   * scanner opens it in the wallet's own browser, where the page adds QIE to the wallet before sending. The EIP-681
+   * link above fails in any wallet that doesn't have QIE yet, and no QR can add a network.
+   */
+  scanUrl: string;
   amountLocal: number;
   currency: string;
 }
@@ -117,6 +123,7 @@ export async function inboxView(orderId: string): Promise<InboxView | null> {
     expiresAt: inbox.expiresAt.toISOString(),
     chainId,
     paymentUri: `ethereum:${getAddress(inbox.address)}@${chainId}?value=${sendWei.toString()}`,
+    scanUrl: `${new URL(clientEnv.NEXT_PUBLIC_APP_URL).origin}/send/${orderId}`,
     amountLocal: Number(order.amountLocal),
     currency: order.currency,
   };

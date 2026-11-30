@@ -94,7 +94,7 @@ let answered = false;
 const editKeys = new Map<string, string>();
 
 // ── paying in the card ──
-type Inbox = { orderId: string; address: string; refundTo: string; sendWei: string; receivedWei: string; expiresAt: string; paymentUri: string; status: string; orderStatus: string };
+type Inbox = { orderId: string; address: string; refundTo: string; sendWei: string; receivedWei: string; expiresAt: string; paymentUri: string; scanUrl?: string; status: string; orderStatus: string };
 /** Paying by sending QIE to the bill's own address (instead of from a connected wallet). */
 let sending = false;
 /** Why the card has nothing to show (a tool error). */
@@ -647,8 +647,11 @@ function SendPanel() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col items-center gap-3 rounded-3xl border border-border bg-card p-4">
-        <QRCode value={inbox.paymentUri} size={196} errorCorrection="M" aria-label="QR code with this bill’s QIE address and amount" />
-        <p className="text-center text-xs text-muted-foreground">Scan in a phone wallet that has QIE added, or copy below.</p>
+        {/* Todoku's page for this address: it adds QIE to a wallet that lacks it (no QR can), then pays. */}
+        <QRCode value={inbox.scanUrl ?? inbox.paymentUri} size={196} errorCorrection="M" aria-label="QR code that opens this bill’s payment page on a phone" />
+        <p className="text-center text-xs text-muted-foreground">
+          Scan with your phone’s camera or wallet app. It opens this bill in your wallet, adds the QIE network if it’s missing, and pays. Or copy below.
+        </p>
       </div>
       <CopyRow label="Send exactly" value={`${formatToken(send, 18, 4)} QIE`} copy={formatToken(send, 18, 6).replaceAll(",", "")} />
       <CopyRow label="To this address" value={shortAddr(inbox.address)} copy={inbox.address} mono />

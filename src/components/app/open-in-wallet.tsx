@@ -18,10 +18,12 @@ function links(url: string) {
   ];
 }
 
-export function OpenInWallet() {
-  const [url, setUrl] = useState<string | null>(null);
+/** `to`: the page to open (default: this one). */
+export function OpenInWallet({ to }: { to?: string } = {}) {
+  const [here, setHere] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the page's own address, known only in the browser
-  useEffect(() => setUrl(window.location.href), []);
+  useEffect(() => setHere(window.location.href), []);
+  const url = to ?? here;
   if (!url) return null;
   return (
     <div className="space-y-2 sm:hidden">
