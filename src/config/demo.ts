@@ -21,11 +21,11 @@ export interface DemoFilm {
  * embedding off), /demo shows the cover marked "Demo video · coming soon".
  */
 export const FILM: DemoFilm = {
-  // https://youtu.be/ibc-3TZ_pL8. While YouTube calls it private (or embedding is off), /demo shows the cover; it plays
-  // here within five minutes of being made public or unlisted (the oEmbed check in src/server/demo-film.ts).
+  // https://youtu.be/ibc-3TZ_pL8 (public, 4:24). Should YouTube ever refuse the embed (made private, embedding off),
+  // /demo shows the cover instead, within five minutes (the oEmbed check in src/server/demo-film.ts).
   videoId: "ibc-3TZ_pL8",
-  title: "Todoku on QIE mainnet",
-  length: "",
+  title: "Todoku: pay Nigerian bills with QIE, bridge to QIE from 10 chains",
+  length: "4:24",
   blurb: "A Nigerian bill paid with QIE and held in the escrow until it arrives, and coins bridged into QIE from another chain.",
   chapters: [],
 };
