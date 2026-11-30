@@ -1,7 +1,8 @@
 // Writes MAINNET.md: every QIE mainnet transaction that touches Todoku's contracts and wallets, read from the
-// QIE explorer (Blockscout API v2). Run `pnpm ledger` after new activity; the file is plain Markdown so people and
-// AI readers can follow each hash to the explorer.
-import { writeFileSync } from "node:fs";
+// QIE explorer (Blockscout API v2), and every Todoku Bridge transfer, read from the bridge's public API. Run
+// `pnpm ledger` after new activity; the file is plain Markdown so people and AI readers can follow each hash to its
+// explorer.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const API = "https://mainnet.qie.digital/api/v2";
 const EXPLORER = "https://mainnet.qie.digital";
@@ -16,6 +17,9 @@ const TRACKED = [
   { address: "0xD2Ab8637423196a0769851417c08352294BF60a9", label: "Rewards (cashback and invites)", kind: "wallet", env: "production" },
   { address: "0xb4d9538C9A2E6d67a6dE5602EB0E107563bFe704", label: "Treasury (revenue)", kind: "wallet", env: "production" },
   { address: "0xdA5e9DD839F057E3AA68c0B15dACC681Be32B8c1", label: "Todoku Bridge fee cover", kind: "wallet", env: "bridge" },
+  // A bill's own address (PayInbox) is made and paid through its factory: the operator calls deployAndPay or deployAndSweep.
+  { address: "0x48cdD08c7Ac1d116543946CFDEa2A89817Dcaaff", label: "Bill addresses (production)", kind: "inbox", env: "production" },
+  { address: "0x2FB95c2c28a810E4F65f4f62Fcb4Dc0855dde968", label: "Bill addresses (staging)", kind: "inbox", env: "staging" },
 ];
 const DRIP = "0xda5e9dd839f057e3aa68c0b15dacc681be32b8c1";
 
@@ -83,6 +87,16 @@ function describe(tx, transfers) {
     const naira = answer ? (1e8 / answer).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "?";
     return { kind: "Rate", what: `Naira rate published on chain: ₦${naira} per US dollar (answer ${answer})` };
   }
+  if (target?.kind === "inbox") {
+    const env = target.env;
+    const map = {
+      deployAndPay: ["Payment", `Bill paid by sending QIE to its own address: the address paid the ${env} escrow`],
+      deployAndSweep: ["Refund", `A bill's own address sent everything back to its refund address (${env})`],
+      deploy: ["Escrow", `A bill's own address deployed (${env})`],
+    };
+    const [kind, what] = map[method] ?? ["Escrow", `${method || "call"} on the ${env} bill addresses`];
+    return { kind, what: moved ? `${what} (${moved})` : what };
+  }
   if (target?.kind === "escrow") {
     const env = target.env;
     const map = {
@@ -141,6 +155,107 @@ for (const t of TRACKED) {
   balances.push({ ...t, balance: qie(info.coin_balance), verified: info.is_verified, name: info.name });
 }
 
+// ── Todoku Bridge transfers ─────────────────────────────────────────────────────────────────────────────────
+// The bridge lists its latest transfers; each one is also re-read by id from the last MAINNET.md, so a transfer
+// stays here after it scrolls off that list. If the bridge doesn't answer, the previous section is kept as it was.
+const BRIDGE_API = "https://bridge.todokupay.xyz/api";
+const CHAINS = {
+  1: ["Ethereum", "https://etherscan.io/tx/"],
+  10: ["Optimism", "https://optimistic.etherscan.io/tx/"],
+  56: ["BNB Chain", "https://bscscan.com/tx/"],
+  137: ["Polygon", "https://polygonscan.com/tx/"],
+  1990: ["QIE", `${EXPLORER}/tx/`],
+  8453: ["Base", "https://basescan.org/tx/"],
+  42161: ["Arbitrum", "https://arbiscan.io/tx/"],
+  43114: ["Avalanche", "https://snowtrace.io/tx/"],
+  792703809: ["Solana", "https://solscan.io/tx/"],
+  728126428: ["Tron", "https://tronscan.org/#/transaction/"],
+  224235520: ["TON", "https://tonviewer.com/transaction/"],
+};
+/** Where a QIE Bridge lane's WQIE lands, burns and is released from. */
+const LANE_CHAIN = { bsc: 56, eth: 1 };
+const chainName = (id) => CHAINS[id]?.[0] ?? `chain ${id}`;
+const txLink = (label, hash, chainId) =>
+  CHAINS[chainId] ? `[${label} (${chainName(chainId)})](${CHAINS[chainId][1]}${hash})` : `${label} (${chainName(chainId)}) \`${hash}\``;
+const units = (raw, decimals) => (Number(BigInt(raw ?? "0")) / 10 ** decimals).toLocaleString("en-US", { maximumFractionDigits: 6 });
+
+async function bridgeGet(path) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`${BRIDGE_API}${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+      if (res.ok) return res.json();
+      if (res.status === 404) return null;
+    } catch {
+      // Try again below.
+    }
+    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+  }
+  throw new Error(`Todoku Bridge did not answer ${path}`);
+}
+
+const previous = existsSync(new URL("../MAINNET.md", import.meta.url)) ? readFileSync(new URL("../MAINNET.md", import.meta.url), "utf8") : "";
+const previousBridge = previous.match(/## Todoku Bridge transfers\n[\s\S]*?(?=\n## |$)/)?.[0] ?? null;
+
+let bridgeTransfers = null;
+try {
+  const byId = new Map();
+  for (const t of (await bridgeGet("/transfers"))?.transfers ?? []) byId.set(t.id, t);
+  for (const id of new Set(previousBridge?.match(/t_[a-z0-9]{16}/g) ?? [])) {
+    if (byId.has(id)) continue;
+    const t = await bridgeGet(`/transfers/${id}`);
+    if (t?.id) byId.set(t.id, t);
+  }
+  bridgeTransfers = [...byId.values()].filter((t) => t.state === "done" || t.state === "partial").sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+} catch (error) {
+  console.warn(`Todoku Bridge transfers kept from the last MAINNET.md: ${error.message}`);
+}
+
+/** Every hash a transfer recorded, in the order it happened, with the chain it's on. */
+function bridgeSteps(t) {
+  const laneChain = LANE_CHAIN[t.lane] ?? 56;
+  const steps = (t.legs ?? []).filter((l) => l.tx).map((l) => [l.label ?? "Step", l.tx, l.chainId]);
+  const seen = new Set(steps.map(([, hash]) => hash));
+  const fromTx = [
+    ["Send", t.tx?.source, t.from.chainId],
+    ["Relay fill", t.tx?.fill, laneChain],
+    ["Burn on QIE Bridge", t.tx?.burn, laneChain],
+    ["Release", t.tx?.release, 1990],
+    ["Last step", t.tx?.finish, 1990],
+    ["Refund", t.tx?.refund, t.from.chainId],
+  ];
+  for (const [label, hash, chainId] of fromTx) if (hash && !seen.has(hash)) steps.push([label, hash, chainId]);
+  return steps;
+}
+
+function bridgeRow(t) {
+  const sent = `${units(t.from.amount, t.from.decimals)} ${t.from.symbol} on ${chainName(t.from.chainId)}`;
+  const symbol = t.to?.symbol ?? (t.deliver === "wqie" ? "WQIE" : "QIE");
+  const received = t.releasedQie
+    ? `${units(t.releasedQie, t.to?.decimals ?? 18)} ${symbol} on QIE`
+    : t.wqieArrived
+      ? `${units(t.wqieArrived, 18)} WQIE on ${chainName(LANE_CHAIN[t.lane] ?? 56)}, not released to QIE yet`
+      : "—";
+  const who = `\`${t.user.slice(0, 6)}…${t.user.slice(-4)}\``;
+  const steps = bridgeSteps(t).map(([label, hash, chainId]) => txLink(label, hash, chainId)).join(" · ");
+  return `| ${t.createdAt.replace("T", " ").slice(0, 19)} | \`${t.id}\` | ${t.state === "done" ? "Done" : "Partial"} | ${sent} | ${received} | ${who} | ${steps} |`;
+}
+
+const bridgeSection = bridgeTransfers
+  ? `## Todoku Bridge transfers
+
+Transfers through [Todoku Bridge](https://bridge.todokupay.xyz), read from its public API (\`/api/transfers\`). Every step is signed in the person's own wallets; Todoku never holds a transfer. **Partial** means the coins reached QIE's bridge lane but the person hasn't signed the release yet.
+
+| Time (UTC) | Transfer | State | Sent | Received | Wallet | Transactions |
+| --- | --- | --- | --- | --- | --- | --- |
+${bridgeTransfers.map(bridgeRow).join("\n")}
+`
+  : previousBridge
+    ? `${previousBridge.trimEnd()}\n`
+    : "";
+const bridgeCount = bridgeTransfers
+  ? `- **Todoku Bridge transfers:** ${bridgeTransfers.length} (${bridgeTransfers.filter((t) => t.state === "done").length} done, ${bridgeTransfers.filter((t) => t.state === "partial").length} partial)\n`
+  : "";
+
 const counts = rows.reduce((acc, r) => ((acc[r.kind] = (acc[r.kind] ?? 0) + 1), acc), {});
 const kindOrder = ["Payment", "Release", "Refund", "Reclaim", "Drop", "Reward", "Bridge", "Rate", "Deploy", "Funding", "Admin", "Escrow", "Transfer", "Other"];
 const now = new Date().toISOString().replace("T", " ").slice(0, 16);
@@ -175,8 +290,9 @@ The operators sign releases, refunds, drop claims and rate updates; they never h
 ## Summary
 
 ${kindOrder.filter((k) => counts[k]).map((k) => `- **${k}:** ${counts[k]}`).join("\n")}
-- **Network fees paid, all transactions above:** ${fmtQie(rows.reduce((a, r) => a + r.fee, 0))}
+${bridgeCount}- **Network fees paid, all QIE transactions below:** ${fmtQie(rows.reduce((a, r) => a + r.fee, 0))}
 
+${bridgeSection}
 ## Every transaction
 
 | Time (UTC) | Kind | What happened | Transaction |
@@ -185,4 +301,6 @@ ${rows.map((r) => `| ${r.time.replace("T", " ").slice(0, 19)} | ${r.kind} | ${r.
 `;
 
 writeFileSync(new URL("../MAINNET.md", import.meta.url), md);
-console.log(`MAINNET.md: ${rows.length} transactions (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")})`);
+console.log(
+  `MAINNET.md: ${rows.length} transactions (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}), ${bridgeTransfers ? `${bridgeTransfers.length} bridge transfers` : "bridge transfers kept from the last run"}`,
+);
