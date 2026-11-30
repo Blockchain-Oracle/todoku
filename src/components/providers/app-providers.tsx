@@ -15,6 +15,8 @@ import { sessionQuery } from "@/hooks/session-query";
 import { appChain } from "@/lib/network";
 import { wagmiConfig } from "@/lib/wagmi";
 
+import { WalletSignInHint } from "./wallet-sign-in-hint";
+
 /**
  * Wallet, sign-in and data providers for the app routes only: the landing page and public pages ship no wallet code.
  *
@@ -66,6 +68,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <WagmiProvider config={wagmiConfig}>
           <SessionSync />
+          <WalletSignInHint />
           {children}
           <Toaster position="top-center" richColors closeButton mobileOffset={{ top: "max(env(safe-area-inset-top), 16px)" }} />
         </WagmiProvider>
