@@ -549,7 +549,7 @@ function DirtyBar() {
         <span aria-hidden className="size-2 rounded-full bg-live" />
         Edited
       </span>
-      <Button data-act="reset" variant="ghost" size="sm" disabled={saving}>
+      <Button data-act="reset" variant="outline" size="sm" disabled={saving}>
         Reset
       </Button>
       <Button data-act="update" size="sm" loading={saving}>
@@ -580,7 +580,7 @@ function WalletPanel({ c }: { c: BillCard }) {
               <Copy className="size-3.5" /> Copy code
             </Button>
           )}
-          <Button data-act="cancel-connect" variant="ghost" size="sm">
+          <Button data-act="cancel-connect" variant="outline" size="sm">
             Cancel
           </Button>
         </div>
