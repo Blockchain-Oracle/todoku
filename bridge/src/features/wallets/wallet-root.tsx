@@ -32,6 +32,34 @@ import { setTonTheme } from "./ton";
  * AppKit's TON adapter can't connect remotely.
  */
 const solanaAdapter = new SolanaAdapter();
+/**
+ * What a Tron wallet last said when a connect failed. AppKit reports every one of them as "User rejected the request",
+ * whether TronLink said no, is locked or already has a connection pop-up waiting, or MetaMask's account has no Tron
+ * address (its adapter then finishes without one instead of failing); the wallet's own words are kept here for the
+ * notice (features/wallets/kit.ts).
+ */
+export const tronFailure: { message: string | null; at: number } = { message: null, at: 0 };
+
+const NO_TRON_ADDRESS = "No Tron address shared";
+
+function explained<T extends { connect: (options?: Record<string, unknown>) => Promise<void>; address: string | null }>(adapter: T): T {
+  const connect = adapter.connect.bind(adapter);
+  const failed = (message: string | null) => {
+    tronFailure.message = message;
+    tronFailure.at = Date.now();
+  };
+  adapter.connect = async (options?: Record<string, unknown>) => {
+    try {
+      await connect(options);
+    } catch (error) {
+      failed((error as { message?: string } | null)?.message ?? null);
+      throw error;
+    }
+    if (!adapter.address) failed(NO_TRON_ADDRESS);
+  };
+  return adapter;
+}
+
 // Every Tron wallet Reown lists an adapter for (installation#tron): TronLink alone left MetaMask, Trust, OKX, Bitget and
 // Binance users with nothing to pick on Tron.
 const tronAdapter = new TronAdapter({
@@ -42,7 +70,7 @@ const tronAdapter = new TronAdapter({
     new OkxWalletAdapter({ openUrlWhenWalletNotFound: false }),
     new BitKeepAdapter({ openUrlWhenWalletNotFound: false }),
     new BinanceWalletAdapter({ openUrlWhenWalletNotFound: false }),
-  ],
+  ].map(explained),
 });
 
 /** Payday Paper's ink is the action colour, so AppKit's accent follows it in each theme. */
