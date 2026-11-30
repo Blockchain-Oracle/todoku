@@ -64,7 +64,16 @@ const OPERATOR_RESERVE_WEI = 2n * 10n ** 18n;
 let funded: { at: number; ok: boolean } | null = null;
 
 function reserveWei(): bigint {
-  return laneAddress("welcome") === laneAddress("operator") ? OPERATOR_RESERVE_WEI : 0n;
+  // The web app holds the welcome key but not always the operator key (releases and refunds are signed by the
+  // worker). Without it there's no telling whether the two wallets are one, so keep the reserve: a free bill refused
+  // a little early is fine, the operator running out of gas for releases is not.
+  let operator: Address;
+  try {
+    operator = laneAddress("operator");
+  } catch {
+    return OPERATOR_RESERVE_WEI;
+  }
+  return laneAddress("welcome") === operator ? OPERATOR_RESERVE_WEI : 0n;
 }
 
 /**
