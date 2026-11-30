@@ -80,7 +80,7 @@ export function ClosingFooter() {
                 <h3 className="lp-label">{column.title}</h3>
                 <ul className="mt-2">
                   {column.links.map((link) => (
-                    <li key={link.href}>
+                    <li key={link.label}>
                       <Link href={link.href} className="flex min-h-10 items-center text-[15px] text-foreground/80 transition-colors hover:text-foreground">
                         <span className="lp-link">{link.label}</span>
                       </Link>
