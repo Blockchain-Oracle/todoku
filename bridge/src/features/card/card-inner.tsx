@@ -63,6 +63,17 @@ function tokenText(value: number, decimals: number): string {
   return value.toFixed(Math.min(decimals, 8)).replace(/\.?0+$/, "");
 }
 
+/**
+ * A balance (or part of one) as typed text, from its exact units: cut down to at most 8 decimals, never rounded up.
+ * Max and "Use it" fill the field from this, so the amount can't come out a hair above what the wallet holds (toFixed
+ * rounds 2.839529729… up to 2.83952973, which the balance check then refuses as "Not enough").
+ */
+function unitsText(raw: bigint, decimals: number): string {
+  if (raw <= 0n) return "";
+  const step = 10n ** BigInt(Math.max(0, decimals - 8));
+  return formatUnits((raw / step) * step, decimals);
+}
+
 function parseAmount(value: string, decimals: number): bigint | null {
   if (!/^\d*\.?\d*$/.test(value) || value === "" || value === ".") return null;
   try {
@@ -402,7 +413,9 @@ export default function CardInner() {
         : line && line.need !== "0"
           ? Number(formatUnits(BigInt(line.need), from.decimals)) * 1.2
           : Math.max(holding.amount * 0.02, from.chainId === QIE_CHAIN_ID ? RESERVE * 2 : 0);
-    setTyped(tokenText(Math.max(0, holding.amount - keep), from.decimals));
+    // In the token's own units: the balance minus what's kept for the fee, cut (never rounded up) to 8 decimals.
+    const keepRaw = keep > 0 ? parseUnits(keep.toFixed(from.decimals), from.decimals) : 0n;
+    setTyped(unitsText(holding.raw - keepRaw, from.decimals));
     setUsdMode(false);
     setMaxSet(true);
     setKept(keep > 0 ? formatAmount(keep) : null);
@@ -451,7 +464,7 @@ export default function CardInner() {
               setFrom(stranded.token);
               setTo(home);
               setNotice(null);
-              applyAmount(tokenText(stranded.amount, stranded.token.decimals));
+              applyAmount(unitsText(stranded.raw, stranded.token.decimals));
             }}
             className="mb-2 flex w-full items-center gap-3 rounded-[1.6rem] bg-butter px-4 py-3 text-left text-sm text-foreground transition-transform active:scale-[0.99]"
           >

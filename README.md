@@ -43,8 +43,8 @@ Built for **QIE Hackathon 3.0** · track **Commerce & Real World**. Jump to [how
 | --- | --- |
 | **What it is** | Two products on QIE mainnet: **bill payments** that settle on delivery (an escrow holds every payment until the provider confirms the bill), and **Todoku Bridge**, into QIE and back out from ten chains |
 | **Who it's for** | Anyone holding QIE who pays for airtime, data, power, TV or exam PINs in Nigeria; shops selling those bills for cash; family paying from abroad; anyone moving money into or out of QIE |
-| **Getting in** | Passkey (Face ID / Touch ID, a wallet made for you), a guest account in one tap, or any wallet ([`connect-sheet.tsx`](src/components/app/connect-sheet.tsx)) |
-| **Ways to pay** | In the app with one signature · send QIE to the bill's own address from any wallet or exchange ([`PayInbox.sol`](contracts/src/PayInbox.sol)) · a pay link someone else pays · an AI app's card |
+| **Getting in** | Passkey (Face ID / Touch ID, a wallet made for you), a guest account in one tap, or any wallet; on a phone, one tap reopens Todoku inside your wallet app ([`connect-sheet.tsx`](src/components/app/connect-sheet.tsx)) |
+| **Ways to pay** | In the app with one signature · send QIE to the bill's own address from any wallet or exchange, or scan its code with a phone, which adds QIE to the wallet first ([`PayInbox.sol`](contracts/src/PayInbox.sol), [`injected-qie.ts`](src/lib/injected-qie.ts)) · a pay link someone else pays · an AI app's card |
 | **QIE pieces** | QIE chain, QIE coin, QIE Wallet, QIEDEX, QUSDC, QIE ID, QIE Oracle, QIELend, QIE Bridge ([Built on QIE](#built-on-qie)) |
 | **Safety** | The contract can pay out to three places only: Todoku on delivery, the payer on failure, the payer again after 24 hours ([`TodokuEscrow.sol`](contracts/src/TodokuEscrow.sol)) |
 | **Bills today** | Through VTpass's test system ("Test bills") until VTpass switches on live access; the money, the escrow and every transaction are real QIE mainnet. Going live is a key swap |
@@ -124,6 +124,14 @@ Bills run through VTpass's test system until VTpass turns on live access, so the
 ## Pay without the app
 
 Every bill has its **own address**. On the review sheet, **Pay from another wallet or an exchange** shows it: a QR, the exact QIE to send, and a live "Watching for your QIE…". Send it from MetaMask, an exchange withdrawal or anything else on QIE; the watcher pays the bill into the escrow as soon as enough arrives, and anything extra, late or refunded goes back to the address you named.
+
+**Scanning it with a phone.** No QR can add a network, and a link naming chain 1990 (`ethereum:<address>@1990`) fails in any wallet without QIE. So the QR opens Todoku's page for the address, `todokupay.xyz/send/<order>` ([`send/[orderId]`](<src/app/(app)/send/[orderId]/page.tsx>)):
+
+| Scanned with | What happens |
+| --- | --- |
+| A wallet's scanner (MetaMask and others) | It opens in the wallet's browser. **Pay x QIE from this wallet** adds QIE to the wallet if it's missing (EIP-3085), switches to it and sends what's owed ([`injected-qie.ts`](src/lib/injected-qie.ts)) |
+| The phone's camera | **MetaMask**, **Trust**, **Coinbase** and **OKX** reopen it inside that wallet ([`open-in-wallet.tsx`](src/components/app/open-in-wallet.tsx)) |
+| An exchange | Copy the amount and address; **Add the QIE network to your wallet yourself** lists name, RPC URL, chain ID, symbol and explorer ([`send-qie.tsx`](src/components/app/pay/send-qie.tsx)) |
 
 <p align="center">
   <img src=".github/assets/readme/send-qie.webp" width="900" alt="Review payment with the bill's own address: a QR, Send exactly 2.1863 QIE, To this address 0x160d…ad39, QIE network only, Watching for your QIE with a 30-minute timer, and the refund address" />
@@ -240,7 +248,7 @@ Phones get a tab bar and bottom sheets; desktop gets a sidebar and panels from t
 <details>
 <summary><b>Public pages</b>: the landing, pay links, receipts, shops, the scorecard, the docs, the deck</summary>
 
-The landing ([`page.tsx`](<src/app/(site)/page.tsx>)) prices a bill live in QIE and shows the escrow path, the record, AI apps, Todoku Bridge and the other ways to pay. Pay links (`/p/<id>`), public receipts (`/r/<slug>`, with their own share image), shop pages (`/a/<name>`), gift claims (`/d/<id>`), [the scorecard](https://todokupay.xyz/scorecard), [46 docs pages](https://todokupay.xyz/docs) with `llms.txt`, and [the deck](https://todokupay.xyz/deck).
+The landing ([`page.tsx`](<src/app/(site)/page.tsx>)) prices a bill live in QIE and shows the escrow path, the record, AI apps, Todoku Bridge and the other ways to pay. Pay links (`/p/<id>`), a bill's own address as its QR opens it (`/send/<order>`), public receipts (`/r/<slug>`, with their own share image), shop pages (`/a/<name>`), gift claims (`/d/<id>`), [the scorecard](https://todokupay.xyz/scorecard), [49 docs pages](https://todokupay.xyz/docs) with `llms.txt`, and [the deck](https://todokupay.xyz/deck).
 
 </details>
 
@@ -257,6 +265,8 @@ The naira float, kill switches by service, provider and surface, the review queu
 <summary><b>One order, one state machine</b></summary>
 
 Every order moves through a guarded state machine: each change is an `UPDATE … WHERE status = <from>`, and a database trigger refuses any move the [status map](https://todokupay.xyz/docs/developers/status-map) doesn't allow ([`machine.ts`](src/server/orders/machine.ts), [`drizzle/`](drizzle)). Idempotency at four layers: unique keys, job keys, the contract's own status, and a chain read before signing.
+
+Paying twice is stopped per person: while your own order to a number is in flight, a second one from you is refused. Someone else paying that number never blocks you, and a repeat after delivery is never blocked ([`guards.ts`](src/server/orders/guards.ts)).
 
 </details>
 
@@ -279,12 +289,16 @@ Paid from a Todoku wallet straight into the escrow, owned by the person (`onBeha
 
 `PayInboxFactory.inboxOf(orderKey, refundTo)` computes the address before anything is deployed, so even a 2,300-gas exchange withdrawal lands. The watcher deploys and pays it when the balance covers today's swap, refunds it after 30 minutes or when the bill can't be paid, forwards an escrow refund, and returns any late or second deposit to the refund address ([`inbox/index.ts`](src/server/inbox/index.ts), [`PayInbox.t.sol`](contracts/test/PayInbox.t.sol)).
 
+Its QR opens the address's page (`scanUrl`), which pays with the wallet's own provider, no sign-in: switch to QIE, add it on "unknown chain" (MetaMask Mobile nests the 4902 under `data.originalError`), send what's owed ([`injected-qie.ts`](src/lib/injected-qie.ts)). The chat card's QR opens the same page ([`card.tsx`](src/mcp/cards/bill/card.tsx)).
+
 </details>
 
 <details>
 <summary><b>Sign-in</b></summary>
 
 Privy signs people in (passkey, guest or wallet). The browser sends Privy's identity token and the wallet in use; the server verifies the token against Privy's keys and checks the wallet is linked to that person before our own session cookie names it. Every API route reads that one session ([`api/auth/privy`](src/app/api/auth/privy/route.ts)).
+
+A phone wallet approves the connection, then a sign-in signature seconds later; WalletConnect asks for chain 1990 as optional, so a wallet without QIE still connects. Connected but unsigned for 10 seconds, a notice says where the request waits ([`wallet-sign-in-hint.tsx`](src/components/providers/wallet-sign-in-hint.tsx)). In a phone's browser, sign-in offers to reopen Todoku inside the wallet app, where no hand-off is needed ([`connect-sheet.tsx`](src/components/app/connect-sheet.tsx)).
 
 </details>
 
@@ -300,7 +314,7 @@ QIE Hackathon 3.0's Commerce & Real World track asks builders to "Bring blockcha
 | **Live public app** | The site, the app, the scorecard and the docs, and Todoku Bridge | [todokupay.xyz](https://todokupay.xyz) · [bridge.todokupay.xyz](https://bridge.todokupay.xyz) |
 | **Public repository** | This repository, MIT | — |
 | **Demo video** | A guest's free bill delivered, a refund in seconds, a bill paid by sending QIE to its address, an AI card, the bridge | [Demo video](#demo-video) |
-| **Documentation** | 46 pages in four tabs (Guide, QIE, Developers, Trust), captured on mainnet production, with `llms.txt` and a Markdown copy of every page | [todokupay.xyz/docs](https://todokupay.xyz/docs) |
+| **Documentation** | 49 pages in four tabs (Guide, QIE, Developers, Trust), captured on mainnet production, with `llms.txt` and a Markdown copy of every page | [todokupay.xyz/docs](https://todokupay.xyz/docs) |
 | **Team presentation** | The problem, the idea, one real order, QIE, the business and the team | [todokupay.xyz/deck](https://todokupay.xyz/deck) · [PDF](.github/submission/todoku-deck.pdf) |
 | **Innovation (30%)** | Bills that settle on delivery: the provider's answer decides where the money goes, and the payer can always take it back. A bill gets its own address any wallet or exchange can pay. QIE becomes an exact stable amount inside the payment, so neither side carries QIE's price risk. AI apps price bills but never hold money | [`TodokuEscrow.sol`](contracts/src/TodokuEscrow.sol) · [`PayInbox.sol`](contracts/src/PayInbox.sol) |
 | **Technical quality (25%)** | Non-upgradeable escrow with EIP-712 quotes and invariant tests; a bill-address contract with two exits; an order state machine enforced in SQL; signer queues and advisory locks; oracle-checked quotes; 50 vitest tests | [`machine.ts`](src/server/orders/machine.ts) · [`Invariant.t.sol`](contracts/test/Invariant.t.sol) |
@@ -387,6 +401,7 @@ The full list is in [Run it](https://todokupay.xyz/docs/developers/run-it). In p
 
 - **Bills run through VTpass's test system for now.** VTpass hasn't switched on live API access for Todoku yet (requested 25 November). Until it does, production delivers to VTpass's test numbers and says "Test bills"; the QIE, the escrow, the swaps and every release and refund are real mainnet transactions. Going live is a change of keys ([go-live runbook](https://todokupay.xyz/docs/trust/status)).
 - No outside users yet: everything so far was walked by us.
+- Signing in with MetaMask from a phone's own browser can stall on "Waiting for MetaMask" (Privy's hand-off to the app); reopening Todoku inside the wallet app, offered at sign-in, works.
 - The contracts are not audited. Amounts are capped: 100 QUSDC an order, 2,000 a payment.
 - QUSDC's own admin can burn any holder's QUSDC, the escrow's included. Holds last seconds and amounts are capped.
 - Nigeria's central bank rules (§9.13) cover paying with a virtual asset; the route they name for a small team is acting as a licensee's agent. A known risk, not legal advice. [Regulation](https://todokupay.xyz/docs/trust/regulation).
