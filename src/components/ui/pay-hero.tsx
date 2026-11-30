@@ -265,6 +265,8 @@ export interface PayHeroProps extends Omit< HTMLAttributes< HTMLElement >, 'chil
   secondaryAction?: PayHeroLink
   /** Compact button at the top right. Omit to hide it. */
   signUp?: PayHeroLink
+  /** Todoku: one more item at the top right, before `signUp` (an icon link, styled with `fxp-icon-btn`). */
+  headerExtra?: ReactNode
   /** Links in the nav tab (desktop) and the dropdown menu (below 1024px). Omit or pass `[]` for no navigation. */
   navItems?: PayHeroNavItem[]
   /** Accessible name of both navigation landmarks. Default `Primary`. */
@@ -989,6 +991,7 @@ interface NavbarProps {
   openMenuLabel: string
   closeMenuLabel: string
   signUp?: PayHeroLink
+  headerExtra?: ReactNode
   menuId: string
   pillId: string
 }
@@ -1007,6 +1010,7 @@ const Navbar = ({
   openMenuLabel,
   closeMenuLabel,
   signUp,
+  headerExtra,
   menuId,
   pillId
 }: NavbarProps) => {
@@ -1074,6 +1078,7 @@ const Navbar = ({
       )}
 
       <div className='fxp-header-end fxp-in' style={{ '--fxp-d': '0.2s' } as CSSProperties}>
+        {headerExtra}
         {signUp && (
           <a href={signUp.href} data-slot='pay-hero-sign-up' className='fxp-btn fxp-btn-primary'>
             {signUp.label}
@@ -1690,6 +1695,22 @@ const BLOCK_CSS = `
 }
 
 .fxp .fxp-menu-btn:hover { background-color: rgb(255 255 255 / 0.14); }
+
+.fxp .fxp-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  color: #fff;
+  background-color: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  transition: background-color 200ms ease-out;
+}
+
+.fxp .fxp-icon-btn:hover { background-color: rgb(255 255 255 / 0.14); }
+.fxp .fxp-icon-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .fxp .fxp-menu-btn:active { background-color: rgb(255 255 255 / 0.2); }
 
 @media (min-width: 1024px) {
@@ -2244,6 +2265,7 @@ export function PayHero({
   primaryAction,
   secondaryAction,
   signUp,
+  headerExtra,
   navItems,
   navLabel = 'Primary',
   openMenuLabel = 'Open menu',
@@ -2369,6 +2391,7 @@ export function PayHero({
               openMenuLabel={openMenuLabel}
               closeMenuLabel={closeMenuLabel}
               signUp={signUp}
+              headerExtra={headerExtra}
               menuId={menuId}
               pillId={pillId}
             />

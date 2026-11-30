@@ -3,10 +3,13 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { Wordmark } from "@/components/site/wordmark";
+import { GITHUB_URL } from "@/config/site-links";
 
-/** The docs' top bar: the Todoku wordmark, a link back to the site, and one filled action into the app. */
+/** The docs' top bar: the Todoku wordmark, a link back to the site, GitHub, and one filled action into the app. */
 export function docsOptions(): BaseLayoutProps {
   return {
+    // Fumadocs draws the GitHub mark in the top bar for this.
+    githubUrl: GITHUB_URL,
     nav: {
       title: (
         <span className="inline-flex items-baseline gap-2">

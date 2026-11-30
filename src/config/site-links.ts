@@ -11,3 +11,6 @@ export const SITE_LINKS = [
   { href: "/scorecard", label: "Scorecard" },
   { href: "/docs", label: "Docs" },
 ] as const;
+
+/** Todoku's source, linked with the GitHub mark from the landing hero, the site bar, the footer and the docs. */
+export const GITHUB_URL = "https://github.com/Blockchain-Oracle/todoku";

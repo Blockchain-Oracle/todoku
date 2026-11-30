@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
+import { GitHubMark } from "@/components/site/github-mark";
 import { Wordmark } from "@/components/site/wordmark";
-import { SITE_LINKS } from "@/config/site-links";
+import { GITHUB_URL, SITE_LINKS } from "@/config/site-links";
 import { BRIDGE_URL } from "@/lib/bridge";
 import { PayHero, PayHeroStats, type PayHeroStat } from "@/components/ui/pay-hero";
 
@@ -77,6 +78,11 @@ export function Hero({ badge, showcase, shelf }: { badge: ReactNode; showcase: R
       showcase={showcase}
       shelf={shelf}
       navItems={LINKS}
+      headerExtra={
+        <a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="Todoku on GitHub" className="fxp-icon-btn">
+          <GitHubMark className="size-5" />
+        </a>
+      }
       // S3: a stranger's first click gets a real bill delivered free (passkey account, no QIE); holders open the app.
       signUp={{ label: "Open the app", href: "/app" }}
       primaryAction={{ label: "Try it free", href: "/app/try" }}

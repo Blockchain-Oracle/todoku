@@ -6,9 +6,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { SITE_LINKS } from "@/config/site-links";
+import { GITHUB_URL, SITE_LINKS } from "@/config/site-links";
 import { cn } from "@/lib/utils";
 
+import { GitHubMark } from "./github-mark";
 import { Wordmark } from "./wordmark";
 
 /**
@@ -89,6 +90,15 @@ export function SiteNav() {
             </li>
           ))}
         </ul>
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Todoku on GitHub"
+          className="hidden size-11 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground md:grid"
+        >
+          <GitHubMark className="size-5" />
+        </a>
         <Link href="/app" className="lp-btn lp-btn-primary px-4 min-[380px]:px-5">
           Pay a bill <ArrowRight className="hidden size-4 min-[380px]:block" />
         </Link>
@@ -124,6 +134,17 @@ export function SiteNav() {
                 </Link>
               </li>
             ))}
+            <li>
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-2xl px-4 py-3 text-base font-medium hover:bg-muted"
+              >
+                <GitHubMark className="size-4" /> GitHub
+              </a>
+            </li>
           </motion.ul>
         ) : null}
       </AnimatePresence>

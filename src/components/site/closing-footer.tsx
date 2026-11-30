@@ -1,6 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { GITHUB_URL } from "@/config/site-links";
+
+import { GitHubMark } from "./github-mark";
 import { Wordmark } from "./wordmark";
 
 /**
@@ -27,6 +30,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
       { href: "/#ai", label: "AI apps" },
       { href: "/scorecard", label: "Scorecard" },
       { href: "/docs", label: "Docs" },
+      { href: GITHUB_URL, label: "GitHub" },
       { href: "/deck", label: "The deck" },
       { href: "/app/try", label: "Try it with ₦100" },
       { href: "/app/rewards", label: "QIE back and invites" },
@@ -86,8 +90,16 @@ export function ClosingFooter() {
             ))}
           </div>
           <div className="flex flex-col gap-2 border-t border-border pt-5 text-[13px] text-muted-foreground md:flex-row md:justify-between">
-            <p>
-              © 2026 Todoku · Built on <span translate="no">QIE</span>
+            <p className="flex flex-wrap items-center gap-x-2">
+              © 2026 Todoku · Built on <span translate="no">QIE</span> ·
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-10 items-center gap-1.5 text-foreground/80 transition-colors hover:text-foreground"
+              >
+                <GitHubMark className="size-4" /> <span className="lp-link">Open source on GitHub</span>
+              </a>
             </p>
             <p>Operator and biller names and logos belong to their owners.</p>
           </div>
