@@ -11,6 +11,7 @@ import { FormError } from "@/components/ui/form-error";
 import { useConnection } from "@/hooks/use-connection";
 import { sessionQuery } from "@/hooks/session-query";
 
+import { OpenInWallet } from "./open-in-wallet";
 import { ResponsiveSheet } from "./responsive-sheet";
 
 /**
@@ -194,6 +195,10 @@ export function SignInOptions({ onWallet }: { onWallet: () => void }) {
         {/* eslint-disable-next-line @next/next/no-img-element -- local wallet mark */}
         <img src="/logos/qie-wallet.png" alt="" width={28} height={28} className="size-7 rounded-full bg-white object-contain" />
       </button>
+
+      {/* Phones with no wallet in the browser: Privy's hand-off to the wallet app (deep link plus WalletConnect) can
+          stall on "Waiting for MetaMask". Opening Todoku inside the wallet's own browser always works. */}
+      <OpenInWallet />
 
       {error ? <FormError className="text-center">{error}</FormError> : null}
     </div>
