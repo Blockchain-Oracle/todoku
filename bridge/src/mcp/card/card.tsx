@@ -1033,7 +1033,7 @@ function Note({ tone = "info", children }: { tone?: "info" | "warn" | "error"; c
       role={tone === "error" ? "alert" : "status"}
       className={cn(
         "flex items-start gap-2 rounded-[18px] px-4 py-3 text-sm",
-        tone === "error" ? "bg-danger-surface text-destructive" : tone === "warn" ? "bg-warning text-warning-foreground" : "bg-card text-muted-foreground ring-1 ring-border",
+        tone === "error" ? "bg-danger-surface text-destructive" : tone === "warn" ? "bg-warning text-warning-foreground" : "bg-secondary/60 text-muted-foreground",
       )}
     >
       {tone !== "info" ? <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> : null}
@@ -1223,9 +1223,9 @@ function MainView() {
               <span className="truncate">{action.secondary.label}</span>
             </Button>
           ) : null}
+          {quoteError ? <Note tone="error">{quoteError}</Note> : action.note ? <Note tone={action.note.tone}>{action.note.text}</Note> : null}
         </div>
       </Shell>
-      {quoteError ? <Note tone="error">{quoteError}</Note> : action.note ? <Note tone={action.note.tone}>{action.note.text}</Note> : null}
     </div>
   );
 }
