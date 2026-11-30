@@ -1,7 +1,7 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
-import { useAppKit } from "@reown/appkit/react";
+import { useAppKit, useAppKitEvents, useAppKitState } from "@reown/appkit/react";
 import { ArrowUpDown, ArrowDownUp, Info, TriangleAlert, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -131,7 +131,9 @@ function strandedHome(t: Token): Token {
 /** The bridge card: either side can be QIE, the flip swaps them; every route QIE's own bridge offers, priced live. */
 export default function CardInner() {
   const { address, status: walletStatus } = useConnection();
-  const { open } = useAppKit();
+  const { open, close } = useAppKit();
+  const kitEvents = useAppKitEvents();
+  const kitState = useAppKitState();
   const popular = usePopularTokens();
   const tokens = useMemo(() => {
     const seen = new Set(QIE_SIDE.map(tokenKey));
@@ -186,6 +188,21 @@ export default function CardInner() {
   const [turns, setTurns] = useState(0);
   /** Why the card changed a side after a pick (rule 4), until the next pick. */
   const [notice, setNotice] = useState<Notice | null>(null);
+
+  // A Solana or Tron wallet that failed to connect. AppKit's window says "Connection declined… a previous request is
+  // still active" whatever went wrong, and keeps the real reason in its event stream (sent even with analytics off).
+  // Close the window and say what happened on the card, with the one case people hit most: MetaMask has a Solana
+  // address only for accounts made from the recovery phrase, never for an imported one.
+  useEffect(() => {
+    const data = kitEvents.data as { event?: string; properties?: { message?: string } } | undefined;
+    if (data?.event !== "CONNECT_ERROR") return;
+    const ns = kitState.activeChain;
+    if (ns !== "solana" && ns !== "tron") return;
+    void close();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- answering an event from AppKit, outside React
+    setNotice({ text: COPY.vmConnectFailed(ns === "solana" ? "Solana" : "Tron", kitState.connectingWallet?.name ?? null, data.properties?.message) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per AppKit event
+  }, [kitEvents.timestamp]);
 
   /** Reopen a transfer here (from the banner, Activity or /t/<id>): this browser's copy if it has one, else the server's. */
   const resumeTransfer = useCallback(
