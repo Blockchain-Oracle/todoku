@@ -51,8 +51,11 @@ export interface LoanPlan {
     wrapWei: string;
     approveWei: string;
     healthAfter: number;
-    /** The QIE price (USD) at which QIELend may start selling the collateral. */
-    liquidationQieUsd: number;
+    /**
+     * The QIE price (USD) at which QIELend may start selling the collateral. Null when no QIE would back the loan
+     * (health 0: the wallet can't spare any), so there is no price to name.
+     */
+    liquidationQieUsd: number | null;
     steps: LoanStepId[];
   } | null;
   /** The block the wallet's state was read at (a browser that just mined a step waits until the plan has caught up). */
@@ -222,7 +225,8 @@ export async function loanPlan(payer: Address, needQusdc: bigint): Promise<LoanP
   // Short of the target, supply what it can spare; the health that gives is shown, and refused under LOAN.minHealth.
   const supplyWei = wanted <= spare ? wanted : (spare / LOAN.supplyStepWei) * LOAN.supplyStepWei;
   const healthAfter = healthWith(supplyWei);
-  const liquidationQieUsd = usd(m.price) / healthAfter;
+  // Price ÷ 0 is Infinity, which JSON sends as null: say null on purpose so the browser knows to expect it.
+  const liquidationQieUsd = healthAfter > 0 ? usd(m.price) / healthAfter : null;
 
   const wrapWei = supplyWei > wqieWei ? supplyWei - wqieWei : 0n;
   const steps: LoanStepId[] = [];

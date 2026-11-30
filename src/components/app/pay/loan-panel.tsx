@@ -321,7 +321,10 @@ export function LoanPanel({
           </div>
           <Stat label="Borrow rate" value={`${market.borrowAprPct.toFixed(2)}%`} />
           <Stat label="Collateral factor" value={`${Math.round(market.collateralFactor * 100)}%`} />
-          <Stat label={`Sells ${qieSymbol} below`} value={`$${plan.liquidationQieUsd.toFixed(4)}`} />
+          <Stat
+            label={`Sells ${qieSymbol} below`}
+            value={plan.liquidationQieUsd === null ? "—" : `$${plan.liquidationQieUsd.toFixed(4)}`}
+          />
           <Stat label={`${qusdcSymbol} available`} value={qusdc(market.poolQusdc)} />
         </dl>
       </section>
