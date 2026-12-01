@@ -8,7 +8,7 @@
 //
 // So on SIGTERM this keeps serving and drains instead:
 //   1. Every response says `Connection: close`, so Traefik's pooled connections end one by one.
-//   2. /api/health answers 503 to Docker's probe (from 127.0.0.1), so Docker marks the container unhealthy
+//   2. /api/health answers 503 to Docker's probe (only from 127.0.0.1), so Docker marks the container unhealthy
 //      after the probe's retries and Traefik takes it out of routing.
 //   3. Once the probe has failed that many times, Traefik has had a moment to apply it, and no proxied request
 //      has come in for a short while, Next's own shutdown runs: it closes the server and waits for `after()` work.
@@ -60,8 +60,10 @@ http.createServer = function createDrainingServer(...args) {
       if (draining) {
         res.setHeader("connection", "close");
         const path = (req.url ?? "").split("?")[0];
-        if (path === HEALTH_PATH) {
-          if (fromProbe && ++failedProbes === HEALTH_FAILURES) {
+        // Only Docker's probe is told the container is going: an uptime monitor calling /api/health through the
+        // proxy is served as usual.
+        if (fromProbe && path === HEALTH_PATH) {
+          if (++failedProbes === HEALTH_FAILURES) {
             failuresReachedAt = Date.now();
             log(`health probe failed ${failedProbes} times; Docker now reports the container unhealthy`);
           }
