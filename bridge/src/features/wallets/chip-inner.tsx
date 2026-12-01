@@ -2,12 +2,12 @@
 
 import { useAppKitAccount } from "@reown/appkit/react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { useConnection } from "wagmi";
 
 import { Button } from "@/components/ui/button";
 import { shortAddress } from "@/lib/format";
 
+import { showConnectNotice } from "./connect-notice";
 import { watchConnectErrors } from "./kit";
 import { useQieName } from "./use-qie-name";
 import { ChainLogo, FAMILIES, WalletsSheet, useFamilyConnections } from "./wallet-sheet";
@@ -29,7 +29,7 @@ export default function ChipInner() {
   const connected = useFamilyConnections();
   const families = FAMILIES.filter((f) => connected[f.vm]);
 
-  useEffect(() => watchConnectErrors((text) => toast.error(text, { duration: 10_000 })), []);
+  useEffect(() => watchConnectErrors(showConnectNotice), []);
   const [fresh, setFresh] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setFresh(false), RESTORE_MS);

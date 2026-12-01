@@ -70,7 +70,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           <SessionSync />
           <WalletSignInHint />
           {children}
-          <Toaster position="top-center" richColors closeButton mobileOffset={{ top: "max(env(safe-area-inset-top), 16px)" }} />
+          <Toaster position="top-center" closeButton mobileOffset={{ top: "max(env(safe-area-inset-top), 16px)" }} />
         </WagmiProvider>
       </QueryClientProvider>
     </PrivyProvider>
