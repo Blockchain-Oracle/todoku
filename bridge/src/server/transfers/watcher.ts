@@ -135,5 +135,6 @@ export async function advanceOne(id: string): Promise<void> {
   if (now - (lastRun.get(id) ?? 0) < 3_000) return;
   lastRun.set(id, now);
   const t = await getTransfer(id);
-  if (t) await advance(t).catch((error) => console.warn(`[watcher] ${id}`, error instanceof Error ? error.message : error));
+  // A cancelled transfer sent nothing: there is nothing to follow (a verified transaction reopens it first).
+  if (t && t.state !== "cancelled") await advance(t).catch((error) => console.warn(`[watcher] ${id}`, error instanceof Error ? error.message : error));
 }

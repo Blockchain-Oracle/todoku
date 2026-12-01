@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, Copy, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowRight, Check, Copy, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { celebrate } from "@/lib/feedback";
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { api } from "./api";
 import { StepList } from "./step-list";
 import type { Runner, StepState } from "./use-runner";
 import { whereItStands } from "./where";
@@ -36,6 +37,20 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
   }, [phase]);
 
   const where = whereItStands(steps, phase, Boolean(runner.transfer));
+  // Stopped before anything left the wallet: it can be called off, so it no longer waits "in progress".
+  const nothingSent = phase === "failed" && !steps.some((s) => s.tx || s.state === "done");
+  const [cancelling, setCancelling] = useState(false);
+  async function cancel() {
+    setCancelling(true);
+    try {
+      if (runner.transfer) await api.cancel(runner.transfer.id, runner.transfer.user);
+      onNew();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't cancel it. Try again.");
+    } finally {
+      setCancelling(false);
+    }
+  }
   const done = steps.filter((s) => s.state === "done" || s.state === "skipped").length;
 
   // The tab says where it stands, so a person in another tab sees it move.
@@ -146,10 +161,17 @@ export function TrackerPanel({ runner, onNew }: { runner: Runner; onNew: () => v
           <Button className="h-14 rounded-[22px] text-base" onClick={runner.retry}>
             Try again
           </Button>
-          {/* A transfer that already moved money keeps going on the server and stays in Activity. */}
-          <Button variant="secondary" className="h-14 rounded-[22px] text-base" onClick={onNew}>
-            Start over
-          </Button>
+          {/* Nothing sent: Cancel closes it. A transfer that already moved money keeps going on the server and stays in Activity. */}
+          {nothingSent ? (
+            <Button variant="secondary" className="h-14 rounded-[22px] text-base" disabled={cancelling} onClick={() => void cancel()}>
+              {cancelling ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+              Cancel
+            </Button>
+          ) : (
+            <Button variant="secondary" className="h-14 rounded-[22px] text-base" onClick={onNew}>
+              Start over
+            </Button>
+          )}
         </div>
       ) : null}
       {phase === "done" ? (

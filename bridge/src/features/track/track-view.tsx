@@ -19,7 +19,7 @@ import { OwnerGate } from "./owner-gate";
 import { canContinue, stepsFromTransfer } from "./transfer-steps";
 
 const POLL_MS = 3_000;
-const FINAL = new Set(["done", "refunded", "failed"]);
+const FINAL = new Set(["done", "refunded", "failed", "cancelled"]);
 
 /**
  * /t/<id>: one transfer, live, on any device, no wallet. The same sides, route and status as its explorer and Activity

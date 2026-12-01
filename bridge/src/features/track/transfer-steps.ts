@@ -110,7 +110,7 @@ export function stepsFromTransfer(t: ServerTransfer, mine = true): StepView[] {
 /** The user has a step to sign: the card can continue it (/?t=<id>). */
 export function canContinue(t: ServerTransfer): boolean {
   if (t.kind === "plan") {
-    if (t.state === "done" || t.state === "refunded" || t.state === "failed") return false;
+    if (t.state === "done" || t.state === "refunded" || t.state === "failed" || t.state === "cancelled") return false;
     const states = (t.legs ?? []).map(legState);
     const next = states.findIndex((st) => st !== "landed");
     // The user is needed for the next pending leg once everything before it has landed (or to watch a sent one land).

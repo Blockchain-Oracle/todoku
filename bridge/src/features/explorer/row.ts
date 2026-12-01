@@ -39,6 +39,8 @@ export interface TransferRowView {
   /** "local": a swap on QIE itself (both ends on QIE), never counted as into QIE. */
   direction: "in" | "out" | "local";
   status: RowStatus;
+  /** Called off by its sender before anything was sent (only its own page shows it). */
+  cancelled: boolean;
   /** In progress because the sender has a step to sign (not because anyone else is slow). */
   waitingOnSender: boolean;
   from: RowSide;
@@ -87,6 +89,7 @@ export function transferRow(t: ServerTransfer): TransferRowView {
     at: new Date(t.createdAt).getTime(),
     direction,
     status,
+    cancelled: t.state === "cancelled",
     waitingOnSender:
       status === "pending" &&
       (plan

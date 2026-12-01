@@ -1,12 +1,13 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { db } from "@/server/db/client";
 import { transfers } from "@/server/db/schema";
 
 export type TransferRow = typeof transfers.$inferSelect;
-export type TransferState = "started" | "filled" | "burned" | "done" | "refunded" | "failed" | "partial" | "stalled";
+/** "cancelled": the sender called it off before anything was sent (never listed; its own page still shows it). */
+export type TransferState = "started" | "filled" | "burned" | "done" | "refunded" | "failed" | "partial" | "stalled" | "cancelled";
 
 /** States the watcher still advances. */
 export const OPEN_STATES: TransferState[] = ["started", "filled", "burned", "partial", "stalled"];
@@ -17,11 +18,16 @@ export async function getTransfer(id: string): Promise<TransferRow | null> {
 }
 
 export async function listForAddress(address: string, limit = 50): Promise<TransferRow[]> {
-  return db().select().from(transfers).where(eq(transfers.userAddress, address.toLowerCase())).orderBy(desc(transfers.createdAt)).limit(limit);
+  return db()
+    .select()
+    .from(transfers)
+    .where(and(eq(transfers.userAddress, address.toLowerCase()), ne(transfers.state, "cancelled")))
+    .orderBy(desc(transfers.createdAt))
+    .limit(limit);
 }
 
 export async function listRecent(limit = 50): Promise<TransferRow[]> {
-  return db().select().from(transfers).orderBy(desc(transfers.createdAt)).limit(limit);
+  return db().select().from(transfers).where(ne(transfers.state, "cancelled")).orderBy(desc(transfers.createdAt)).limit(limit);
 }
 
 export async function openTransfers(): Promise<TransferRow[]> {

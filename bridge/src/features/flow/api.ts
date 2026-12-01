@@ -2,7 +2,7 @@
 
 /** The browser's calls to our server for a transfer. The server checks every hash on-chain. */
 
-export type TransferState = "started" | "filled" | "burned" | "done" | "refunded" | "failed" | "partial" | "stalled";
+export type TransferState = "started" | "filled" | "burned" | "done" | "refunded" | "failed" | "partial" | "stalled" | "cancelled";
 
 export interface ServerTransfer {
   id: string;
@@ -53,7 +53,7 @@ export { ATOMIC_LEGS, legState } from "@/engine/legs";
 
 /** Still moving, or waiting for the user: counts toward "in progress". */
 export function isOpen(t: ServerTransfer): boolean {
-  if (t.state === "refunded" || t.state === "failed") return false;
+  if (t.state === "refunded" || t.state === "failed" || t.state === "cancelled") return false;
   if (t.kind === "plan") return t.state !== "done" && Date.now() - new Date(t.createdAt).getTime() < 7 * 86_400_000;
   if (t.state === "done") return needsFinish(t);
   return true;
@@ -72,6 +72,8 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   create: (body: unknown) => call<ServerTransfer>("/api/transfers", { method: "POST", body: JSON.stringify(body) }),
   get: (id: string) => call<ServerTransfer>(`/api/transfers/${id}`),
+  /** Call it off (only while nothing was sent; the server checks). */
+  cancel: (id: string, user: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ cancel: true, user }) }),
   list: (address: string) => call<{ transfers: ServerTransfer[] }>(`/api/transfers?address=${address}`).then((r) => r.transfers),
   reportBurn: (id: string, burnTx: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ burnTx }) }),
   reportFinish: (id: string, finishTx: string) => call<ServerTransfer>(`/api/transfers/${id}`, { method: "PATCH", body: JSON.stringify({ finishTx }) }),

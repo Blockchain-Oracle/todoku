@@ -20,6 +20,7 @@ export function ago(at: number, now: number) {
 
 /** A transfer's status (the explorer's words); only the sender is told it's their turn. */
 export function ticketStatus(row: TransferRowView, mine?: boolean): { text: string; className: string; pulse?: boolean } {
+  if (row.cancelled) return { text: "Cancelled · nothing sent", className: "bg-secondary text-muted-foreground" };
   if (row.waitingOnSender && mine) return { text: "Your turn to sign", className: "bg-warning text-warning-foreground" };
   switch (row.status) {
     case "done":

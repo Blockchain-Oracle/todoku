@@ -429,6 +429,20 @@ export default function CardInner() {
     void activity.refetch();
   }
 
+  // Another wallet, or none: a stopped or finished tracker was the last wallet's, so the card starts clean.
+  const [cardWallet, setCardWallet] = useState(address);
+  if (cardWallet !== address) {
+    setCardWallet(address);
+    if (cardWallet && (runner.phase === "failed" || runner.phase === "done" || runner.phase === "refunded")) {
+      // startNew without its Activity refetch: the new wallet's Activity loads on its own.
+      runner.reset();
+      setTyped("");
+      setUsdMode(false);
+      setMaxSet(false);
+      setChosen(null);
+    }
+  }
+
   // Once a transfer starts, the card is its tracker until you start a new one.
   if (runner.phase !== "idle") {
     return (
